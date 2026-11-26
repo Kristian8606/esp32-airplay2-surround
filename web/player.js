@@ -143,7 +143,7 @@ async function openDir(d) {
   list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the drive…'));
   let r;
   try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return; }
-  if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway.' : 'The USB drive: ' + r.usb)); return; }
+  if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway.' : 'The USB drive: ' + r.usb)); return; }
   if (r.error && d !== '/') { openDir('/'); return; }
   entries = r.entries || [];
   drawPath(); drawTools(r.more); drawList();
@@ -173,6 +173,28 @@ function drawTools(more) {
     tools.appendChild(b);
   }
   if (more) tools.appendChild(el('span', 'msg', 'The first 400 shown.'));
+  portTools();
+}
+/* ---- the USB port: the drive or the sound card (gw_uac.h) ---- */
+function cardText() {
+  const c = (cur && cur.usb && cur.usb.card) || {};
+  return 'The USB port is the Gateway\'s sound card. ' + (c.connected
+    ? 'A computer uses it' + (c.playing ? ', playing (' + c.out_bits + ' bits)' : '') + (c.recording ? ', recording from the microphone' : '') + '.'
+    : 'Connect a computer to it: it shows up as a sound card at 48 kHz.');
+}
+function portTools() {
+  const u = cur && cur.usb; if (!u || !u.port) return;
+  const card = u.port === 'card';
+  const b = el('button', 'btn sec', card ? 'Use the port for a USB drive' : 'Use the port as a sound card'); b.type = 'button';
+  b.onclick = async () => {
+    const note = card ? 'The Gateway restarts, and its USB port takes a drive again.'
+      : 'The Gateway restarts, and its USB port becomes a sound card for a computer (48 kHz): music from the computer to the speakers, and the microphone for REW.' +
+        ' The port\'s 5 V is the Gateway\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Gateway from that port only.';
+    if (!confirm(note + ' Continue?')) return;
+    try { const r = await post({ cmd: 'usb_port', mode: card ? 'drive' : 'card' }); setMsg(r.restarting ? 'Restarting into the new mode…' : 'Saved.'); }
+    catch (e) { setMsg('Not switched: ' + e.message, true); }
+  };
+  tools.appendChild(b);
 }
 const sizeOf = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' kB';
 function drawList() {

@@ -714,6 +714,29 @@ menu "USB Player (experimental)"
             options that are always in sdkconfig, so this one has a prompt;
             "Gateway player: a USB drive" selects it. Leave it to that.
 
+    config GATEWAY_USB_AUDIO
+        bool "USB sound card (the USB port switched on the player page)"
+        depends on GATEWAY_USB_PLAYER_USB
+        select GATEWAY_USB_AUDIO_COMPONENTS
+        default y
+        help
+            The drive's USB port can instead be a USB sound card for a
+            computer (Windows, Linux, macOS; ROADMAP_USB_AUDIO.md): UAC2 at
+            48 kHz, stereo out to the speakers and the measurement
+            microphone in, for REW. The port is one or the other: the
+            player page switches it and the Gateway restarts into it. The
+            drive stays the default. On an S3 whose 5 V pad feeds the
+            port, connect the computer through a USB power blocker.
+
+    config GATEWAY_USB_AUDIO_COMPONENTS
+        bool "Fetch TinyUSB (the USB sound card turns this on)"
+        default n
+        help
+            espressif/esp_tinyusb for the USB sound card
+            (main/idf_component.yml). Like the USB host components, it has
+            a prompt because the component manager reads only options that
+            are always in sdkconfig; "USB sound card" selects it.
+
     config GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
         bool "Test: the web radio sends one channel to all speakers"
         depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS

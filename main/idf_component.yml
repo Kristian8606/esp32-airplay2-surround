@@ -37,3 +37,9 @@ dependencies:
     version: "1.3.0"
     rules:
       - if: "$CONFIG{GATEWAY_USB_PLAYER_USB_COMPONENTS} == True"
+  # The USB sound card (CONFIG_GATEWAY_USB_AUDIO): TinyUSB, with its audio
+  # class switched on by main/usb_audio/gw_tusb_config.h.
+  espressif/esp_tinyusb:
+    version: "3.0.1"
+    rules:
+      - if: "$CONFIG{GATEWAY_USB_AUDIO_COMPONENTS} == True"

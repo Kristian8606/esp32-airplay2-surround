@@ -33,6 +33,9 @@ if(CONFIG_GATEWAY_USB_PLAYER)
 endif()
 if(CONFIG_GATEWAY_USB_PLAYER_USB)
     list(APPEND GATEWAY_SRCS "gw_usb.c")
+    if(CONFIG_GATEWAY_USB_AUDIO)
+        list(APPEND GATEWAY_SRCS "gw_uac.c")
+    endif()
     if(IDF_TARGET STREQUAL "esp32p4")
         list(APPEND GATEWAY_SRCS "gw_cover_cache.c" "gw_cover_thumbnail.c")
     endif()
@@ -58,6 +61,14 @@ idf_component_register(
     PRIV_REQUIRES ${AIRPLAY_COMMON_PRIV_REQUIRES} esp_driver_i2s esp_partition
         ap2_core esp_driver_gptimer esp_http_client mbedtls ${GATEWAY_TARGET_REQUIRES}
 )
+
+# The USB sound card: esp_tinyusb's tusb_config.h has no audio class, so
+# TinyUSB (and gw_uac.c) take main/usb_audio/gw_tusb_config.h, which adds it.
+if(CONFIG_GATEWAY_USB_AUDIO)
+    idf_component_get_property(gw_tusb_lib espressif__esp_tinyusb COMPONENT_LIB)
+    target_include_directories(${gw_tusb_lib} PUBLIC "${CMAKE_CURRENT_LIST_DIR}/usb_audio")
+    target_compile_definitions(${gw_tusb_lib} PUBLIC "CFG_TUSB_CONFIG_FILE=\"gw_tusb_config.h\"")
+endif()
 
 airplay_embed_web_pages(index logs speedtest speakers roomeq)
 target_add_binary_data(${COMPONENT_LIB} "${CMAKE_CURRENT_LIST_DIR}/../web/radio.js"

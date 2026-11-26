@@ -11,6 +11,9 @@
 #endif
 #if CONFIG_GATEWAY_USB_PLAYER_USB
 #include "gw_usb.h"
+#if CONFIG_GATEWAY_USB_AUDIO
+#include "gw_uac.h"
+#endif
 #endif
 #include "apple_clock.h"
 #include "gw_speakers.h"
@@ -163,6 +166,13 @@ void app_main(void) {
     gw_bench_start(); /* phase 0 measurements, off by default */
 #endif
 #if CONFIG_GATEWAY_USB_PLAYER_USB
+#if CONFIG_GATEWAY_USB_AUDIO
+    /* The port is the drive's or the sound card's, as saved (gw_uac.h). */
+    if (gw_usb_port_mode() == GW_USB_PORT_CARD) {
+      gw_usb_set_card();
+      if (gw_uac_start() != ESP_OK) ESP_LOGE(TAG, "USB sound card unavailable");
+    } else
+#endif
     if (gw_usb_start() != ESP_OK) ESP_LOGE(TAG, "USB host unavailable: the player has no drive");
 #endif
     esp_err_t gw_err = gw_speakers_start();

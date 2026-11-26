@@ -50,6 +50,9 @@
 #include "gw_cover_cache.h"
 #if CONFIG_GATEWAY_USB_PLAYER_USB
 #include "gw_usb.h"
+#if CONFIG_GATEWAY_USB_AUDIO
+#include "gw_uac.h"
+#endif
 #endif
 #include "gw_player_src.h"
 #include "gw_radio.h"
@@ -3306,6 +3309,24 @@ static esp_err_t status_handler(httpd_req_t *req) {
       if (u.message[0]) cJSON_AddStringToObject(usb, "message", u.message);
       if (u.size_bytes) cJSON_AddNumberToObject(usb, "size_mb", (double)(u.size_bytes / 1048576U));
       if (u.free_bytes) cJSON_AddNumberToObject(usb, "free_mb", (double)(u.free_bytes / 1048576U));
+#if CONFIG_GATEWAY_USB_AUDIO
+      /* The port: the drive or the sound card (gw_uac.h). */
+      cJSON_AddStringToObject(usb, "port", gw_usb_port_name(gw_usb_port_mode()));
+      if (gw_usb_port_mode() == GW_USB_PORT_CARD) {
+        gw_uac_status_t c;
+        gw_uac_status(&c);
+        cJSON *card = cJSON_AddObjectToObject(usb, "card");
+        if (card) {
+          cJSON_AddBoolToObject(card, "connected", c.mounted);
+          cJSON_AddBoolToObject(card, "playing", c.out_on);
+          cJSON_AddBoolToObject(card, "recording", c.in_on);
+          if (c.out_on) cJSON_AddNumberToObject(card, "out_bits", c.out_bits);
+          if (c.in_on) cJSON_AddNumberToObject(card, "in_bits", c.in_bits);
+          cJSON_AddNumberToObject(card, "volume_db", roundf(c.volume_db * 10.0f) / 10.0f);
+          cJSON_AddBoolToObject(card, "mute", c.mute);
+        }
+      }
+#endif
     }
   }
 #endif
@@ -3406,6 +3427,22 @@ static esp_err_t control_handler(httpd_req_t *req) {
     err = gw_player_prev();
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "jump") == 0 && cJSON_IsNumber(index)) {
     err = gw_player_jump(index->valueint);
+#if CONFIG_GATEWAY_USB_AUDIO
+  } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "usb_port") == 0) {
+    /* The USB port: "drive" or "card"; the Gateway restarts into it. */
+    const cJSON *m = cJSON_GetObjectItem(j, "mode");
+    gw_usb_port_t mode;
+    bool restarting = false;
+    if (cJSON_IsString(m) && gw_usb_port_from_name(m->valuestring, &mode)) {
+      if (mode == GW_USB_PORT_CARD) gw_player_stop(); /* nothing plays from the drive */
+      err = gw_usb_port_set(mode, &restarting);
+    }
+    if (err == ESP_OK && restarting) {
+      cJSON_Delete(j);
+      httpd_resp_set_type(req, "application/json");
+      return httpd_resp_sendstr(req, "{\"restarting\":true}");
+    }
+#endif
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "stop") == 0) {
     gw_player_stop();
     err = ESP_OK;

@@ -15,7 +15,8 @@
 #define GW_USB_MOUNT "/usb"
 
 typedef struct {
-  const char *state;  /* "starting", "no drive", "mounting", "ready", "not FAT32", "error" */
+  const char *state;  /* "starting", "no drive", "mounting", "ready", "not FAT32", "error",
+                         "sound card" */
   char message[96];
   uint16_t vid, pid;
   uint64_t size_bytes, free_bytes;
@@ -23,6 +24,9 @@ typedef struct {
 
 /* Once at boot: the USB host on the native port. */
 esp_err_t gw_usb_start(void);
+/* Instead of gw_usb_start() when the port is the USB sound card (gw_uac.h):
+ * no host; the state says "sound card". */
+void gw_usb_set_card(void);
 
 /* A drive is mounted at GW_USB_MOUNT. */
 bool gw_usb_ready(void);

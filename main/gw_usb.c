@@ -163,6 +163,10 @@ esp_err_t gw_usb_start(void) {
   return ESP_OK;
 }
 
+void gw_usb_set_card(void) {
+  set_state("sound card", "The USB port is the Gateway's sound card for a computer");
+}
+
 bool gw_usb_ready(void) { return gw_usb_media_id() != 0; }
 
 uint32_t gw_usb_media_id(void) { return atomic_load(&s_media_id); }
