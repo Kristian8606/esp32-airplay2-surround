@@ -59,6 +59,7 @@ Below it, one tile per connected speaker, side by side:
 | **LFE gain (5.1/7.1)** | subwoofer only: 0, +5 or +10 dB on the LFE channel of surround streams |
 | **Live status** | coloured tags: format, rate and bits (`AAC · 48 kHz · 24-bit`), layout (`7.1`, `5.1`, `Stereo`), the channel actually played, buffered or realtime stream, playout sync and I2S correction, buffer fill, TSF quality |
 | **Links** | the speaker's own page and its **EQ** |
+| **Amplifier line** | only when the speaker reports it: a red outline and *Amplifier problem: the speaker is silent* (its TAS5805M did not answer, or a fault), or a yellow *temperature warning*, with **Set amplifier** to its Amplifier card |
 
 Every speaker keeps its settings in its own flash and applies a change at
 once, also while playing. A warning shows when two speakers have the same
@@ -86,7 +87,8 @@ sender that connects stops the radio. HLS streams are not supported yet.
 |---|---|
 | **Surround Speaker** | a reminder that role, level and delay are set on the Gateway's page |
 | **WiFi Network / Device Settings** | network, and the speaker's name shown on the Gateway's page |
-| **Output Latency** | delay of your hardware after the ESP (DAC, DSP), so all speakers stay in sync; *Measure* runs a wired loopback test |
+| **Output Latency** | delay of your hardware after the ESP (DAC, DSP), so all speakers stay in sync; *Measure* runs a wired loopback test, its chirp at the **Chirp level** (−24 dBFS by default, −40 to −12) |
+| **Amplifier** | only in a firmware built with the TAS5805M: which amplifier this speaker has, its state, level, BTL/PBTL and faults ([TAS5805M amplifier](tas5805m-amplifier.md#the-amplifier-card)) |
 | **Firmware Update / System** | OTA update, board status, restart |
 | **Audio EQ / System Logs / WiFi Speedtest** | links to the pages below |
 
@@ -107,5 +109,5 @@ sender that connects stops the radio. HLS streams are not supported yet.
   board, to check Wi-Fi at the speaker's (or the Gateway's) position.
 
 **Security:** with a **Web UI admin password** set in `menuconfig`, firmware
-updates, restart, Wi-Fi and name changes and the latency test require the
-user `admin` and that password.
+updates, restart, Wi-Fi and name changes, the latency test and changes on
+the Amplifier card require the user `admin` and that password.

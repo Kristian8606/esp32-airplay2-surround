@@ -64,6 +64,8 @@
 | One speaker early or late | Its **Delay** on `/speakers`; its **Output Latency** (DSP, external processors). |
 | The USB stick is not seen | The Library says *no drive*: the native USB port gets no 5 V (on many DevKitC boards a solder bridge, see [the USB stick](usb-player.md#usb-player-experimental)). *Not FAT32*: format it FAT32 with a Master Boot Record. |
 | A song from the stick stops every few seconds | `buffering: The file comes too slowly` in the Gateway log: on an ESP32-S3 a WAV 5.1 / 7.1 or a 7.1 at 24-bit is too heavy; convert it to FLAC (16-bit for 7.1), or use an ESP32-P4 Gateway. |
+| A TAS5805M speaker is silent, its tile red | Its Amplifier card says why; the log lines and fixes are in [TAS5805M amplifier → Troubleshooting](tas5805m-amplifier.md#troubleshooting). A speaker with a DAC in a TAS5805M build: choose **I2S DAC + amplifier** on its card. |
+| A test from the Gateway is too loud or too quiet | Its **Test level** next to Calibrate ([Room calibration](calibration.md#room-calibration)); on a TAS5805M speaker also its level on the Amplifier card |
 | No log or no flashing over the Gateway's USB port | An ESP32-S3 Gateway's console is on its **UART** port; the native USB port is the USB player's. The ESP32-P4's console is on its USB-C. |
 
 Every board streams its log to `http://<board-ip>/logs`. Useful lines:
@@ -95,6 +97,8 @@ Every board streams its log to `http://<board-ip>/logs`. Useful lines:
 | `PLAYER playing … (1.18x real time) \| read … decode … encode … send …` | Gateway | the player keeps up when it runs above 1x; where the time goes |
 | `PCM CRC-32 of 10 s from 0.000 s …` | Gateway | a checksum of the decoded samples, to compare with the file (bit for bit) |
 | `PLAYING buffered ALAC … one channel (player lane, both slots)` | speaker | the speaker plays its own channel from the Gateway's player |
+| `AMPLIFIER: TAS5805M build` / `TAS5805M found at 0x2D` | speaker | a firmware with the TAS5805M, and the amplifier answered ([TAS5805M amplifier](tas5805m-amplifier.md#put-it-into-the-system)) |
+| `test chirps at -24 dBFS peak (Test level -18.0)` | Gateway | a Calibrate chirp and the level it played at |
 
 For deeper debugging enable **AirPlay Logs and Diagnostics → Log every RTSP
 request and response** in `menuconfig` on the Gateway (verbose; turn it off

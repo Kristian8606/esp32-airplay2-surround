@@ -90,43 +90,22 @@ from the I2S wires.
 
 <a href="../images/speaker-amplifier-card.png"><img src="../images/speaker-amplifier-card.png" alt="The speaker's Amplifier card with a TAS5805M" width="420" align="right"></a>
 
-TI's TAS5805M is a digital class-D amplifier: I2S in, speaker out, set up
-over I2C. The ESP stays the only DSP (EQ, crossover, delay, volume, Room
-EQ); the TAS only amplifies, with a fixed level, its protections and its
-power states. Enable **Amplifier Power Control → TAS5805M amplifier (I2C)**
-in `menuconfig`; the speaker finds the TAS, starts it and plays. Details,
-the board it was tested on and the registers used: [docs/tas5805m.md](tas5805m.md).
+TI's TAS5805M: a digital class-D amplifier on the speaker's I2S, set up and
+watched over I2C. Up to 2 × 23 W (woofer + tweeter) or 1 × 45 W
+(subwoofer), no DAC. The ESP stays the only sound processor; the TAS only
+amplifies, with a level setting, its protections and quiet power states.
 
 | ESP32-S3 | TAS5805M |
 |---|---|
-| GPIO 5 | SCLK |
-| GPIO 6 | LRCLK |
-| GPIO 4 | SDIN |
-| GPIO 21 | PDN (keep a 10 kΩ pull-down to GND: the TAS stays off while the ESP boots) |
-| GPIO 8 | SDA, with 4.7 kΩ to 3.3 V |
-| GPIO 18 | SCL, with 4.7 kΩ to 3.3 V |
+| GPIO 5 / 6 / 4 | SCLK / LRCLK / SDIN |
+| GPIO 21 | PDN (10 kΩ pull-down to GND) |
+| GPIO 8 / 18 | SDA / SCL (4.7 kΩ to 3.3 V each) |
 | GPIO 17 (optional) | ADR/FAULT |
-| 3.3V | DVDD |
-| GND | GND (one common ground with the ESP) |
-| — | PVDD: the amplifier's supply, 4.5–26.4 V (e.g. 12 V) |
+| 3.3V / GND | DVDD / GND |
 
-- **I2C address:** ADR and FAULT are one pin. Its resistor to DVDD sets the
-  address (4.7 kΩ 0x2C, 15 kΩ 0x2D, 47 kΩ 0x2E, 120 kΩ 0x2F); the speaker
-  tries all four. After start-up the pin is the TAS's fault output.
-- **No pull-up resistors on the board?** Enable *Use the ESP's internal I2C
-  pull-ups* in `menuconfig` (I2C then runs at 50 kHz). It works with short
-  wires; 4.7 kΩ resistors are the proper fix.
-- **BTL or PBTL** is set by the board (PBTL: the outputs in parallel) and
-  chosen to match on the speaker's Amplifier card.
-- **The speaker's page** gets an **Amplifier** card: the level (100 % is the
-  loudest clean output PVDD allows; 70 % by default), BTL/PBTL, the state,
-  faults and a counter. A speaker without a TAS in this build chooses
-  *I2S DAC + amplifier* there and works as Option A or B.
-- **Never** clip an oscilloscope or ADC ground to a TAS output: the BTL
-  outputs are bridged, and OUT− is not ground.
-- A loose wire on SDA, SCL, DVDD or GND shows as faults that come and go,
-  then as *TAS5805M did not answer*: the speaker scans the I2C bus and logs
-  what answers.
+Everything about it, from the wiring and `menuconfig` to the speaker's
+Amplifier card, the level, the faults and troubleshooting:
+**[TAS5805M amplifier](tas5805m-amplifier.md)**.
 
 <br clear="right">
 

@@ -1,0 +1,224 @@
+# TAS5805M amplifier
+
+[← Back to the README](../README.md)
+
+A speaker can drive a **TI TAS5805M** instead of a DAC and an analogue
+amplifier. The TAS5805M is a small digital class-D amplifier: the ESP32-S3
+sends it the audio over I2S, and sets it up and watches it over I2C. One
+chip, two channels, up to 2 × 23 W (or 1 × 45 W in PBTL), no DAC.
+
+<a href="../images/speaker-amplifier-card.png"><img src="../images/speaker-amplifier-card.png" alt="The speaker's Amplifier card with a TAS5805M: Play at I2C 0x2D, PVDD 12 V, no faults, level 100 % = -8 dB, 11.7 V peak, 8.6 W into 8 ohm, BTL" width="100%"></a>
+
+- [What the TAS5805M does here](#what-the-tas5805m-does-here)
+- [What you need](#what-you-need)
+- [Wiring](#wiring)
+- [Build the firmware](#build-the-firmware)
+- [Put it into the system](#put-it-into-the-system)
+- [The Amplifier card](#the-amplifier-card)
+- [Choosing the level](#choosing-the-level)
+- [BTL and PBTL](#btl-and-pbtl)
+- [Faults](#faults)
+- [Troubleshooting](#troubleshooting)
+- [Safety](#safety)
+
+## What the TAS5805M does here
+
+**The ESP stays the only sound processor.** The EQ, the bi-amp crossover,
+delay, polarity, loudness, volume, Room EQ and REW all run on the ESP32-S3
+exactly as with a DAC. The TAS5805M's own processing (its EQ, compressor,
+limiter) is switched off, so it does not colour the sound.
+
+**The TAS5805M amplifies**, and adds what a plain amplifier does not have:
+
+| | |
+|---|---|
+| **A level setting** | like the level pot on an old amplifier: set once, a hard limit on how loud the outputs can get. The phone's volume works below it as always. It protects the tweeter whatever the ESP sends. |
+| **BTL or PBTL** | two channels (woofer and tweeter, or left and right), or both outputs in parallel for one strong channel (a subwoofer) |
+| **Protections** | over-current, DC on the outputs, over- and under-voltage, over-temperature: it switches its outputs off by itself and reports why |
+| **Quiet power states** | it sleeps between sessions without a click, and wakes in milliseconds |
+
+A firmware built with the TAS5805M can also run a speaker with a DAC or a
+MAX98357A: on that speaker you choose **I2S DAC + amplifier** once, and it
+works exactly as before.
+
+## What you need
+
+| Part | Notes |
+|---|---|
+| A **TAS5805M board** | a module, or your own board after the datasheet's typical application (that is what this was tested on). With an LC output filter (inductors) or ferrite beads. |
+| **PVDD** supply | 4.5 to 26.4 V, for example 12 V. More voltage, more power. |
+| **DVDD** 3.3 V | from the ESP32-S3 board's 3.3 V pin |
+| **Two 4.7 kΩ resistors** | I2C pull-ups from SDA and SCL to 3.3 V. Without them the ESP's weak internal ones can be used ([see below](#build-the-firmware)). |
+| **A 10 kΩ resistor** | PDN to GND, so the TAS stays off while the ESP boots (most boards have it) |
+| **Speakers** | 4–8 Ω: a woofer and a tweeter (BTL), or a subwoofer (PBTL) |
+
+## Wiring
+
+| ESP32-S3 | TAS5805M | |
+|---|---|---|
+| GPIO 5 | SCLK | I2S bit clock |
+| GPIO 6 | LRCLK | I2S word clock |
+| GPIO 4 | SDIN | I2S data |
+| GPIO 21 | PDN | on/off; keep the 10 kΩ pull-down to GND |
+| GPIO 8 | SDA | I2C data, 4.7 kΩ to 3.3 V |
+| GPIO 18 | SCL | I2C clock, 4.7 kΩ to 3.3 V |
+| GPIO 17 | ADR/FAULT | optional: the TAS pulls it low on a fault |
+| 3.3V | DVDD | |
+| GND | GND | one common ground with the ESP |
+| — | PVDD | the amplifier's supply |
+
+All GPIOs are defaults and can be changed in `menuconfig`.
+
+**The I2C address.** On the TAS5805M, ADR and FAULT are **one pin**. Its
+resistor to DVDD picks the address:
+
+| Resistor on ADR/FAULT to DVDD | Address |
+|---|---|
+| 4.7 kΩ | 0x2C |
+| 15 kΩ | 0x2D |
+| 47 kΩ | 0x2E |
+| 120 kΩ | 0x2F |
+
+You do not set it anywhere: the speaker tries all four.
+
+Keep the I2C and I2S wires short and away from the speaker outputs and the
+PVDD wires.
+
+## Build the firmware
+
+In `menuconfig` of the speaker project (`speaker/`), **Amplifier Power
+Control**:
+
+| Option | Default | |
+|---|---|---|
+| **TAS5805M amplifier (I2C)** | off | switch it on |
+| TAS5805M I2C SDA / SCL GPIO | 8 / 18 | |
+| TAS5805M ADR/FAULT GPIO | 17 | −1 when it is not wired |
+| **Use the ESP's internal I2C pull-ups** | off | on for a board without the two 4.7 kΩ resistors; I2C then runs at 50 kHz. Works with short wires; the resistors are the proper fix. |
+| TAS5805M I2C clock | 100 kHz | 50 kHz with the internal pull-ups, 400 kHz possible |
+| TAS5805M supply voltage PVDD (mV) | 12000 | your board's PVDD; too low is the safe side. It can also be corrected later on the speaker's page. |
+| Amplifier control GPIO | 21 | the TAS's PDN |
+
+Then build as always (`idf.py build` in `speaker/`). The boot log shows
+`AMPLIFIER: TAS5805M build`.
+
+## Put it into the system
+
+1. **Upload the speaker firmware to the Gateway** (Speakers page → Speaker
+   firmware). **Every** speaker installs it, one after the other.
+2. The **TAS5805M speaker** finds its amplifier and plays. Its log:
+
+   ```text
+   amp_tas5805m: I2C idle: SDA=1 SCL=1 (pull-ups present)
+   amp_tas5805m: TAS5805M found at 0x2D, die id 0x00, state Deep sleep; waiting for the I2S clocks
+   amp_tas5805m: Amplifier ON TAS5805M 0x2D sessions=1
+   amp_tas5805m: configured: I2S 32-bit, BTL, BD, 768 kHz/175 kHz, level 70% = -11.5 dB (AGAIN 23, DIG_VOL 0x30) at PVDD 12000 mV, EQ/DRC bypassed; Play
+   ```
+
+3. A speaker **with a DAC or a MAX98357A** finds no TAS. It stays silent,
+   its Amplifier card is red, and its tile on the Gateway's Speakers page
+   gets a red outline with **Set amplifier**. Click it, choose **I2S DAC +
+   amplifier**, and the speaker restarts and plays as before. It keeps that
+   choice through every later update, so this happens once.
+
+## The Amplifier card
+
+On the speaker's own page (`http://<speaker-ip>/#amp`; the tile's **Set
+amplifier** link or **Page** on the Gateway lead there). Changes need the
+admin password, when one is set.
+
+| Field | What it is for |
+|---|---|
+| **Amplifier** | **TAS5805M** or **I2S DAC + amplifier (TPA, MAX98357A…)**. With the second the speaker drives only the amplifier enable pin (GPIO 21), as without this option. A change restarts the speaker. |
+| **State** | what the TAS does now: **Play** (plays), **Sleep** (no session: resting, set up, ready at once), **Hi-Z** (outputs off for a moment, for example while the clocks stop). *(idle)*: no session right now. *Not found*: the TAS does not answer. |
+| **I2C address** | where the TAS answered (0x2C to 0x2F) |
+| **PVDD** | the supply the level is worked out for: *(build)* from `menuconfig`, *(corrected)* saved under Advanced |
+| **Faults** | the active faults, or *None* ([Faults](#faults)) |
+| **Level** | the level setting in % ([Choosing the level](#choosing-the-level)). Beside it the gain in dB, the peak voltage at the outputs and the power into the impedance below. Applied at once, also while playing, with a soft mute around the step so it does not click. Above 70 % it asks first. |
+| **Speaker impedance (Ω)** | only for the power shown; it changes nothing. Kept by the browser. |
+| **Outputs** | **BTL**: two channels (woofer + tweeter). **PBTL**: one channel, outputs in parallel (subwoofer). It must match how the board is wired ([BTL and PBTL](#btl-and-pbtl)). A change asks and restarts. |
+| **Since boot** | how often each fault came up since the speaker started (or the last Clear) |
+| **Try again** | only when the card is red: three more attempts to find the TAS, without a restart. Useful after fixing a wire. |
+| **Clear faults** | clears the faults the TAS keeps and the counters. Some faults keep the outputs off until cleared, on purpose: fix the cause first. |
+| **Advanced → Modulation** | how the TAS switches its outputs. **BD** (default): the best sound. **1SPW**: less current when idle. A change restarts. |
+| **Advanced → PVDD of this board** | when your supply is not what the build says, enter it and **Save PVDD**: 100 % is worked out again. **Build value** goes back to the `menuconfig` value. |
+
+When the TAS does not answer, or a fault keeps it silent, the card turns
+**red** and says why, and the speaker's tile on the Gateway does too.
+
+## Choosing the level
+
+**100 %** is the loudest clean output the supply allows. At 12 V that is
+−8 dB: 11.7 V peak, 8.6 W into 8 Ω. Louder than that would only clip.
+
+| Level | 12 V supply | Into 8 Ω |
+|---|---|---|
+| 100 % | −8.0 dB, 11.7 V peak | 8.6 W |
+| 70 % (default) | −11.5 dB, 7.9 V peak | 3.9 W |
+| 50 % | −14.5 dB, 5.6 V peak | 1.9 W |
+
+- **Start at 70 %**: 3 dB under the clean maximum, enough for most rooms.
+- **Turn it down** for a small or delicate tweeter, or when a speaker is
+  much louder than the others at full phone volume.
+- It sets **how loud this speaker can get**. The balance between the
+  speakers is still done by the Gateway (**Calibrate**, Level on the tiles)
+  and the balance between woofer and tweeter by the speaker's EQ page.
+- **After changing it, run Calibrate on the Gateway again**: the speaker is
+  now louder or quieter than when it was measured.
+- The Gateway's test signals (Calibrate, Room EQ) are relative to each
+  speaker's full scale, so a speaker turned down also tests quieter: at
+  50 % about 6 dB. The Gateway's **Test level** caps how loud they get
+  ([Room calibration](calibration.md#room-calibration)).
+
+## BTL and PBTL
+
+| | Outputs | For |
+|---|---|---|
+| **BTL** | two channels: A and B | woofer and tweeter (the speaker's **Bi-amp** mode on its EQ page), or a full-range speaker |
+| **PBTL** | both outputs in parallel, one channel, about twice the current | a subwoofer |
+
+PBTL is made on the board (bridges or wiring), not in software alone. Set
+**Outputs** on the card to match the board. In PBTL the TAS plays the left
+I2S channel, which the ESP fills with the subwoofer's sound.
+
+## Faults
+
+The speaker reads the TAS's fault registers every second while it plays,
+and at once when the FAULT pin (GPIO 17) goes low. A fault counts only
+when two reads in a row show it, so one disturbed read never shows a
+fault.
+
+| Fault | What happened | What the TAS does | What to do |
+|---|---|---|---|
+| **DC on the output** | a DC voltage on an output for over half a second | outputs off until cleared | check the wiring and the speakers; then **Clear faults** |
+| **Over-current** | a short circuit, or a load too low | that channel off | check for a short (wires touching, 2 Ω instead of 8 Ω); **Clear faults** |
+| **Over-temperature warning** | the chip is above 135 °C | turns its own gain down a little | more air or a heatsink, or a lower level |
+| **Over-temperature shutdown** | above 160 °C | outputs off, back by itself when it cools | as above |
+| **PVDD over-voltage** | PVDD above about 28 V | outputs off until it drops | check the supply |
+| **PVDD under-voltage** | PVDD below about 4 V | outputs off until it rises | check the supply and its current |
+| **Clock error** | the I2S clocks stopped or are wrong | outputs off until they come back | normal for a moment after a pause or a format change; counted only when it stays while playing (check SCLK, LRCLK) |
+
+## Troubleshooting
+
+| The log says | Meaning | Check |
+|---|---|---|
+| `I2C idle: SDA=0 SCL=0, both must be 1` | the I2C lines are held low or float | the 4.7 kΩ pull-ups to 3.3 V (or switch on the internal ones), DVDD, ground, the wires |
+| `probe device timeout` | the same: a line cannot go high | as above |
+| `attempt 1/3: no TAS5805M at 0x2C-0x2F` and `I2C scan 0x08-0x77: nothing answers` | the bus works, but nothing answers on it | DVDD 3.3 V at the TAS, PDN going high (GPIO 21), ground, SDA/SCL wires right up to the chip |
+| `I2C scan …: 0x..` (another address) | something else answers | the ADR/FAULT resistor and its contact |
+| `fault registers: not readable` … `readable again after N bad reads` | I2C failed for a while, then came back | a loose wire (this is what a loose contact looks like), or a weak bus: add the 4.7 kΩ pull-ups |
+| `TAS5805M did not answer after 3 attempts` | no TAS found: the speaker stays silent | the lines above; after a fix press **Try again** |
+| a TAS speaker turns back into an old firmware | the Gateway installed its own speaker firmware on it | upload the TAS build to the Gateway, not only over USB |
+
+## Safety
+
+- **Never** clip an oscilloscope or meter ground to a TAS output. The
+  outputs are bridged (BTL): OUT− is not ground, and a ground clip shorts
+  the output. Measure between the two speaker terminals, with a floating
+  meter, or acoustically.
+- Start with the volume low the first time, with the ESP's bi-amp crossover
+  on before a tweeter is connected.
+- PVDD at most 26.4 V.
+
+The board it was tested on, the registers and the datasheet sections the
+driver follows: [docs/tas5805m.md](tas5805m.md).

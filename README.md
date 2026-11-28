@@ -60,7 +60,7 @@ system.
   with a level setting like an amplifier's level pot, BTL (woofer +
   tweeter) or PBTL (subwoofer), its state and its faults, and the Gateway
   marks a speaker whose amplifier is silent
-  ([Option C](docs/hardware.md#option-c--tas5805m-amplifier-i2s--i2c)).
+  ([TAS5805M amplifier](docs/tas5805m-amplifier.md)).
 - 🎛️ **One page for all speakers**: role, level and delay of every speaker,
   and a live view of what each one plays. Each speaker keeps its own
   2 × 24-band parametric EQ, mono or **bi-amp** (woofer + tweeter through a
@@ -111,18 +111,34 @@ system.
 - [Quick start](#quick-start)
 - [First start](#first-start)
 - [Licenses and credits](#licenses-and-credits)
+- [Guides](#guides): wiring, the TAS5805M amplifier, installation, settings, calibration, troubleshooting
 
-**Guides** in [`docs/`](docs/):
+### Guides
 
-| Guide | What is in it |
+Step by step, in the order you need them. All are in [`docs/`](docs/).
+
+**1. Build it**
+
+| Guide | Read it when you want to… |
 |---|---|
-| [Assembly and wiring](docs/hardware.md) | the speaker's I2S amplifier or DAC, GPIOs, optional extras |
-| [Installation](docs/install.md) | ESP-IDF, the code, configuration, 16 MB flash, boards, building, flashing and updates |
-| [Settings](docs/web-pages.md) | every web page of the Gateway and of the speakers |
-| [Room calibration and Room EQ](docs/calibration.md) | measuring the speakers from your seat; Room EQ step by step; set up with REW; measuring sync with an oscilloscope |
-| [USB player](docs/usb-player.md) | music from a USB drive (experimental) |
-| [Technical details](docs/technical.md) | formats, channels, signal path, synchronisation, relaying, memory, the code |
-| [Limitations and troubleshooting](docs/troubleshooting.md) | what is not done or not tested, problems and log lines |
+| [Assembly and wiring](docs/hardware.md) | wire a speaker: a MAX98357A, a DAC with any amplifier, or a TAS5805M; the GPIOs and the optional extras (LED, amplifier switch, latency wire) |
+| [TAS5805M amplifier](docs/tas5805m-amplifier.md) | use a TAS5805M amplifier on a speaker: wiring, `menuconfig`, the speaker's **Amplifier** card, choosing its level, BTL or PBTL, its faults and what they mean |
+| [Installation](docs/install.md) | install ESP-IDF, build and flash the Gateway and the speakers, choose a board, 16 MB flash, and update them later |
+
+**2. Set it up and use it**
+
+| Guide | Read it when you want to… |
+|---|---|
+| [Settings](docs/web-pages.md) | know what every card and button on the Gateway's and the speakers' pages does: roles, levels, delays, EQ, bi-amp, latency, the Amplifier card, web radio |
+| [Room calibration and Room EQ](docs/calibration.md) | measure the speakers from your seat with a microphone: distance, delay and level in one click, the **Test level** that keeps the tests quiet, a frequency-response correction (Room EQ) step by step, or REW on a Mac |
+| [USB player](docs/usb-player.md) | play music from a USB drive on the Gateway (experimental) |
+
+**3. When something is wrong, or to know more**
+
+| Guide | Read it when you want to… |
+|---|---|
+| [Limitations and troubleshooting](docs/troubleshooting.md) | find out why a speaker is silent, early, late or not found, and what a log line means |
+| [Technical details](docs/technical.md) | understand the formats, channels, signal path, synchronisation and the code |
 
 ## Gallery
 
@@ -303,7 +319,7 @@ not yet been measured with a heavy 7.1 WAV.
 | **Audio output**, one of: | |
 | &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds. |
 | &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel**. |
-| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([Option C](docs/hardware.md#option-c--tas5805m-amplifier-i2s--i2c)). |
+| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([TAS5805M amplifier](docs/tas5805m-amplifier.md)). |
 | **Speaker(s)**, 4–8 Ω | One full-range driver, or a woofer + tweeter pair (see [Option B](docs/hardware.md#option-b--dac--any-amplifier)). |
 | **Power supply** | 5 V USB (≥ 1 A) for the ESP32-S3; a separate supply for a larger amplifier (e.g. 12 V ≥ 2 A, as your amplifier requires). |
 | **Enclosure** | 3D-printed, wooden or an existing speaker box. |

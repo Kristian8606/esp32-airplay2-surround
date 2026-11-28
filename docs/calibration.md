@@ -19,11 +19,13 @@ suggests its **delay** and **level**, in about 2 s per speaker:
    pick the Gateway again as its audio output. Each speaker in turn plays
    four short chirps (300 Hz–8 kHz, 20 ms; the subwoofer 30–150 Hz, 200 ms)
    through its own EQ, so a 2-way speaker's crossover protects the tweeter:
-   at −30 dBFS first, then 6 dB louder (up to −12 dBFS) while the
-   microphone does not hear them clearly, or a full-range speaker's level
-   is not yet 10 dB above the room noise. You hear one to four rounds per
-   speaker; the level they were played at is taken out, so a louder round
-   does not make a speaker read louder.
+   at −36 dBFS first, then 6 dB louder (up to −12 dBFS, and never above
+   the **Test level**, below) while the microphone does not hear them
+   clearly, or a full-range speaker's level is not yet 10 dB above the room
+   noise. You hear one to five rounds per speaker; the level they were
+   played at is taken out, so a louder round does not make a speaker read
+   louder. When even the Test level is too quiet, the speaker's row says
+   *Not clear at the Test level (… dBFS): raise it a little*.
 4. The table shows every speaker's **distance**, suggested **delay** (the
    farthest gets 0 ms, the others 2.9 ms per metre they are closer) and
    **level** (the quietest gets 0 dB, the others are turned down to it).
@@ -33,6 +35,18 @@ suggests its **delay** and **level**, in about 2 s per speaker:
    compare speakers, so each needs at least two full-range speakers
    measured. A speaker left unchanged was set against another reference:
    measure again once it plays clearly.
+
+**Test level** (next to Calibrate, and on Room EQ): the loudest any test
+signal the Gateway plays may get, for all speakers, in dBFS peak: the
+Calibrate chirps, the Room EQ sweep and Check levels. **−18 dBFS** by
+default, −40 to −6. Lower is quieter and kinder to small or strong
+speakers (a TAS5805M speaker can be much louder than a small amplifier);
+raise it a little only when the microphone does not hear a speaker. Down
+is set at once, up asks how much louder. It is relative to each speaker's
+full scale, so a speaker turned down on its own page (a TAS5805M at 50 %)
+also tests about 6 dB quieter. Every chirp, sweep and noise logs its level
+on the Gateway, for example `test chirps at -24 dBFS peak (Test level
+-18.0)`.
 
 | In the table | Meaning |
 |---|---|
@@ -120,17 +134,20 @@ The settings of REW's measurement dialog:
 |---|---|
 | **Start / End (Hz)** | the range to measure; the sweep runs from half the start to twice the end, as REW's (10 Hz – 21 kHz at most). A subwoofer starts at 15–300 Hz. |
 | **Length** | 128k (2.7 s), **256k** (5.5 s, REW's default) or 512k (10.9 s) samples. Each doubling gives almost 3 dB less noise. |
-| **Level (dBFS RMS)** | the sweep's RMS level, as REW states it (its peak is 3 dB higher); −18 dBFS by default. |
+| **Level (dBFS RMS)** | the sweep's RMS level, as REW states it (its peak is 3 dB higher). By default 3 dB under the Test level (−21 dBFS RMS with the default Test level), and it cannot go higher. |
 | **Repetitions** | 1, 2 or 4 sweeps, averaged as REW does (almost 3 dB less noise per doubling; one longer sweep is better than more of them). |
-| **Speaker's limit** | the loudest this speaker may play, kept on the Gateway (−12 dBFS RMS until set). Neither a sweep nor the noise of Check levels is ever louder. |
+| **Speaker's limit** | the loudest this speaker may play, kept on the Gateway (−12 dBFS RMS until set): an extra limit for one delicate speaker. Neither a sweep nor the noise of Check levels is ever louder than it or the Test level; the lower of the two counts. |
+| **Test level, all speakers** | the same Test level as next to Calibrate, in dBFS peak (see [Room calibration](#room-calibration)) |
 
 **Check levels** first plays 3 s of pink noise at the level set, as REW
 does. It shows the microphone's RMS level against REW's range (−30 to
 −12 dBFS), the headroom to full scale (red under 6 dB), how far it is above
 the room noise and, with an INMP441, an approximate SPL (REW aims at about
-75 dB SPL at the seat). Above −12 dBFS RMS the noise plays at −12 (louder,
-its peaks would clip at the speaker) and the result is scaled up to the
-level asked, marked "estimated". A measurement that clips stops with an
+75 dB SPL at the seat). The noise's peaks are about 12 dB above its RMS,
+so it plays at most at −12 dBFS RMS (louder, its peaks would clip at the
+speaker) and with its peaks under the Test level; asked louder, it plays at
+that level and the result is scaled up to the level asked, marked
+"estimated". A measurement that clips stops with an
 error.
 
 **Export for REW** saves the last measurement's impulse responses as WAV
