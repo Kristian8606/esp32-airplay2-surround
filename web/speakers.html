@@ -219,6 +219,11 @@ select:disabled,input:disabled{opacity:.45}
 .t-dev-h{font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-2,#c4b2ff);margin-bottom:12px}
 .t-dev .fw{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t-dev .fw.odd{color:#f7c46c}
+/* A speaker whose amplifier is silent (STATUS AMP_FAULT) or warns. */
+.tile.ampbad{border-color:rgba(255,69,58,.75)}
+.amp-line{font-size:12px;color:#ff8a80}
+.amp-line.warn{color:#f7c46c}
+.amp-line a{color:inherit;text-decoration:underline;margin-left:6px}
 .actions{margin-top:12px}
 .actions .msg{flex:1}
 .links{margin-left:0}
@@ -362,6 +367,13 @@ function update(c,s,dup,common){
  c.el.querySelector('.meta').textContent=(s.name||s.ip)+' · '+s.ip;
  const fw=c.el.querySelector('.fw');fw.textContent='Firmware '+(s.firmware||'?')+(FWS[fwState]||'');fw.className='fw'+(fwBad?' odd':'');fw.title=fwBad?'Another build than '+(fwState?'the Gateway holds':'the other speakers'):'';
  c.el.querySelector('.links').innerHTML="<a href='http://"+esc(s.ip)+"/' target='_blank'>Page</a><a href='http://"+esc(s.ip)+"/eq' target='_blank'>EQ</a>";
+ /* The amplifier's alert: a line under the firmware, a red outline. */
+ let al=c.el.querySelector('.amp-line');
+ if(!al){al=document.createElement('div');al.className='amp-line';fw.after(al);}
+ al.style.display=s.amp_fault||s.amp_warn?'':'none';
+ al.className='amp-line'+(s.amp_fault?'':' warn');
+ al.innerHTML=(s.amp_fault?'Amplifier problem: the speaker is silent':s.amp_warn?'Amplifier: temperature warning':'')+"<a href='http://"+esc(s.ip)+"/#amp' target='_blank'>Set amplifier</a>";
+ c.el.classList.toggle('ampbad',!!s.amp_fault);
  c.el.querySelector('.rb').textContent=short(s.channel);
  const pi=playInfo(s.playback,s.channel),q=x=>c.el.querySelector(x);
  q('.pl-what').textContent=pi.what;q('.pl-fmt').textContent=pi.fmt;
