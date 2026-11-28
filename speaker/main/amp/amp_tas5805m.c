@@ -79,7 +79,9 @@ static int32_t s_level_pct = TAS_LEVEL_DEFAULT;
 static int32_t s_pvdd_mv = CONFIG_SPK_TAS5805M_PVDD_MV;
 static bool s_pvdd_saved;
 static uint8_t s_state = 0xFF;
-static uint8_t s_faults[4];   /* 0x70..0x73 as last read */
+static uint8_t s_faults[4];   /* 0x70..0x73, confirmed (see below) */
+static uint8_t s_prev_raw[4]; /* the read before, for the confirmation */
+static unsigned s_bad_reads;  /* reads failed or rejected in a row */
 static bool s_seen[AMP_TAS_COUNT_N];
 static uint16_t s_count[AMP_TAS_COUNT_N];
 static unsigned s_clk_strikes; /* clock fault while the clocks run */
@@ -252,11 +254,35 @@ static void tas_count(amp_tas_count_t k, bool now) {
  * is the only fault (the clocks just came back). The other faults stay
  * until Clear: a DC fault keeps the outputs in Hi-Z on purpose
  * (7.5.3.3.2). */
+/* A read is believed only when no reserved bit is set (7.6.1.36-39 give
+ * them as 0): on a weak or disturbed bus a read can come back as 0xFF.
+ * And a fault counts only when two reads in a row show it, so one bad
+ * read never shows a fault on the page or the Gateway. */
+static void tas_bad_read(const char *why) {
+  if (s_bad_reads++ == 0U) ESP_LOGW(TAG, "fault registers: %s", why);
+}
+
 static void tas_check_faults(bool clear_clock) {
-  uint8_t f[4] = {0};
-  if (tas_read(TAS_REG_CHAN_FAULT, f, sizeof(f)) != ESP_OK) {
-    ESP_LOGW(TAG, "fault registers not readable");
+  uint8_t raw[4] = {0};
+  if (tas_read(TAS_REG_CHAN_FAULT, raw, sizeof(raw)) != ESP_OK) {
+    tas_bad_read("not readable (I2C), kept as they were");
     return;
+  }
+  if ((raw[0] & (uint8_t)~TAS_CHAN_FAULT_VALID) != 0U ||
+      (raw[1] & (uint8_t)~TAS_GLOBAL1_VALID) != 0U ||
+      (raw[2] & (uint8_t)~TAS_GLOBAL2_VALID) != 0U ||
+      (raw[3] & (uint8_t)~TAS_OTW_VALID) != 0U) {
+    tas_bad_read("an impossible read (reserved bits set), ignored");
+    return;
+  }
+  if (s_bad_reads > 0U) {
+    ESP_LOGI(TAG, "fault registers readable again after %u bad reads", s_bad_reads);
+    s_bad_reads = 0U;
+  }
+  uint8_t f[4];
+  for (int i = 0; i < 4; ++i) {
+    f[i] = raw[i] & s_prev_raw[i];
+    s_prev_raw[i] = raw[i];
   }
   const bool clk = (f[1] & TAS_GLOBAL1_CLK) != 0U;
   s_clk_strikes = (clk && s_clocks) ? s_clk_strikes + 1U : 0U;
@@ -278,9 +304,13 @@ static void tas_check_faults(bool clear_clock) {
     }
     memcpy(s_faults, f, sizeof(f));
   }
-  const bool others = f[0] != 0U || (f[1] & (uint8_t)~TAS_GLOBAL1_CLK) != 0U ||
-                      f[2] != 0U;
-  if (clear_clock && clk && !others) {
+  /* The clock fault the halt left is cleared from this read alone (it is
+   * expected, not a fault to confirm). */
+  const bool raw_clk = (raw[1] & TAS_GLOBAL1_CLK) != 0U;
+  const bool others = raw[0] != 0U || (raw[1] & (uint8_t)~TAS_GLOBAL1_CLK) != 0U ||
+                      raw[2] != 0U;
+  if (clear_clock && raw_clk && !others) {
+    s_prev_raw[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
     (void)tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
     s_faults[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
     s_clk_strikes = 0U;
@@ -415,6 +445,17 @@ static void tas_detect(void) {
       ESP_LOGI(TAG, "TAS5805M found at 0x%02X, die id 0x%02X, state %s; "
                "waiting for the I2S clocks", s_addr, id, state_name(s_state));
     }
+  }
+
+  if (!found && err == ESP_OK) {
+    /* For the diagnosis: does anything answer anywhere on the bus? */
+    char seen[96] = "";
+    size_t at = 0;
+    for (uint8_t a = 0x08; a < 0x78 && at + 6 < sizeof(seen); ++a) {
+      if (i2c_master_probe(s_bus, a, TAS_I2C_TIMEOUT_MS) == ESP_OK)
+        at += (size_t)snprintf(seen + at, sizeof(seen) - at, " 0x%02X", a);
+    }
+    ESP_LOGW(TAG, "I2C scan 0x08-0x77:%s", at ? seen : " nothing answers");
   }
 
   s_found = found;
@@ -578,6 +619,7 @@ static void tas_request(void) {
     (void)tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
     memset(s_count, 0, sizeof(s_count));
     memset(s_seen, 0, sizeof(s_seen));
+    memset(s_prev_raw, 0, sizeof(s_prev_raw));
     s_clk_strikes = 0U;
     if (s_configured && s_powered && s_clocks) (void)tas_set_state(TAS_STATE_PLAY);
     ESP_LOGI(TAG, "faults cleared");

@@ -54,6 +54,13 @@ system.
   WAV, ALAC, AAC and MP3 from a USB drive, **bit for bit** to the speakers,
   5.1 / 7.1 files each channel on its own speaker, gapless, with tags,
   covers and m3u playlists ([USB player](docs/usb-player.md#usb-player-experimental)).
+- 🔊 **TAS5805M amplifier** on a speaker: TI's digital class-D amplifier
+  (up to 2 × 23 W) on the speaker's I2S and I2C, a menuconfig option. The
+  speaker finds it, starts it and plays; its own page has an Amplifier card
+  with a level setting like an amplifier's level pot, BTL (woofer +
+  tweeter) or PBTL (subwoofer), its state and its faults, and the Gateway
+  marks a speaker whose amplifier is silent
+  ([Option C](docs/hardware.md#option-c--tas5805m-amplifier-i2s--i2c)).
 - 🎛️ **One page for all speakers**: role, level and delay of every speaker,
   and a live view of what each one plays. Each speaker keeps its own
   2 × 24-band parametric EQ, mono or **bi-amp** (woofer + tweeter through a
@@ -296,6 +303,7 @@ not yet been measured with a heavy 7.1 WAV.
 | **Audio output**, one of: | |
 | &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds. |
 | &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel**. |
+| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([Option C](docs/hardware.md#option-c--tas5805m-amplifier-i2s--i2c)). |
 | **Speaker(s)**, 4–8 Ω | One full-range driver, or a woofer + tweeter pair (see [Option B](docs/hardware.md#option-b--dac--any-amplifier)). |
 | **Power supply** | 5 V USB (≥ 1 A) for the ESP32-S3; a separate supply for a larger amplifier (e.g. 12 V ≥ 2 A, as your amplifier requires). |
 | **Enclosure** | 3D-printed, wooden or an existing speaker box. |

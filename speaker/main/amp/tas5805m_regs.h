@@ -90,6 +90,11 @@
 #define TAS_GLOBAL1_PVDD_UV     (1U << 0)
 #define TAS_GLOBAL2_OTSD        (1U << 0)
 #define TAS_OTW                 (1U << 2)
+/* The bits these four registers can have; the rest are reserved, read 0. */
+#define TAS_CHAN_FAULT_VALID    0x0FU
+#define TAS_GLOBAL1_VALID       0xC7U
+#define TAS_GLOBAL2_VALID       0x01U
+#define TAS_OTW_VALID           0x04U
 
 /* 7.6.1.42 MISC_CONTROL (0x76): bit 4 OTSD auto recovery (7.5.3.3.3). */
 #define TAS_REG_MISC_CONTROL    0x76U
