@@ -28,6 +28,7 @@
  * Sleep). Bit 4 DIS_DSP, bit 3 MUTE, bits 1:0 CTRL_STATE. */
 #define TAS_REG_DEVICE_CTRL_2   0x03U
 #define TAS_CTRL_DIS_DSP        (1U << 4)
+#define TAS_CTRL_MUTE           (1U << 3) /* soft ramp down/up */
 #define TAS_STATE_DEEP_SLEEP    0x0U
 #define TAS_STATE_SLEEP         0x1U
 #define TAS_STATE_HIZ           0x2U

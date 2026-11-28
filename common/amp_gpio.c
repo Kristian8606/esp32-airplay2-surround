@@ -77,6 +77,8 @@ const amp_backend_t amp_gpio_backend = {
     .power_off = gpio_power_off,
     .poll = NULL,
     .poll_ms = 0U,
+    .request = NULL,
+    .alerts = NULL,
     .describe = gpio_describe,
 };
 

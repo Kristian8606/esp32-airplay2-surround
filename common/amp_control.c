@@ -27,6 +27,7 @@ static const char *TAG = "amp_control";
 #define AMP_WAKE_SESSION (1U << 0)
 #define AMP_WAKE_CLOCKS  (1U << 1)
 #define AMP_WAKE_START   (1U << 2)
+#define AMP_WAKE_REQUEST (1U << 3)
 
 static TaskHandle_t s_amp_task;
 static atomic_uint s_active_sessions;
@@ -83,6 +84,7 @@ static void amp_handle_clocks(unsigned *seen) {
 
 static void amp_after_wake(uint32_t bits, unsigned *clocks_seen) {
   if (bits & AMP_WAKE_CLOCKS) amp_handle_clocks(clocks_seen);
+  if ((bits & AMP_WAKE_REQUEST) && s_backend->request) s_backend->request();
   if (bits == 0U && s_backend->poll) s_backend->poll();
 }
 
@@ -136,11 +138,11 @@ static void amp_task(void *arg) {
       const TickType_t poll = amp_on_wait_ticks();
       if (poll < wait) wait = poll;
       const uint32_t bits = amp_wait(wait);
+      amp_after_wake(bits & ~AMP_WAKE_SESSION, &clocks_seen);
       if (bits & AMP_WAKE_SESSION) {
         session_changed = true;
         break;
       }
-      amp_after_wake(bits, &clocks_seen);
     }
     if (session_changed) {
       /* Connection state changed while waiting. Re-read the atomic state; a
@@ -196,6 +198,9 @@ esp_err_t amp_control_init(void) {
 void amp_control_start(void) {
   if (!s_needs_start) return;
 #if CONFIG_SPK_AMP_TAS5805M
+  /* NVS is read here, in the caller's task: the amp task's stack is in
+   * PSRAM, where a flash read is not allowed. */
+  amp_tas5805m_load_settings();
   if (!amp_tas5805m_selected()) {
     /* "I2S DAC + amplifier" saved: the GPIO backend, as in other builds.
      * Its probe drives the pin to its inactive level. */
@@ -244,6 +249,21 @@ static void amp_clocks_changed(bool running) {
 
 void amp_control_clocks_started(void) { amp_clocks_changed(true); }
 
+void amp_control_request(void) { amp_wake(AMP_WAKE_REQUEST); }
+
+void amp_control_request_from_isr(void) {
+  TaskHandle_t task = s_amp_task;
+  if (!task) return;
+  BaseType_t woken = pdFALSE;
+  (void)xTaskNotifyFromISR(task, AMP_WAKE_REQUEST, eSetBits, &woken);
+  portYIELD_FROM_ISR(woken);
+}
+
+uint8_t amp_control_alerts(void) {
+  const amp_backend_t *b = s_backend;
+  return (b && b->alerts) ? b->alerts() : 0U;
+}
+
 void amp_control_clocks_stopped(void) { amp_clocks_changed(false); }
 
 #else
@@ -254,5 +274,8 @@ void amp_control_session_connected(void) {}
 void amp_control_session_disconnected(void) {}
 void amp_control_clocks_started(void) {}
 void amp_control_clocks_stopped(void) {}
+void amp_control_request(void) {}
+void amp_control_request_from_isr(void) {}
+uint8_t amp_control_alerts(void) { return 0U; }
 
 #endif

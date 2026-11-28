@@ -39,6 +39,7 @@
 #define KEY_AMP_PBTL "amp_pbtl"
 #define KEY_AMP_LEVEL "amp_level"
 #define KEY_AMP_MOD "amp_mod"
+#define KEY_AMP_PVDD "amp_pvdd_mv"
 
 #define DEVICE_NAME_MAX 64
 
@@ -569,4 +570,30 @@ esp_err_t settings_get_amp(int32_t *kind, int32_t *pbtl, int32_t *level_pct,
     nvs_close(handle);
   }
   return ESP_OK;
+}
+
+esp_err_t settings_set_amp(int32_t kind, int32_t pbtl, int32_t level_pct,
+                           int32_t modulation) {
+  static const char *const keys[] = {KEY_AMP, KEY_AMP_PBTL, KEY_AMP_LEVEL,
+                                     KEY_AMP_MOD};
+  const int32_t values[] = {kind, pbtl, level_pct, modulation};
+  return write_i32("Amplifier", 4, keys, values);
+}
+
+esp_err_t settings_get_amp_pvdd_mv(int32_t *mv) {
+  if (mv == NULL) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  nvs_handle_t handle = 0;
+  bool opened = open_read(&handle) == ESP_OK;
+  *mv = read_i32(handle, opened, KEY_AMP_PVDD, 0);
+  if (opened) {
+    nvs_close(handle);
+  }
+  return ESP_OK;
+}
+
+esp_err_t settings_set_amp_pvdd_mv(int32_t mv) {
+  static const char *const keys[] = {KEY_AMP_PVDD};
+  return write_i32("Amplifier PVDD", 1, keys, &mv);
 }

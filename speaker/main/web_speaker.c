@@ -18,6 +18,9 @@
 #include "sdkconfig.h"
 #include "settings.h"
 #include "spk_link.h"
+#if CONFIG_SPK_AMP_TAS5805M
+#include "web_amp.h"
+#endif
 
 static const char *TAG = "web_speaker";
 
@@ -547,4 +550,7 @@ void web_role_register(httpd_handle_t server) {
   REG("/api/audio/speaker", HTTP_GET, speaker_get_handler);
   REG("/api/audio/speaker", HTTP_POST, speaker_post_handler);
 #undef REG
+#if CONFIG_SPK_AMP_TAS5805M
+  web_amp_register(server);
+#endif
 }

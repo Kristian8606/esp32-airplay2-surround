@@ -286,6 +286,11 @@ typedef struct __attribute__((packed)) {
 #define SURROUND_STATUS_SYNC      0x04U /* sync_us/servo_ppm are valid */
 #define SURROUND_STATUS_MC        0x08U /* multichannel decode: label valid */
 #define SURROUND_STATUS_TIME      0x10U /* sender time from the Gateway */
+/* The speaker's amplifier (TAS5805M builds): a warning (over-temperature
+ * warning), and an error that keeps it silent (it did not answer, or a
+ * fault). Free bits before: an older Gateway ignores them. */
+#define SURROUND_STATUS_AMP_WARN  0x20U
+#define SURROUND_STATUS_AMP_FAULT 0x40U
 
 /* What a speaker plays, for the Gateway web page. */
 typedef struct __attribute__((packed)) {

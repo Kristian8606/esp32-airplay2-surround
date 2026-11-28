@@ -83,3 +83,9 @@ esp_err_t settings_set_lfe_gain(int32_t db);
  * 1-100. modulation: 0 BD, 1 1SPW. 0, 0, 70 and 0 when nothing saved. */
 esp_err_t settings_get_amp(int32_t *kind, int32_t *pbtl, int32_t *level_pct,
                            int32_t *modulation);
+esp_err_t settings_set_amp(int32_t kind, int32_t pbtl, int32_t level_pct,
+                           int32_t modulation);
+/* The amplifier's supply in mV as corrected on its page; 0 = the build's
+ * value. */
+esp_err_t settings_get_amp_pvdd_mv(int32_t *mv);
+esp_err_t settings_set_amp_pvdd_mv(int32_t mv);

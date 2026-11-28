@@ -415,6 +415,9 @@ static void send_status(int fd) {
   }
   uint32_t rms_ns = 0;
   if (spk_time_status(&rms_ns)) st.flags |= SURROUND_STATUS_TIME;
+  const uint8_t amp = amp_control_alerts();
+  if (amp & AMP_ALERT_FAULT) st.flags |= SURROUND_STATUS_AMP_FAULT;
+  if (amp & AMP_ALERT_WARN) st.flags |= SURROUND_STATUS_AMP_WARN;
   st.tsf_rms_ns10 = (uint16_t)(rms_ns / 10U > 0xffffU ? 0xffffU : rms_ns / 10U);
 #if defined(SURROUND_PROTO_MEASURE)
   float peak = 0.0f;

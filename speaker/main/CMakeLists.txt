@@ -33,7 +33,7 @@ endif()
 # requirements are read before the Kconfig values exist, and nothing of the
 # driver is linked when no code calls it.
 if(CONFIG_SPK_AMP_TAS5805M)
-    list(APPEND SPEAKER_SRCS "amp/amp_tas5805m.c")
+    list(APPEND SPEAKER_SRCS "amp/amp_tas5805m.c" "amp/web_amp.c")
 endif()
 
 idf_component_register(

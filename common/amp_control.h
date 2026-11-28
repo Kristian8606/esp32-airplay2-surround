@@ -22,3 +22,15 @@ void amp_control_session_disconnected(void);
  */
 void amp_control_clocks_started(void);
 void amp_control_clocks_stopped(void);
+
+/* For a backend's own API (the TAS5805M page): wake the amp task to do the
+ * work it queued. The _from_isr form is for a GPIO interrupt. */
+void amp_control_request(void);
+void amp_control_request_from_isr(void);
+
+/* Amplifier alerts for the Gateway (STATUS flags): an error that keeps it
+ * silent (it did not answer, a fault), and a warning (over-temperature
+ * warning). Any task, never blocks. 0 for the GPIO backend. */
+#define AMP_ALERT_FAULT 0x01U
+#define AMP_ALERT_WARN  0x02U
+uint8_t amp_control_alerts(void);

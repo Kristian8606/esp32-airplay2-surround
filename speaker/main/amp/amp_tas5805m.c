@@ -1,24 +1,33 @@
-/* Amplifier backend: TI TAS5805M over I2C (ROADMAP_TAS5805M.md, phase 2).
+/* Amplifier backend: TI TAS5805M over I2C (ROADMAP_TAS5805M.md, phases 2
+ * and 4).
  *
  * Written from TI's datasheet SLASEH5D only; tas5805m_regs.h names the
  * section of every register and timing. The ESP stays the only DSP: the
  * TAS only amplifies, with a fixed analog gain (the level "pot"), BTL or
  * PBTL, its protections and its power states.
  *
- * Everything here runs in the amp_ctrl task (amp_backend.h). The audio
- * path only reports the I2S clocks through amp_control. */
+ * Everything that touches the TAS runs in the amp_ctrl task
+ * (amp_backend.h). The audio path only reports the I2S clocks through
+ * amp_control; the page (amp_tas5805m.h) only queues requests and reads a
+ * copy of the state. */
+
+#include "amp_tas5805m.h"
 
 #include "amp_backend.h"
+#include "amp_control.h"
 
 #include "sdkconfig.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -27,31 +36,97 @@
 
 static const char *TAG = "amp_tas5805m";
 
-#define TAS_PDN_GPIO      ((gpio_num_t)CONFIG_AIRPLAY_AMP_GPIO)
+#define TAS_PDN_GPIO       ((gpio_num_t)CONFIG_AIRPLAY_AMP_GPIO)
 #define TAS_I2C_TIMEOUT_MS 20
-#define TAS_ATTEMPTS      3U
+#define TAS_ATTEMPTS       3U
 #define TAS_ATTEMPT_GAP_MS 300U
-#define TAS_POLL_MS       1000U
+#define TAS_POLL_MS        1000U
+/* 7.6.1.3 MUTE ramps the volume down; with the reset ramp (7.6.1.16, 0.5 dB
+ * per sample) 0 dB to mute takes about 5 ms at 44.1 kHz. */
+#define TAS_MUTE_RAMP_MS   10U
+#define TAS_LEVEL_DEFAULT  70
 
 /* NVS values (settings_get_amp). */
-#define TAS_KIND_TAS      0
-#define TAS_KIND_GPIO     1
+#define TAS_KIND_TAS       0
+#define TAS_KIND_GPIO      1
+
+/* Requests from the page or the FAULT interrupt, done by the amp task. */
+#define REQ_REFRESH  (1U << 0)
+#define REQ_LEVEL    (1U << 1)
+#define REQ_RETRY    (1U << 2)
+#define REQ_CLEAR    (1U << 3)
+#define REQ_CHECK    (1U << 4)
+static atomic_uint s_req;
+
+/* ---- state, written by the amp task only ---- */
 
 static i2c_master_bus_handle_t s_bus;
 static i2c_master_dev_handle_t s_dev;
 static uint8_t s_addr;
-static bool s_found;       /* answered at start-up */
-static bool s_failed;      /* did not answer: PDN low, nothing played */
-static bool s_configured;  /* configuration written after the first clocks */
-static bool s_clocks;      /* I2S clocks running (last event) */
-static bool s_powered;     /* a session needs the amplifier */
+static bool s_found;      /* answered */
+static bool s_failed;     /* did not answer: PDN low, nothing played */
+static bool s_retrying;
+static bool s_configured; /* configuration written after the first clocks */
+static bool s_clocks;     /* I2S clocks running (last event) */
+static bool s_powered;    /* a session needs the amplifier */
 static bool s_pbtl;
 static uint8_t s_mod;
 static uint8_t s_again;
 static uint8_t s_dig_vol;
-static int s_level_half_db; /* the level in 0.5 dB steps (negative) */
-static int32_t s_level_pct;
-static uint8_t s_faults[4]; /* 0x70..0x73 as last seen */
+static int s_level_half_db;
+static int s_max_half_db;
+static int32_t s_level_pct = TAS_LEVEL_DEFAULT;
+static int32_t s_pvdd_mv = CONFIG_SPK_TAS5805M_PVDD_MV;
+static bool s_pvdd_saved;
+static uint8_t s_state = 0xFF;
+static uint8_t s_faults[4];   /* 0x70..0x73 as last read */
+static bool s_seen[AMP_TAS_COUNT_N];
+static uint16_t s_count[AMP_TAS_COUNT_N];
+static unsigned s_clk_strikes; /* clock fault while the clocks run */
+static bool s_error;
+static bool s_warning;
+
+/* The copy the page reads, and the alerts for STATUS. */
+static portMUX_TYPE s_info_mux = portMUX_INITIALIZER_UNLOCKED;
+static amp_tas_info_t s_info;
+static atomic_uint s_alerts;
+
+static void tas_publish(void) {
+  amp_tas_info_t i = {
+      .found = s_found,
+      .failed = s_failed,
+      .retrying = s_retrying,
+      .configured = s_configured,
+      .clocks = s_clocks,
+      .powered = s_powered,
+      .addr = s_addr,
+      .state = s_state,
+      .level_pct = s_level_pct,
+      .level_half_db = s_level_half_db,
+      .max_half_db = s_max_half_db,
+      .again = s_again,
+      .dig_vol = s_dig_vol,
+      .pvdd_mv = s_pvdd_mv,
+      .pvdd_build_mv = CONFIG_SPK_TAS5805M_PVDD_MV,
+      .pvdd_saved = s_pvdd_saved,
+      .pbtl = s_pbtl,
+      .modulation = s_mod == TAS_DAMP_MOD_1SPW ? 1U : 0U,
+      .error = s_error,
+      .warning = s_warning,
+#if CONFIG_SPK_TAS5805M_FAULT_GPIO >= 0
+      .fault_pin = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_FAULT_GPIO),
+#else
+      .fault_pin = -1,
+#endif
+  };
+  memcpy(i.faults, s_faults, sizeof(i.faults));
+  memcpy(i.count, s_count, sizeof(i.count));
+  portENTER_CRITICAL(&s_info_mux);
+  s_info = i;
+  portEXIT_CRITICAL(&s_info_mux);
+  atomic_store(&s_alerts, ((s_failed || s_error) ? AMP_ALERT_FAULT : 0U) |
+                              (s_warning ? AMP_ALERT_WARN : 0U));
+}
 
 /* ---- I2C (7.5.2) ---- */
 
@@ -75,8 +150,13 @@ static esp_err_t tas_select(uint8_t book, uint8_t page) {
 }
 
 static esp_err_t tas_set_state(uint8_t state) {
-  /* DIS_DSP stays 0 once the DSP is enabled (7.6.1.3). */
+  /* DIS_DSP stays 0 once the DSP is enabled, MUTE 0 (7.6.1.3). */
   return tas_write(TAS_REG_DEVICE_CTRL_2, state);
+}
+
+static void tas_read_state(void) {
+  uint8_t state = 0xFF;
+  if (tas_read(TAS_REG_POWER_STATE, &state, 1) == ESP_OK) s_state = state;
 }
 
 static const char *state_name(uint8_t state) {
@@ -116,10 +196,102 @@ static void tas_level_compute(int32_t pvdd_mv, int32_t pct) {
     s_dig_vol = (uint8_t)dig;
   }
   s_level_half_db = half;
+  s_max_half_db = max_half;
   s_level_pct = pct;
 }
 
-/* ---- start-up: find the TAS (3 attempts) ---- */
+/* The settings, read from NVS by amp_tas5805m_load_settings() (main task)
+ * and the page's setters (web server task): the amp task has its stack in
+ * PSRAM and must not touch the flash, NVS reads included. */
+typedef struct {
+  bool pbtl;
+  uint8_t mod;
+  int32_t pct;
+  int32_t pvdd_mv; /* 0 = the build's */
+} tas_cfg_t;
+static portMUX_TYPE s_cfg_mux = portMUX_INITIALIZER_UNLOCKED;
+static tas_cfg_t s_cfg = {.pct = TAS_LEVEL_DEFAULT};
+
+static void tas_load_settings(void) {
+  portENTER_CRITICAL(&s_cfg_mux);
+  const tas_cfg_t c = s_cfg;
+  portEXIT_CRITICAL(&s_cfg_mux);
+  s_pbtl = c.pbtl;
+  s_mod = c.mod == 1U ? TAS_DAMP_MOD_1SPW : TAS_DAMP_MOD_BD;
+  s_pvdd_saved = c.pvdd_mv > 0;
+  s_pvdd_mv = s_pvdd_saved ? c.pvdd_mv : CONFIG_SPK_TAS5805M_PVDD_MV;
+  tas_level_compute(s_pvdd_mv, c.pct);
+}
+
+/* ---- faults (7.5.3.3, 7.6.1.36-39) ---- */
+
+static void tas_log_faults(const uint8_t f[4]) {
+  ESP_LOGW(TAG, "faults: chan 0x%02X global1 0x%02X global2 0x%02X "
+           "otw 0x%02X:%s%s%s%s%s%s%s%s%s",
+           f[0], f[1], f[2], f[3],
+           (f[0] & (TAS_CHAN_FAULT_DC_L | TAS_CHAN_FAULT_DC_R)) ? " DC" : "",
+           (f[0] & (TAS_CHAN_FAULT_OC_L | TAS_CHAN_FAULT_OC_R)) ? " over-current" : "",
+           (f[1] & TAS_GLOBAL1_CLK) ? " clock" : "",
+           (f[1] & TAS_GLOBAL1_PVDD_OV) ? " PVDD-over" : "",
+           (f[1] & TAS_GLOBAL1_PVDD_UV) ? " PVDD-under" : "",
+           (f[1] & TAS_GLOBAL1_BQ_WR) ? " BQ-write" : "",
+           (f[1] & TAS_GLOBAL1_OTP_CRC) ? " OTP-CRC" : "",
+           (f[2] & TAS_GLOBAL2_OTSD) ? " over-temperature" : "",
+           (f[3] & TAS_OTW) ? " temperature-warning" : "");
+}
+
+static void tas_count(amp_tas_count_t k, bool now) {
+  if (now && !s_seen[k] && s_count[k] < UINT16_MAX) s_count[k]++;
+  s_seen[k] = now;
+}
+
+/* Reads the fault registers, counts new faults and sets the error and
+ * warning. A clock fault alone is normal after the clocks stopped
+ * (7.3.4): it counts, and is an error, only when it is still there with
+ * the clocks running on two reads in a row. clear_clock: clear it when it
+ * is the only fault (the clocks just came back). The other faults stay
+ * until Clear: a DC fault keeps the outputs in Hi-Z on purpose
+ * (7.5.3.3.2). */
+static void tas_check_faults(bool clear_clock) {
+  uint8_t f[4] = {0};
+  if (tas_read(TAS_REG_CHAN_FAULT, f, sizeof(f)) != ESP_OK) {
+    ESP_LOGW(TAG, "fault registers not readable");
+    return;
+  }
+  const bool clk = (f[1] & TAS_GLOBAL1_CLK) != 0U;
+  s_clk_strikes = (clk && s_clocks) ? s_clk_strikes + 1U : 0U;
+  tas_count(AMP_TAS_COUNT_DC,
+            (f[0] & (TAS_CHAN_FAULT_DC_L | TAS_CHAN_FAULT_DC_R)) != 0U);
+  tas_count(AMP_TAS_COUNT_OC,
+            (f[0] & (TAS_CHAN_FAULT_OC_L | TAS_CHAN_FAULT_OC_R)) != 0U);
+  tas_count(AMP_TAS_COUNT_CLOCK, s_clk_strikes >= 2U);
+  tas_count(AMP_TAS_COUNT_PVDD_OV, (f[1] & TAS_GLOBAL1_PVDD_OV) != 0U);
+  tas_count(AMP_TAS_COUNT_PVDD_UV, (f[1] & TAS_GLOBAL1_PVDD_UV) != 0U);
+  tas_count(AMP_TAS_COUNT_OTSD, (f[2] & TAS_GLOBAL2_OTSD) != 0U);
+  tas_count(AMP_TAS_COUNT_OTW, (f[3] & TAS_OTW) != 0U);
+
+  if (memcmp(f, s_faults, sizeof(f)) != 0) {
+    if ((f[0] | f[1] | f[2] | f[3]) != 0U) {
+      tas_log_faults(f);
+    } else {
+      ESP_LOGI(TAG, "no faults");
+    }
+    memcpy(s_faults, f, sizeof(f));
+  }
+  const bool others = f[0] != 0U || (f[1] & (uint8_t)~TAS_GLOBAL1_CLK) != 0U ||
+                      f[2] != 0U;
+  if (clear_clock && clk && !others) {
+    (void)tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
+    s_faults[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
+    s_clk_strikes = 0U;
+  }
+  s_error = (f[0] & 0x0FU) != 0U ||
+            (f[1] & (TAS_GLOBAL1_PVDD_OV | TAS_GLOBAL1_PVDD_UV)) != 0U ||
+            (f[2] & TAS_GLOBAL2_OTSD) != 0U || s_clk_strikes >= 2U;
+  s_warning = (f[3] & TAS_OTW) != 0U;
+}
+
+/* ---- finding the TAS (3 attempts) ---- */
 
 static void tas_pdn(bool high) {
   gpio_set_level(TAS_PDN_GPIO, high ? 1 : 0);
@@ -153,71 +325,68 @@ static esp_err_t tas_bus_init(void) {
   return i2c_new_master_bus(&bus, &s_bus);
 }
 
-static void tas_start(void) {
-  int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = 70, mod = 0;
-  (void)settings_get_amp(&kind, &pbtl, &pct, &mod);
-  s_pbtl = pbtl != 0;
-  s_mod = mod == 1 ? TAS_DAMP_MOD_1SPW : TAS_DAMP_MOD_BD;
-  tas_level_compute(CONFIG_SPK_TAS5805M_PVDD_MV, pct);
+/* Before the I2C driver takes the pins: both lines must idle high on their
+ * pull-ups to 3.3 V. Without the internal pull-ups they are read with the
+ * ESP's weak pull-down on, so a floating line reads 0 instead of a random
+ * level; a 4.7 kOhm pull-up still reads 1. A 0 means no pull-up, a broken
+ * wire, a short, or a TAS without DVDD. */
+static void tas_check_lines(void) {
+  const gpio_config_t in = {
+      .pin_bit_mask = (1ULL << CONFIG_SPK_TAS5805M_SDA_GPIO) |
+                      (1ULL << CONFIG_SPK_TAS5805M_SCL_GPIO),
+      .mode = GPIO_MODE_INPUT,
+#if CONFIG_SPK_TAS5805M_I2C_INTERNAL_PULLUP
+      .pull_up_en = GPIO_PULLUP_ENABLE,
+      .pull_down_en = GPIO_PULLDOWN_DISABLE,
+#else
+      .pull_up_en = GPIO_PULLUP_DISABLE,
+      .pull_down_en = GPIO_PULLDOWN_ENABLE,
+#endif
+      .intr_type = GPIO_INTR_DISABLE,
+  };
+  (void)gpio_config(&in);
+  tas_pdn(true);
+  vTaskDelay(pdMS_TO_TICKS(TAS_PDN_SETTLE_MS + 5U));
+  const int sda = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_SDA_GPIO);
+  const int scl = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_SCL_GPIO);
+  gpio_pulldown_dis((gpio_num_t)CONFIG_SPK_TAS5805M_SDA_GPIO);
+  gpio_pulldown_dis((gpio_num_t)CONFIG_SPK_TAS5805M_SCL_GPIO);
+  if (sda && scl) {
+#if CONFIG_SPK_TAS5805M_I2C_INTERNAL_PULLUP
+    ESP_LOGI(TAG, "I2C idle: SDA=1 SCL=1 (internal pull-ups, %d Hz)",
+             CONFIG_SPK_TAS5805M_I2C_HZ);
+#else
+    ESP_LOGI(TAG, "I2C idle: SDA=1 SCL=1 (pull-ups present)");
+#endif
+  } else {
+    ESP_LOGE(TAG, "I2C idle: SDA=%d SCL=%d, both must be 1. Check the "
+             "pull-ups to 3.3 V, the wiring, DVDD of the TAS and the "
+             "common ground", sda, scl);
+  }
+}
 
-  /* Before the I2C driver takes the pins: both lines must idle high on
-   * their pull-ups to 3.3 V. They are read with the ESP's weak internal
-   * pull-down on, so a line with no pull-up (floating) reads 0 instead of
-   * a random level; a 4.7 kOhm pull-up still reads 1. A 0 means no
-   * pull-up, a broken wire, a short, or a TAS without DVDD. */
-  {
-    const gpio_config_t in = {
-        .pin_bit_mask = (1ULL << CONFIG_SPK_TAS5805M_SDA_GPIO) |
-                        (1ULL << CONFIG_SPK_TAS5805M_SCL_GPIO),
-        .mode = GPIO_MODE_INPUT,
-#if CONFIG_SPK_TAS5805M_I2C_INTERNAL_PULLUP
-        /* With the internal pull-ups a 0 still shows a line held down. */
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-#else
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_ENABLE,
-#endif
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    (void)gpio_config(&in);
-    tas_pdn(true);
-    vTaskDelay(pdMS_TO_TICKS(TAS_PDN_SETTLE_MS + 5U));
-    const int sda = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_SDA_GPIO);
-    const int scl = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_SCL_GPIO);
-    /* The I2C driver gets the pins without the pull-down. */
-    gpio_pulldown_dis((gpio_num_t)CONFIG_SPK_TAS5805M_SDA_GPIO);
-    gpio_pulldown_dis((gpio_num_t)CONFIG_SPK_TAS5805M_SCL_GPIO);
-    if (sda && scl) {
-#if CONFIG_SPK_TAS5805M_I2C_INTERNAL_PULLUP
-      ESP_LOGI(TAG, "I2C idle: SDA=1 SCL=1 (internal pull-ups, %d Hz)",
-               CONFIG_SPK_TAS5805M_I2C_HZ);
-#else
-      ESP_LOGI(TAG, "I2C idle: SDA=1 SCL=1 (pull-ups present)");
-#endif
-    } else {
-      ESP_LOGE(TAG, "I2C idle: SDA=%d SCL=%d, both must be 1. Check the "
-               "pull-ups to 3.3 V, the wiring, DVDD of the TAS and the "
-               "common ground", sda, scl);
+static esp_err_t tas_configure(void);
+
+/* The attempts: PDN low resets every register (7.4.5); high, then at least
+ * 5 ms before talking to it (7.5.3.1). */
+static void tas_detect(void) {
+  esp_err_t err = ESP_OK;
+  if (!s_bus) {
+    err = tas_bus_init();
+    if (err != ESP_OK) {
+      ESP_LOGE(TAG, "I2C SDA=%d SCL=%d not available: %s",
+               CONFIG_SPK_TAS5805M_SDA_GPIO, CONFIG_SPK_TAS5805M_SCL_GPIO,
+               esp_err_to_name(err));
     }
   }
-
-  esp_err_t err = tas_bus_init();
-  if (err != ESP_OK) {
-    ESP_LOGE(TAG, "I2C SDA=%d SCL=%d not available: %s",
-             CONFIG_SPK_TAS5805M_SDA_GPIO, CONFIG_SPK_TAS5805M_SCL_GPIO,
-             esp_err_to_name(err));
-  }
-
-  for (unsigned i = 1; err == ESP_OK && i <= TAS_ATTEMPTS && !s_found; ++i) {
-    /* PDN low resets every register (7.4.5); high, then at least 5 ms
-     * before talking to it (7.5.3.1). */
+  bool found = false;
+  for (unsigned i = 1; err == ESP_OK && i <= TAS_ATTEMPTS; ++i) {
     tas_pdn(false);
     vTaskDelay(pdMS_TO_TICKS(10));
     tas_pdn(true);
     vTaskDelay(pdMS_TO_TICKS(TAS_PDN_SETTLE_MS + 5U));
     if (tas_find()) {
-      s_found = true;
+      found = true;
       break;
     }
     ESP_LOGW(TAG, "attempt %u/%u: no TAS5805M at 0x%02X-0x%02X", i,
@@ -225,39 +394,90 @@ static void tas_start(void) {
     if (i < TAS_ATTEMPTS) vTaskDelay(pdMS_TO_TICKS(TAS_ATTEMPT_GAP_MS));
   }
 
-  if (s_found) {
-    i2c_device_config_t dev = {
-        .dev_addr_length = I2C_ADDR_BIT_LEN_7,
-        .device_address = s_addr,
-        .scl_speed_hz = CONFIG_SPK_TAS5805M_I2C_HZ,
-    };
-    err = i2c_master_bus_add_device(s_bus, &dev, &s_dev);
-    uint8_t id = 0, state = 0;
+  if (found) {
+    if (!s_dev) {
+      i2c_device_config_t dev = {
+          .dev_addr_length = I2C_ADDR_BIT_LEN_7,
+          .device_address = s_addr,
+          .scl_speed_hz = CONFIG_SPK_TAS5805M_I2C_HZ,
+      };
+      err = i2c_master_bus_add_device(s_bus, &dev, &s_dev);
+    }
+    uint8_t id = 0;
     if (err == ESP_OK) err = tas_select(0x00, 0x00);
     if (err == ESP_OK) err = tas_read(TAS_REG_DIE_ID, &id, 1);
-    if (err == ESP_OK) err = tas_read(TAS_REG_POWER_STATE, &state, 1);
+    if (err == ESP_OK) tas_read_state();
     if (err != ESP_OK) {
       ESP_LOGE(TAG, "TAS5805M at 0x%02X answered but reads failed: %s",
                s_addr, esp_err_to_name(err));
-      s_found = false;
+      found = false;
     } else {
       ESP_LOGI(TAG, "TAS5805M found at 0x%02X, die id 0x%02X, state %s; "
-               "waiting for the I2S clocks", s_addr, id, state_name(state));
+               "waiting for the I2S clocks", s_addr, id, state_name(s_state));
     }
   }
 
-  if (!s_found) {
+  s_found = found;
+  s_failed = !found;
+  s_configured = false;
+  if (!found) {
     /* No fallback: PDN stays low, nothing is played to the amplifier. */
     tas_pdn(false);
-    s_failed = true;
+    s_state = 0xFF;
     ESP_LOGE(TAG, "TAS5805M did not answer after %u attempts "
              "(I2C SDA=%d SCL=%d, PDN=%d). If this speaker has a DAC + "
              "amplifier, choose it on the speaker page.",
              TAS_ATTEMPTS, CONFIG_SPK_TAS5805M_SDA_GPIO,
              CONFIG_SPK_TAS5805M_SCL_GPIO, CONFIG_AIRPLAY_AMP_GPIO);
-    return;
+  } else if (s_clocks) {
+    /* Found again by "Try again" while the clocks run: configure now. */
+    if (tas_configure() == ESP_OK) {
+      s_configured = true;
+      tas_check_faults(false);
+    }
   }
-  (void)kind;
+  tas_publish();
+}
+
+#if CONFIG_SPK_TAS5805M_FAULT_GPIO >= 0
+static void IRAM_ATTR tas_fault_isr(void *arg) {
+  (void)arg;
+  atomic_fetch_or(&s_req, REQ_CHECK);
+  amp_control_request_from_isr();
+}
+
+/* ADR/FAULT pulls low on a fault once it is the FAULTZ output (7.6.1.25);
+ * the board has its pull-up (it is also the address resistor, 7.5.2). */
+static void tas_fault_pin_init(void) {
+  const gpio_config_t io = {
+      .pin_bit_mask = 1ULL << CONFIG_SPK_TAS5805M_FAULT_GPIO,
+      .mode = GPIO_MODE_INPUT,
+      .pull_up_en = GPIO_PULLUP_DISABLE,
+      .pull_down_en = GPIO_PULLDOWN_DISABLE,
+      .intr_type = GPIO_INTR_NEGEDGE,
+  };
+  esp_err_t err = gpio_config(&io);
+  if (err == ESP_OK) {
+    err = gpio_install_isr_service(0);
+    if (err == ESP_ERR_INVALID_STATE) err = ESP_OK; /* already installed */
+  }
+  if (err == ESP_OK)
+    err = gpio_isr_handler_add((gpio_num_t)CONFIG_SPK_TAS5805M_FAULT_GPIO,
+                               tas_fault_isr, NULL);
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "FAULT GPIO %d not watched (%s); faults are still polled",
+             CONFIG_SPK_TAS5805M_FAULT_GPIO, esp_err_to_name(err));
+  }
+}
+#endif
+
+static void tas_start(void) {
+  tas_load_settings();
+  tas_check_lines();
+#if CONFIG_SPK_TAS5805M_FAULT_GPIO >= 0
+  tas_fault_pin_init();
+#endif
+  tas_detect();
 }
 
 /* ---- configuration, on the first "clocks started" ---- */
@@ -300,53 +520,73 @@ static esp_err_t tas_configure(void) {
   if (err == ESP_OK)
     err = tas_set_state(s_powered ? TAS_STATE_PLAY : TAS_STATE_SLEEP);
   if (err == ESP_OK) {
+    tas_read_state();
     ESP_LOGI(TAG, "configured: I2S 32-bit, %s, %s, 768 kHz/175 kHz, level "
              "%d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X) at PVDD %d mV, "
              "EQ/DRC bypassed; %s",
              s_pbtl ? "PBTL" : "BTL", s_mod == TAS_DAMP_MOD_1SPW ? "1SPW" : "BD",
              (int)s_level_pct, (double)s_level_half_db / 2.0, s_again,
-             s_dig_vol, CONFIG_SPK_TAS5805M_PVDD_MV,
-             s_powered ? "Play" : "Sleep");
+             s_dig_vol, (int)s_pvdd_mv, state_name(s_state));
   }
   return err;
 }
 
-/* ---- faults (7.5.3.3, 7.6.1.36-39) ---- */
+/* ---- requests from the page ---- */
 
-static void tas_log_faults(const uint8_t f[4]) {
-  ESP_LOGW(TAG, "faults: chan 0x%02X global1 0x%02X global2 0x%02X "
-           "otw 0x%02X:%s%s%s%s%s%s%s%s%s",
-           f[0], f[1], f[2], f[3],
-           (f[0] & (TAS_CHAN_FAULT_DC_L | TAS_CHAN_FAULT_DC_R)) ? " DC" : "",
-           (f[0] & (TAS_CHAN_FAULT_OC_L | TAS_CHAN_FAULT_OC_R)) ? " over-current" : "",
-           (f[1] & TAS_GLOBAL1_CLK) ? " clock" : "",
-           (f[1] & TAS_GLOBAL1_PVDD_OV) ? " PVDD-over" : "",
-           (f[1] & TAS_GLOBAL1_PVDD_UV) ? " PVDD-under" : "",
-           (f[1] & TAS_GLOBAL1_BQ_WR) ? " BQ-write" : "",
-           (f[1] & TAS_GLOBAL1_OTP_CRC) ? " OTP-CRC" : "",
-           (f[2] & TAS_GLOBAL2_OTSD) ? " over-temperature" : "",
-           (f[3] & TAS_OTW) ? " temperature-warning" : "");
+/* The new level: under MUTE (7.6.1.3, a soft ramp down and up) when it
+ * plays, so the step is not heard as a click. */
+static void tas_apply_level(void) {
+  const uint8_t old_again = s_again, old_dig = s_dig_vol;
+  tas_load_settings();
+  if (!s_configured) return; /* written by tas_configure() */
+  if (s_again == old_again && s_dig_vol == old_dig) return;
+  const bool playing = s_powered && s_clocks && s_state == TAS_STATE_PLAY;
+  esp_err_t err = ESP_OK;
+  if (playing) {
+    err = tas_write(TAS_REG_DEVICE_CTRL_2, TAS_CTRL_MUTE | TAS_STATE_PLAY);
+    vTaskDelay(pdMS_TO_TICKS(TAS_MUTE_RAMP_MS));
+  }
+  if (err == ESP_OK) err = tas_write(TAS_REG_AGAIN, s_again);
+  if (err == ESP_OK) err = tas_write(TAS_REG_DIG_VOL, s_dig_vol);
+  if (playing) (void)tas_set_state(TAS_STATE_PLAY);
+  if (err == ESP_OK) {
+    ESP_LOGI(TAG, "level %d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X) at PVDD "
+             "%d mV", (int)s_level_pct, (double)s_level_half_db / 2.0,
+             s_again, s_dig_vol, (int)s_pvdd_mv);
+  } else {
+    ESP_LOGE(TAG, "level not written: %s", esp_err_to_name(err));
+  }
 }
 
-static void tas_check_faults(bool clear) {
-  uint8_t f[4] = {0};
-  if (tas_read(TAS_REG_CHAN_FAULT, f, sizeof(f)) != ESP_OK) {
-    ESP_LOGW(TAG, "fault registers not readable");
-    return;
-  }
-  const bool any = (f[0] | f[1] | f[2] | f[3]) != 0U;
-  if (f[0] != s_faults[0] || f[1] != s_faults[1] || f[2] != s_faults[2] ||
-      f[3] != s_faults[3]) {
-    if (any) {
-      tas_log_faults(f);
-    } else {
-      ESP_LOGI(TAG, "no faults");
+static void tas_request(void) {
+  const unsigned req = atomic_exchange(&s_req, 0U);
+  if (req & REQ_RETRY) {
+    if (s_failed) {
+      s_retrying = true;
+      tas_publish();
+      ESP_LOGI(TAG, "trying the TAS5805M again");
+      tas_detect();
+      s_retrying = false;
     }
-    for (int i = 0; i < 4; ++i) s_faults[i] = f[i];
   }
-  if (clear && any) {
+  if (req & REQ_LEVEL) {
+    tas_apply_level();
+  }
+  if (s_found && (req & REQ_CLEAR)) {
+    /* 7.6.1.43; a DC or over-current fault leaves Hi-Z only now
+     * (7.5.3.3.1-2). */
     (void)tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
+    memset(s_count, 0, sizeof(s_count));
+    memset(s_seen, 0, sizeof(s_seen));
+    s_clk_strikes = 0U;
+    if (s_configured && s_powered && s_clocks) (void)tas_set_state(TAS_STATE_PLAY);
+    ESP_LOGI(TAG, "faults cleared");
   }
+  if (s_found && (req & (REQ_REFRESH | REQ_CLEAR | REQ_CHECK))) {
+    tas_read_state();
+    if (s_configured) tas_check_faults(false);
+  }
+  tas_publish();
 }
 
 /* ---- backend steps ---- */
@@ -369,33 +609,39 @@ static esp_err_t tas_probe(void) {
 
 static void tas_play(void) {
   s_clocks = true;
-  if (!s_found) return;
+  if (!s_found) {
+    tas_publish();
+    return;
+  }
   if (!s_configured) {
     const esp_err_t err = tas_configure();
     if (err != ESP_OK) {
       ESP_LOGE(TAG, "configuration failed: %s (next try at the next clock "
                "start)", esp_err_to_name(err));
+      tas_publish();
       return;
     }
     s_configured = true;
     tas_check_faults(false);
+    tas_publish();
     return;
   }
   /* The clocks came back: the TAS left Hi-Z by itself (7.3.4); the clock
    * fault stays latched until cleared (7.5.3.3.5). */
   tas_check_faults(true);
   if (s_powered) (void)tas_set_state(TAS_STATE_PLAY);
-  uint8_t state = 0;
-  if (tas_read(TAS_REG_POWER_STATE, &state, 1) == ESP_OK) {
-    ESP_LOGI(TAG, "clocks running, state %s", state_name(state));
-  }
+  tas_read_state();
+  ESP_LOGI(TAG, "clocks running, state %s", state_name(s_state));
+  tas_publish();
 }
 
 static void tas_idle(void) {
   s_clocks = false;
+  s_clk_strikes = 0U;
   /* Nothing to write: with the clocks halted the TAS goes Hi-Z by itself
    * and reports a clock fault (7.3.4). */
   if (s_found) ESP_LOGI(TAG, "clocks stopped");
+  tas_publish();
 }
 
 static void tas_power_on(unsigned sessions) {
@@ -403,35 +649,60 @@ static void tas_power_on(unsigned sessions) {
   if (s_failed) {
     ESP_LOGW(TAG, "Amplifier ON requested, but the TAS5805M did not answer: "
              "silent");
+    tas_publish();
     return;
   }
-  if (s_configured && s_clocks) (void)tas_set_state(TAS_STATE_PLAY);
+  if (s_configured && s_clocks) {
+    (void)tas_set_state(TAS_STATE_PLAY);
+    tas_read_state();
+  }
   ESP_LOGI(TAG, "Amplifier ON TAS5805M 0x%02X sessions=%u%s", s_addr,
            sessions, s_configured ? "" : " (Play after the first clocks)");
+  tas_publish();
 }
 
 static void tas_power_off(void) {
   s_powered = false;
-  if (!s_configured) return;
-  /* 7.5.3.2: Hi-Z, at least 6 ms, then Sleep (7.4.5), not PDN low: PDN low
-   * clears every register. */
-  (void)tas_set_state(TAS_STATE_HIZ);
-  vTaskDelay(pdMS_TO_TICKS(TAS_HIZ_BEFORE_STOP_MS + 4U));
-  (void)tas_set_state(TAS_STATE_SLEEP);
-  ESP_LOGI(TAG, "Amplifier OFF TAS5805M 0x%02X (Sleep)", s_addr);
+  if (s_configured) {
+    /* 7.5.3.2: Hi-Z, at least 6 ms, then Sleep (7.4.5), not PDN low: PDN
+     * low clears every register. */
+    (void)tas_set_state(TAS_STATE_HIZ);
+    vTaskDelay(pdMS_TO_TICKS(TAS_HIZ_BEFORE_STOP_MS + 4U));
+    (void)tas_set_state(TAS_STATE_SLEEP);
+    tas_read_state();
+    ESP_LOGI(TAG, "Amplifier OFF TAS5805M 0x%02X (Sleep)", s_addr);
+  }
+  tas_publish();
 }
 
 static void tas_poll(void) {
-  if (s_configured) tas_check_faults(false);
+  if (!s_configured) return;
+  tas_read_state();
+  tas_check_faults(false);
+  tas_publish();
 }
+
+static uint8_t tas_alerts(void) { return (uint8_t)atomic_load(&s_alerts); }
 
 static void tas_describe(char *buf, size_t len) {
   snprintf(buf, len, "TAS5805M PDN=%d SDA=%d SCL=%d", CONFIG_AIRPLAY_AMP_GPIO,
            CONFIG_SPK_TAS5805M_SDA_GPIO, CONFIG_SPK_TAS5805M_SCL_GPIO);
 }
 
+void amp_tas5805m_load_settings(void) {
+  int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
+  (void)settings_get_amp(&kind, &pbtl, &pct, &mod);
+  int32_t pvdd = 0;
+  (void)settings_get_amp_pvdd_mv(&pvdd);
+  const tas_cfg_t c = {.pbtl = pbtl != 0, .mod = mod == 1 ? 1U : 0U,
+                       .pct = pct, .pvdd_mv = pvdd > 0 ? pvdd : 0};
+  portENTER_CRITICAL(&s_cfg_mux);
+  s_cfg = c;
+  portEXIT_CRITICAL(&s_cfg_mux);
+}
+
 bool amp_tas5805m_selected(void) {
-  int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = 70, mod = 0;
+  int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
   (void)settings_get_amp(&kind, &pbtl, &pct, &mod);
   return kind != TAS_KIND_GPIO;
 }
@@ -445,5 +716,65 @@ const amp_backend_t amp_tas5805m_backend = {
     .power_off = tas_power_off,
     .poll = tas_poll,
     .poll_ms = TAS_POLL_MS,
+    .request = tas_request,
+    .alerts = tas_alerts,
     .describe = tas_describe,
 };
+
+/* ---- the page's API (amp_tas5805m.h): any task ---- */
+
+static void request(unsigned what) {
+  atomic_fetch_or(&s_req, what);
+  amp_control_request();
+}
+
+void amp_tas5805m_info(amp_tas_info_t *out) {
+  portENTER_CRITICAL(&s_info_mux);
+  *out = s_info;
+  portEXIT_CRITICAL(&s_info_mux);
+  request(REQ_REFRESH);
+}
+
+esp_err_t amp_tas5805m_set_level(int32_t pct) {
+  if (pct < 1 || pct > 100) return ESP_ERR_INVALID_ARG;
+  int32_t kind = TAS_KIND_TAS, pbtl = 0, old = TAS_LEVEL_DEFAULT, mod = 0;
+  (void)settings_get_amp(&kind, &pbtl, &old, &mod);
+  esp_err_t err = settings_set_amp(kind, pbtl, pct, mod);
+  if (err == ESP_OK) {
+    portENTER_CRITICAL(&s_cfg_mux);
+    s_cfg.pct = pct;
+    portEXIT_CRITICAL(&s_cfg_mux);
+    request(REQ_LEVEL);
+  }
+  return err;
+}
+
+esp_err_t amp_tas5805m_set_pvdd(int32_t mv) {
+  if (mv != 0 && (mv < 4500 || mv > 26400)) return ESP_ERR_INVALID_ARG;
+  esp_err_t err = settings_set_amp_pvdd_mv(mv);
+  if (err == ESP_OK) {
+    portENTER_CRITICAL(&s_cfg_mux);
+    s_cfg.pvdd_mv = mv;
+    portEXIT_CRITICAL(&s_cfg_mux);
+    request(REQ_LEVEL);
+  }
+  return err;
+}
+
+esp_err_t amp_tas5805m_retry(void) {
+  request(REQ_RETRY);
+  return ESP_OK;
+}
+
+esp_err_t amp_tas5805m_clear_faults(void) {
+  request(REQ_CLEAR);
+  return ESP_OK;
+}
+
+esp_err_t amp_tas5805m_save_setup(bool tas, bool pbtl, uint8_t modulation) {
+  if (modulation > 1U) return ESP_ERR_INVALID_ARG;
+  int32_t kind = TAS_KIND_TAS, old_pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
+  (void)settings_get_amp(&kind, &old_pbtl, &pct, &mod);
+  return settings_set_amp(tas ? TAS_KIND_TAS : TAS_KIND_GPIO, pbtl ? 1 : 0, pct,
+                          (int32_t)modulation);
+}
