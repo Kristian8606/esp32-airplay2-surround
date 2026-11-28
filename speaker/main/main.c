@@ -45,6 +45,10 @@ static void print_firmware_banner(void) {
   ESP_LOGI(TAG, "CORE PLAN: multichannel: Core0=FDK AAC decode; Core1=WiFi/LwIP + AAC TCP reader + I2S playout + status/LED/log");
 #endif
   ESP_LOGI(TAG, "ROLE: Surround speaker (follows the Gateway)");
+#if CONFIG_SPK_AMP_TAS5805M
+  ESP_LOGI(TAG, "AMPLIFIER: TAS5805M build (I2C SDA=%d SCL=%d)",
+           CONFIG_SPK_TAS5805M_SDA_GPIO, CONFIG_SPK_TAS5805M_SCL_GPIO);
+#endif
   ESP_LOGI(TAG, "============================================================");
 }
 
@@ -60,6 +64,7 @@ void app_main(void) {
   }
   ESP_ERROR_CHECK(e);
   ESP_ERROR_CHECK(settings_init());
+  amp_control_start();
   ESP_ERROR_CHECK(audio_eq_init());
   (void)audio_loudness_init();
   ESP_ERROR_CHECK(log_stream_init());

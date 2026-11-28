@@ -8,6 +8,9 @@
  * GPIO access and the disconnect grace delay live exclusively in that task.
  */
 esp_err_t amp_control_init(void);
+/* After settings_init(): lets a backend that needs the settings (the
+ * TAS5805M) start. Does nothing for the GPIO backend. */
+void amp_control_start(void);
 void amp_control_session_connected(void);
 void amp_control_session_disconnected(void);
 

@@ -35,6 +35,10 @@
 #define KEY_SURROUND_DELAY "sur_delay"
 #define KEY_LFE_LOWPASS "lfe_lp_hz"
 #define KEY_LFE_GAIN "lfe_gain_db"
+#define KEY_AMP "amp"
+#define KEY_AMP_PBTL "amp_pbtl"
+#define KEY_AMP_LEVEL "amp_level"
+#define KEY_AMP_MOD "amp_mod"
 
 #define DEVICE_NAME_MAX 64
 
@@ -548,4 +552,21 @@ esp_err_t settings_get_lfe_gain(int32_t *db, int32_t fallback) {
 esp_err_t settings_set_lfe_gain(int32_t db) {
   static const char *const keys[] = {KEY_LFE_GAIN};
   return write_i32("Subwoofer LFE gain", 1, keys, &db);
+}
+
+esp_err_t settings_get_amp(int32_t *kind, int32_t *pbtl, int32_t *level_pct,
+                           int32_t *modulation) {
+  if (kind == NULL || pbtl == NULL || level_pct == NULL || modulation == NULL) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  nvs_handle_t handle = 0;
+  bool opened = open_read(&handle) == ESP_OK;
+  *kind = read_i32(handle, opened, KEY_AMP, 0);
+  *pbtl = read_i32(handle, opened, KEY_AMP_PBTL, 0);
+  *level_pct = read_i32(handle, opened, KEY_AMP_LEVEL, 70);
+  *modulation = read_i32(handle, opened, KEY_AMP_MOD, 0);
+  if (opened) {
+    nvs_close(handle);
+  }
+  return ESP_OK;
 }

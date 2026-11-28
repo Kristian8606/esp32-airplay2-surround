@@ -26,10 +26,14 @@ static const char *TAG = "amp_control";
 /* Why amp_task was woken (task notification bits). */
 #define AMP_WAKE_SESSION (1U << 0)
 #define AMP_WAKE_CLOCKS  (1U << 1)
+#define AMP_WAKE_START   (1U << 2)
 
 static TaskHandle_t s_amp_task;
 static atomic_uint s_active_sessions;
 static const amp_backend_t *s_backend;
+/* The backend chosen at boot has a start step: the task waits for
+ * amp_control_start() before anything else. */
+static bool s_needs_start;
 
 /* The I2S clock state from audio_playout: bit 0 = running, the rest counts
  * the changes, so the task also sees a stop and a start that both happened
@@ -86,6 +90,15 @@ static void amp_task(void *arg) {
   (void)arg;
   bool amplifier_on = false;
   unsigned clocks_seen = 0U;
+
+  if (s_needs_start) {
+    /* Session and clock wakes stay pending; they are handled below. */
+    uint32_t bits = 0;
+    while ((bits & AMP_WAKE_START) == 0U) {
+      (void)xTaskNotifyWait(0U, AMP_WAKE_START, &bits, portMAX_DELAY);
+    }
+    if (s_backend->start) s_backend->start();
+  }
 
   for (;;) {
     amp_handle_clocks(&clocks_seen);
@@ -150,10 +163,17 @@ static void amp_task(void *arg) {
 esp_err_t amp_control_init(void) {
   atomic_init(&s_active_sessions, 0U);
 
+#if CONFIG_SPK_AMP_TAS5805M
+  /* The TAS5805M is the default of this build; amp_control_start() falls
+   * back to the GPIO backend when the settings say so. */
+  const amp_backend_t *backend = &amp_tas5805m_backend;
+#else
   const amp_backend_t *backend = &amp_gpio_backend;
+#endif
   esp_err_t err = backend->probe();
   if (err != ESP_OK) return err;
   s_backend = backend;
+  s_needs_start = backend->start != NULL;
 
   /* Stack in PSRAM: internal RAM is scarce during a session, and this task
    * never exits and never writes flash. */
@@ -171,6 +191,25 @@ esp_err_t amp_control_init(void) {
   ESP_LOGI(TAG, "Ready %s offDelay=%ds task=core%d/prio%d", desc,
            CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC, AMP_TASK_CORE, AMP_TASK_PRIORITY);
   return ESP_OK;
+}
+
+void amp_control_start(void) {
+  if (!s_needs_start) return;
+#if CONFIG_SPK_AMP_TAS5805M
+  if (!amp_tas5805m_selected()) {
+    /* "I2S DAC + amplifier" saved: the GPIO backend, as in other builds.
+     * Its probe drives the pin to its inactive level. */
+    if (amp_gpio_backend.probe() == ESP_OK) {
+      s_backend = &amp_gpio_backend;
+      char desc[48];
+      s_backend->describe(desc, sizeof(desc));
+      ESP_LOGI(TAG, "I2S DAC + amplifier (saved): %s", desc);
+    } else {
+      ESP_LOGE(TAG, "amplifier GPIO not available");
+    }
+  }
+#endif
+  amp_wake(AMP_WAKE_START);
 }
 
 void amp_control_session_connected(void) {
@@ -210,6 +249,7 @@ void amp_control_clocks_stopped(void) { amp_clocks_changed(false); }
 #else
 
 esp_err_t amp_control_init(void) { return ESP_OK; }
+void amp_control_start(void) {}
 void amp_control_session_connected(void) {}
 void amp_control_session_disconnected(void) {}
 void amp_control_clocks_started(void) {}

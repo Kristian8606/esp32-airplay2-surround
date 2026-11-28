@@ -440,6 +440,78 @@ menu "Amplifier Power Control"
             session is active. After the last session disconnects, the amp task
             waits this long before switching the GPIO inactive. A reconnect
             during the delay keeps the amplifier on.
+
+    config SPK_AMP_TAS5805M
+        bool "TAS5805M amplifier (I2C)"
+        default n
+        depends on AIRPLAY_AMP_CONTROL && AIRPLAY_ROLE_SPEAKER
+        help
+            The speaker drives a TI TAS5805M over I2C (ROADMAP_TAS5805M.md,
+            docs/tas5805m.md). With this option the TAS5805M is the default:
+            the speaker finds it at I2C 0x2C-0x2F, starts it and plays.
+            A speaker set to "I2S DAC + amplifier" on its page uses the
+            GPIO above as before. The TAS5805M's PDN is the "Amplifier
+            control GPIO" above, high = on whatever the active level says;
+            it is held low until the settings are read at boot.
+            Without this option no TAS5805M code is built.
+
+    if SPK_AMP_TAS5805M
+    config SPK_TAS5805M_SDA_GPIO
+        int "TAS5805M I2C SDA GPIO"
+        default 8
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+
+    config SPK_TAS5805M_SCL_GPIO
+        int "TAS5805M I2C SCL GPIO"
+        default 18
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+
+    config SPK_TAS5805M_FAULT_GPIO
+        int "TAS5805M ADR/FAULT GPIO (-1 = not wired)"
+        default 17
+        range -1 SOC_GPIO_IN_RANGE_MAX
+        help
+            The TAS5805M's ADR/FAULT pin, when it is also wired to the ESP.
+            Its resistor to DVDD sets the I2C address; after start-up the
+            TAS drives it low on a fault (FAULTZ). -1: not wired, the
+            faults are still read over I2C.
+
+    config SPK_TAS5805M_I2C_INTERNAL_PULLUP
+        bool "Use the ESP's internal I2C pull-ups (no resistors on the board)"
+        default n
+        help
+            For a board without pull-up resistors on SDA and SCL. The ESP's
+            internal pull-ups are weak (about 45 kOhm): enough for short
+            wires at a slow clock, below what the I2C standard asks. Use
+            50 kHz with them. 4.7 kOhm resistors to 3.3 V are the proper fix.
+
+    choice SPK_TAS5805M_I2C_SPEED
+        prompt "TAS5805M I2C clock"
+        default SPK_TAS5805M_I2C_50K if SPK_TAS5805M_I2C_INTERNAL_PULLUP
+        default SPK_TAS5805M_I2C_100K
+
+        config SPK_TAS5805M_I2C_50K
+            bool "50 kHz (with the internal pull-ups)"
+        config SPK_TAS5805M_I2C_100K
+            bool "100 kHz"
+        config SPK_TAS5805M_I2C_400K
+            bool "400 kHz"
+    endchoice
+
+    config SPK_TAS5805M_I2C_HZ
+        int
+        default 400000 if SPK_TAS5805M_I2C_400K
+        default 50000 if SPK_TAS5805M_I2C_50K
+        default 100000
+
+    config SPK_TAS5805M_PVDD_MV
+        int "TAS5805M supply voltage PVDD (mV)"
+        default 12000
+        range 4500 26400
+        help
+            The board's PVDD. 100 % of the level setting is the loudest
+            clean output this voltage allows. Too low is the safe side.
+    endif
 endmenu
 
 menu "AirPlay Logs and Diagnostics"

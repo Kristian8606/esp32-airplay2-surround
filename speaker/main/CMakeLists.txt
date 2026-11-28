@@ -28,13 +28,21 @@ list(APPEND SPEAKER_SRCS "audio/latency_cal_dsp.c")
 if(CONFIG_AIRPLAY_LATENCY_CAL)
     list(APPEND SPEAKER_SRCS "audio/latency_cal.c")
 endif()
+# TAS5805M amplifier backend (amp/): only with its option; without it no
+# TAS code is built. esp_driver_i2c is listed always: the component
+# requirements are read before the Kconfig values exist, and nothing of the
+# driver is linked when no code calls it.
+if(CONFIG_SPK_AMP_TAS5805M)
+    list(APPEND SPEAKER_SRCS "amp/amp_tas5805m.c")
+endif()
 
 idf_component_register(
     SRCS ${AIRPLAY_COMMON_SRCS} ${SPEAKER_SRCS}
-    INCLUDE_DIRS "." "audio" ${AIRPLAY_COMMON_INCLUDE_DIRS}
+    INCLUDE_DIRS "." "audio" "amp" ${AIRPLAY_COMMON_INCLUDE_DIRS}
     PRIV_REQUIRES
         ${AIRPLAY_COMMON_PRIV_REQUIRES}
         esp_driver_i2s
+        esp_driver_i2c
         esp_adc
         fdk_aac
         ap2_core

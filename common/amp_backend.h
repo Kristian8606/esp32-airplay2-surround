@@ -8,14 +8,20 @@
  * A NULL function means the backend does not use that step.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "sdkconfig.h"
 
 typedef struct {
-  /* Boot, once: take the pins and leave the amplifier off (silent). */
+  /* Boot, once, in amp_control_init(): take the pins and leave the
+   * amplifier off (silent). Fast: no waits. */
   esp_err_t (*probe)(void);
+  /* Once, in the amp_ctrl task, after amp_control_start() (the settings
+   * are readable then): find and start the amplifier. */
+  void (*start)(void);
   /* A session needs the amplifier. `sessions` is for the log only. */
   void (*power_on)(unsigned sessions);
   /* The I2S clocks started. Called whether or not the amplifier is on. */
@@ -33,3 +39,11 @@ typedef struct {
 
 /* The enable/standby GPIO of an analog amplifier (amp_gpio.c). */
 extern const amp_backend_t amp_gpio_backend;
+
+#if CONFIG_SPK_AMP_TAS5805M
+/* TI TAS5805M over I2C (speaker/main/amp/amp_tas5805m.c), only in builds
+ * with CONFIG_SPK_AMP_TAS5805M. */
+extern const amp_backend_t amp_tas5805m_backend;
+/* False when the speaker's settings say "I2S DAC + amplifier". */
+bool amp_tas5805m_selected(void);
+#endif

@@ -9,6 +9,7 @@
 #include "amp_control.h"
 #include "audio_diag.h"
 #include "esp_attr.h"
+#include "esp_rom_sys.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -809,6 +810,13 @@ esp_err_t audio_playout_set_rate(uint32_t rate_hz) {
   if (err != ESP_OK) {
     return err;
   }
+#if CONFIG_SPK_AMP_TAS5805M
+  /* A TAS5805M needs LRCLK/SCLK halted at least 100 us before a new sample
+   * rate (SLASEH5D 7.3.5). The channel is disabled now; wait before the
+   * new clock, so even a re-enable right after this call keeps the halt.
+   * Only at a rate change, never on the normal audio path. */
+  esp_rom_delay_us(300);
+#endif
   const i2s_std_clk_config_t clk = I2S_STD_CLK_DEFAULT_CONFIG(rate_hz);
   err = i2s_channel_reconfig_std_clock(s_tx, &clk);
   if (err != ESP_OK) {

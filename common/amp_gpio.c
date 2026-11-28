@@ -70,6 +70,7 @@ static void gpio_describe(char *buf, size_t len) {
 
 const amp_backend_t amp_gpio_backend = {
     .probe = gpio_probe,
+    .start = NULL,
     .power_on = gpio_power_on,
     .play = NULL,
     .idle = NULL,

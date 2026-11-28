@@ -77,3 +77,9 @@ esp_err_t settings_set_lfe_lowpass(int32_t hz);
  * fallback when nothing was saved. */
 esp_err_t settings_get_lfe_gain(int32_t *db, int32_t fallback);
 esp_err_t settings_set_lfe_gain(int32_t db);
+
+/* Speaker amplifier, in builds with the TAS5805M. kind: 0 TAS5805M,
+ * 1 I2S DAC + amplifier. pbtl: 0 BTL, 1 PBTL. level_pct: the level "pot",
+ * 1-100. modulation: 0 BD, 1 1SPW. 0, 0, 70 and 0 when nothing saved. */
+esp_err_t settings_get_amp(int32_t *kind, int32_t *pbtl, int32_t *level_pct,
+                           int32_t *modulation);
