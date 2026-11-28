@@ -167,7 +167,9 @@ table.ftab input{width:16px;height:16px;accent-color:#8b7bff}
   <div class='fg'><label for='m-lvl'>Level (dBFS RMS)</label><div class='lvl'><input id='m-lvl' type='number' min='-40' max='-3' step='0.5' value='-18' inputmode='decimal'></div></div>
   <div class='fg'><label for='m-rep'>Repetitions</label><select id='m-rep'><option value='1' selected>1</option><option value='2'>2</option><option value='4'>4</option></select></div>
   <div class='fg'><label for='m-cap'>Speaker's limit (dBFS RMS)</label><div class='lvl'><input id='m-cap' type='number' min='-40' max='-3' step='0.5' inputmode='decimal'><button class='btn sec' id='m-capset' type='button'>Set</button></div></div>
+  <div class='fg'><label for='m-test'>Test level, all speakers (dBFS peak)</label><div class='lvl'><input id='m-test' type='number' min='-40' max='-6' step='0.5' inputmode='decimal'><button class='btn sec' id='m-testset' type='button'>Set</button></div></div>
  </div>
+ <div class='lvl-hint'>The sweep and Check levels never go above the Test level (a sweep's RMS is 3 dB under its peak) nor the speaker's limit. Both are relative to the speaker's full scale: a speaker turned down on its own page also tests quieter.</div>
  <div class='opts' style='align-items:center'>
   <label id='perway-l' style='display:none'><input type='checkbox' id='perway' checked>Bi-amp: each driver on its own</label>
   <span class='lvl-hint' id='m-for'></span>
@@ -568,6 +570,7 @@ async function poll(){
  if(!c.mic_built){setMsg('This Gateway is built without the calibration microphone.','err');document.getElementById('st-mic').textContent='none';busy=true;buttons();return;}
  if(c.noise_dbfs!==undefined)document.getElementById('st-mic').textContent='noise '+c.noise_dbfs.toFixed(0)+' dBFS';
  const was=busy;busy=c.state==='busy';stream=c.stream_active;
+ if(c.test_level_db!==undefined){testLevel=c.test_level_db;const t=document.getElementById('m-test');if(document.activeElement!==t)t.value=testLevel;}
  if(c.caps){caps=c.caps;showCap();}
  document.getElementById('mpanel').classList.toggle('busy',busy);
  document.getElementById('bar').style.width=busy?(c.steps?Math.max(5,100*(c.step-0.5)/c.steps):5)+'%':'0';
@@ -644,7 +647,10 @@ document.getElementById('go').onclick=()=>{const mac=selMac();if(!mac)return;
  /* All three: each driver and both together, in one run. */
  startSweep(mac,true,what!=='both',what==='all');};
 /* ---- Check levels, the speaker's limit, Export for REW ---- */
-let caps={},lvWanted=false,lastIR=null;
+let caps={},lvWanted=false,lastIR=null,testLevel=null,lvlTouched=false;
+/* The loudest RMS a sweep may ask for: 3 dB under the Test level, and not
+ * above the speaker's limit. */
+function lvlMax(){const c=caps[document.getElementById('spk').value];let m=testLevel!==null?testLevel-3:-3;if(c!==undefined&&c<m)m=c;return m;}
 document.getElementById('lv').onclick=async()=>{const mac=document.getElementById('spk').value;if(!mac)return;
  if(stream&&!confirm('The Apple TV is connected to the Gateway. Check levels disconnects it; afterwards pick the Gateway again as its audio output. Continue?'))return;
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'levels',mac,level_db:+document.getElementById('m-lvl').value})});
@@ -661,13 +667,21 @@ function showLevels(l){const el=document.getElementById('lvres');if(!l){el.textC
  el.innerHTML='Check levels '+esc(l.name)+' at '+l.level_rms_db.toFixed(1)+' dBFS RMS'+(l.estimated?' (estimated from '+l.played_rms_db.toFixed(1)+' dBFS RMS)':'')+': microphone '+col(l.rms_dbfs<-30||l.rms_dbfs>-12?'#f7c46c':'#7ee2a0')+l.rms_dbfs.toFixed(1)+' dBFS RMS</b> ('+range+'), headroom '+
   col(head<6?'#ff8a80':'#7ee2a0')+head.toFixed(1)+' dB</b>'+(l.clipped?' — clipped':'')+', '+snr.toFixed(0)+' dB above the room noise'+(mic==='inmp441'?', about '+Math.round(l.rms_dbfs+120)+' dB SPL (REW: about 75)':'')+'.';}
 function showCap(){const mac=document.getElementById('spk').value,c=caps[mac];const el=document.getElementById('m-cap');
- if(c!==undefined&&document.activeElement!==el)el.value=c;document.getElementById('m-lvl').max=c!==undefined?c:-3;}
+ if(c!==undefined&&document.activeElement!==el)el.value=c;const l=document.getElementById('m-lvl'),m=lvlMax();l.max=m;
+ /* The default: the loudest allowed (3 dB under the Test level). */
+ if(!lvlTouched&&document.activeElement!==l)l.value=m;else if(+l.value>m)l.value=m;}
 document.getElementById('m-capset').onclick=async()=>{const mac=document.getElementById('spk').value,v=+document.getElementById('m-cap').value;if(!mac||!isFinite(v))return;
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cap',mac,cap_db:v})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return;}caps[mac]=v;
   if(+document.getElementById('m-lvl').value>v)document.getElementById('m-lvl').value=v;showCap();setMsg('The limit of this speaker is now '+v.toFixed(1)+' dBFS RMS.','ok');
  }catch(e){setMsg('Error','err');}};
-document.getElementById('m-lvl').onchange=()=>{const e=document.getElementById('m-lvl'),c=caps[document.getElementById('spk').value];if(c!==undefined&&+e.value>c){e.value=c;setMsg('Not louder than the speaker\'s limit ('+c.toFixed(1)+' dBFS RMS).','err');}};
+document.getElementById('m-lvl').onchange=()=>{lvlTouched=true;const e=document.getElementById('m-lvl'),m=lvlMax();if(+e.value>m){e.value=m;setMsg('Not louder than the Test level and the speaker\'s limit ('+m.toFixed(1)+' dBFS RMS).','err');}};
+document.getElementById('m-testset').onclick=async()=>{const v=+document.getElementById('m-test').value;
+ if(!isFinite(v)||v<-40||v>-6){setMsg('Test level -40 to -6 dBFS peak','err');return;}
+ if(testLevel!==null&&v>testLevel&&!confirm('Test signals '+(v-testLevel).toFixed(1)+' dB louder for all speakers ('+testLevel.toFixed(1)+' to '+v.toFixed(1)+' dBFS peak)?'))return;
+ try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'test_level',level_db:v})});
+  const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return;}testLevel=v;showCap();setMsg('Test level '+v.toFixed(1)+' dBFS peak, for all speakers.','ok');
+ }catch(e){setMsg('Error','err');}};
 /* REW imports an impulse response as a WAV file: 32-bit float, mono, from
  * 50 ms before the direct sound, 1 s long, scaled to the level played. */
 document.getElementById('exp').onclick=()=>{if(!lastIR)return;

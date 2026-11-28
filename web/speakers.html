@@ -91,6 +91,11 @@ select:disabled,input:disabled{opacity:.45}
 .cal-bar{height:4px;border-radius:2px;background:var(--panel2);overflow:hidden;margin:14px 0 8px}
 .cal-bar>div{height:100%;width:0;background:var(--glow);transition:width .4s}
 .cal-msg{font-size:12px;color:var(--muted);min-height:16px;flex:1}
+/* The Test level (ROADMAP_TAS5805M phase 4b), beside Calibrate. */
+.cal-tl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+.cal-tl input{width:84px;padding:7px 9px;background:#0a0a0b;border:1px solid var(--line2);border-radius:10px;color:var(--text);font-size:13px;font-family:inherit}
+.cal-tl .btn{padding:7px 12px}
+.cal-tl-hint{flex-basis:100%;font-size:11px}
 .cal-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .cal-toggle{background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px 0;font-family:inherit;white-space:nowrap}
 .cal-toggle:hover{color:var(--text)}
@@ -245,6 +250,8 @@ select:disabled,input:disabled{opacity:.45}
   <div><p>Put the Gateway with its microphone at your seat, ear height, and keep the room quiet. <a class='eq-btn' href='/roomeq'>Room EQ</a> measures each speaker's frequency response.<span class='rew-only' hidden> <button type='button' class='eq-btn rew-open-btn'>Set up with REW</button> measures them with REW on a Mac instead.</span></p></div>
   <div class='cal-btns'><button class='btn sec' id='cal-test'>Test mic</button><button class='btn' id='cal-start'>Calibrate</button></div>
  </div>
+ <div class='cal-tl'><label for='cal-tl'>Test level</label><input id='cal-tl' type='number' min='-40' max='-6' step='0.5' inputmode='decimal'><span>dBFS peak</span><button class='btn sec' id='cal-tlset' type='button'>Set</button>
+  <span class='cal-tl-hint'>The loudest any test signal the Gateway plays may get, for all speakers: the Calibrate chirps, the Room EQ sweep and Check levels. Relative to each speaker's full scale: a speaker turned down on its own page (a TAS5805M at 50 %) also tests 6 dB quieter.</span></div>
  <div class='cal-bar'><div id='cal-bar'></div></div>
  <div class='cal-row'><div class='cal-msg' id='cal-msg'></div><button class='cal-toggle' id='cal-toggle' style='display:none'><span id='cal-toggle-t'>Hide results</span><span class='chev'>&#9662;</span></button></div>
  <table class='cal-table' id='cal-table' style='display:none'><thead><tr><th>Role</th><th>Speaker</th><th>Distance</th><th>Delay</th><th>Level</th></tr></thead><tbody id='cal-rows'></tbody></table>
@@ -581,6 +588,7 @@ function calRender(c){
  else if(c.state==='failed'||c.state==='done'){chip.className='chip c-bad';chip.textContent='No microphone signal';}
  else{chip.className='chip c-dim';chip.textContent='Microphone not tested';}
  ['cal-test','cal-start'].forEach(id=>document.getElementById(id).disabled=busy);
+ if(c.test_level_db!==undefined){calTest=c.test_level_db;const tl=document.getElementById('cal-tl');if(document.activeElement!==tl)tl.value=calTest;}
  calStream=c.stream_active;
  const rows=document.getElementById('cal-rows'),has=!c.mic_test&&c.speakers.length>0;
  /* A new run always shows its progress. */
@@ -616,6 +624,17 @@ async function calPost(action){
  calLoad();
 }
 document.getElementById('cal-test').onclick=()=>calPost('test');
+/* Down freely; up asks, with how much louder. */
+var calTest=null;
+document.getElementById('cal-tlset').onclick=async()=>{
+ const v=+document.getElementById('cal-tl').value,msg=document.getElementById('cal-msg');
+ if(!isFinite(v)||v<-40||v>-6){msg.className='cal-msg err';msg.textContent='Test level -40 to -6 dBFS peak';return;}
+ if(calTest!==null&&v>calTest&&!confirm('Test signals '+(v-calTest).toFixed(1)+' dB louder ('+calTest.toFixed(1)+' to '+v.toFixed(1)+' dBFS peak)?'))return;
+ try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'test_level',level_db:v})});const d=await r.json();
+  if(!d.success){msg.className='cal-msg err';msg.textContent=d.error||'Error';return;}
+  msg.className='cal-msg';msg.textContent='Test level '+v.toFixed(1)+' dBFS peak';calTest=v;
+ }catch(e){msg.className='cal-msg err';msg.textContent='Error';}
+};
 document.getElementById('cal-toggle').onclick=()=>{calSetHidden(!calHidden);calLoad();};
 document.getElementById('cal-start').onclick=()=>{
  if(calStream&&!confirm('The Apple TV is connected to the Gateway. The calibration disconnects it for about a minute; afterwards pick the Gateway again as its audio output. Continue?'))return;

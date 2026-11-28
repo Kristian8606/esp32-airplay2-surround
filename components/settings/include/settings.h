@@ -89,3 +89,8 @@ esp_err_t settings_set_amp(int32_t kind, int32_t pbtl, int32_t level_pct,
  * value. */
 esp_err_t settings_get_amp_pvdd_mv(int32_t *mv);
 esp_err_t settings_set_amp_pvdd_mv(int32_t mv);
+
+/* The wired latency measurement's chirp level, dBFS peak; fallback when
+ * nothing saved. */
+esp_err_t settings_get_latency_chirp_db(int32_t *db, int32_t fallback);
+esp_err_t settings_set_latency_chirp_db(int32_t db);

@@ -11,6 +11,7 @@
 #include "airplay_log.h"
 #include "audio_eq.h"
 #include "audio_loudness.h"
+#include "latency_cal.h"
 #include "sound_engine.h"
 #include "cJSON.h"
 #include "esp_http_server.h"
@@ -42,6 +43,9 @@ static void add_latency_state(cJSON *r) {
 #if CONFIG_AIRPLAY_LATENCY_CAL
   cJSON_AddBoolToObject(r, "measure_available", true);
   cJSON_AddNumberToObject(r, "measure_gpio", CONFIG_AIRPLAY_LATENCY_CAL_GPIO);
+  int32_t chirp_db = LATENCY_CAL_LEVEL_DEFAULT_DB;
+  (void)settings_get_latency_chirp_db(&chirp_db, LATENCY_CAL_LEVEL_DEFAULT_DB);
+  cJSON_AddNumberToObject(r, "chirp_db", chirp_db);
 #else
   cJSON_AddBoolToObject(r, "measure_available", false);
 #endif
@@ -65,7 +69,12 @@ static esp_err_t latency_post_handler(httpd_req_t *req) {
   esp_err_t e = ESP_ERR_INVALID_ARG;
   cJSON *reset = j ? cJSON_GetObjectItem(j, "reset") : NULL;
   cJSON *v = j ? cJSON_GetObjectItem(j, "latency_us") : NULL;
-  if (reset && cJSON_IsTrue(reset)) {
+  cJSON *chirp = j ? cJSON_GetObjectItem(j, "chirp_db") : NULL;
+  if (chirp && cJSON_IsNumber(chirp)) {
+    long db;
+    if (web_json_int(chirp, 1.0, LATENCY_CAL_LEVEL_MIN_DB, LATENCY_CAL_LEVEL_MAX_DB, &db))
+      e = settings_set_latency_chirp_db((int32_t)db);
+  } else if (reset && cJSON_IsTrue(reset)) {
     e = settings_clear_output_latency();
     if (e == ESP_OK)
       e = sound_engine_set_output_latency_us(CONFIG_AIRPLAY_OUTPUT_LATENCY_US, false);
@@ -77,7 +86,8 @@ static esp_err_t latency_post_handler(httpd_req_t *req) {
   cJSON_AddBoolToObject(r, "success", e == ESP_OK);
   if (e != ESP_OK)
     cJSON_AddStringToObject(r, "error", e == ESP_ERR_INVALID_ARG
-                                            ? "value out of range (-100000..150000 us)"
+                                            ? (chirp ? "chirp level -40..-12 dBFS"
+                                                     : "value out of range (-100000..150000 us)")
                                             : esp_err_to_name(e));
   add_latency_state(r);
   if (j) cJSON_Delete(j);
@@ -223,6 +233,11 @@ static esp_err_t latency_measure_handler(httpd_req_t *req) {
   }
   if (restore) web_log_memory("latency-test-released");
   latency_cal_result_t res;
+  /* The chirp's level from the page (NVS, read here in the HTTP task). */
+  int32_t chirp_db = LATENCY_CAL_LEVEL_DEFAULT_DB;
+  (void)settings_get_latency_chirp_db(&chirp_db, LATENCY_CAL_LEVEL_DEFAULT_DB);
+  latency_cal_set_level_db((int)chirp_db);
+  ESP_LOGI(TAG, "latency test chirps at %d dBFS peak", (int)chirp_db);
   esp_err_t e = sound_engine_measure_output_latency(&res, audible);
   if (restore && web_audio_resume(req, "Latency test") != ESP_OK) {
     return ESP_FAIL;

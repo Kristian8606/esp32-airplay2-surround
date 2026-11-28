@@ -9,7 +9,6 @@
 #define CHIRP_F0_HZ   1500.0
 #define CHIRP_F1_HZ   5000.0
 #define CHIRP_LEN_S   0.004     /* 4 ms */
-#define CHIRP_AMPL    0.25      /* -12 dBFS */
 #define MIN_CORR      0.60f
 #define MIN_P2P       40        /* ADC counts */
 #define MAX_SPREAD_US 200
@@ -22,11 +21,20 @@ static double chirp_value(double t) {
   return w * sin(ph);
 }
 
+/* The chirp's peak, linear (latency_cal_set_level_db). */
+static double s_chirp_ampl = 0.0630957; /* LATENCY_CAL_LEVEL_DEFAULT_DB */
+
+void latency_cal_set_level_db(int db) {
+  if (db < LATENCY_CAL_LEVEL_MIN_DB) db = LATENCY_CAL_LEVEL_MIN_DB;
+  if (db > LATENCY_CAL_LEVEL_MAX_DB) db = LATENCY_CAL_LEVEL_MAX_DB;
+  s_chirp_ampl = pow(10.0, db / 20.0);
+}
+
 void latency_cal_fill_burst(int16_t *stereo, uint32_t frames,
                             uint32_t sample_rate) {
   if (!stereo || !frames || !sample_rate) return;
   for (uint32_t i = 0; i < frames; ++i) {
-    const double v = CHIRP_AMPL * 32767.0 * chirp_value((double)i / sample_rate);
+    const double v = s_chirp_ampl * 32767.0 * chirp_value((double)i / sample_rate);
     const int16_t s = (int16_t)lrint(v);
     stereo[2 * i] = s;
     stereo[2 * i + 1] = s;

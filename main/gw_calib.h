@@ -147,8 +147,23 @@ esp_err_t gw_calib_sweep_start(const uint8_t mac[6], bool raw, bool per_way,
 /* Check levels: 3 s of pink noise from the speaker at level_db10 (RMS, not
  * above its cap), what the microphone hears in status.levels. */
 esp_err_t gw_calib_levels_start(const uint8_t mac[6], int16_t level_db10);
+/* The Test level, for all speakers (ROADMAP_TAS5805M.md, phase 4b): the
+ * loudest peak, in tenths of a dBFS, that any test signal the Gateway plays
+ * may reach: the Calibrate chirps, the Room EQ sweep (its RMS then 3 dB
+ * lower), Check levels (its noise's peaks) and the check after EQ. Kept in
+ * the Gateway's NVS. Relative to each speaker's full scale, so a speaker's
+ * own level (a TAS5805M's level setting) scales the tests too. */
+#define GW_CAL_TEST_MIN_DB10 (-400)
+#define GW_CAL_TEST_MAX_DB10 (-60)
+#define GW_CAL_TEST_DEFAULT_DB10 (-180)
+int16_t gw_calib_test_get(void);
+esp_err_t gw_calib_test_set(int16_t db10);
+/* A sine sweep's peak is 3 dB above its RMS: the loudest RMS level a sweep
+ * or Check levels may ask for under the Test level. */
+#define GW_CAL_TEST_RMS_DB10(t) ((int16_t)((t) - 30))
 /* The most a speaker may play for Room EQ (RMS, tenths of a dB), kept in
- * the Gateway's NVS; GW_CAL_CAP_DEFAULT_DB10 until set. */
+ * the Gateway's NVS; GW_CAL_CAP_DEFAULT_DB10 until set. The level used is
+ * the lower of this and the Test level. */
 int16_t gw_calib_cap_get(const uint8_t mac[6]);
 esp_err_t gw_calib_cap_set(const uint8_t mac[6], int16_t cap_db10);
 /* The sweep recording with that id while no run is under way: the

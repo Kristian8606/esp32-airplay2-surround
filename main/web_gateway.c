@@ -457,6 +457,9 @@ static esp_err_t calibration_get_handler(httpd_req_t *req) {
       }
     }
   }
+  /* The Test level for all speakers (dBFS peak), and its default. */
+  cJSON_AddNumberToObject(r, "test_level_db", gw_calib_test_get() / 10.0);
+  cJSON_AddNumberToObject(r, "test_level_default_db", GW_CAL_TEST_DEFAULT_DB10 / 10.0);
   /* Room EQ's level limit of every connected speaker (RMS, dBFS). */
   {
     gw_speaker_info_t *list = malloc(sizeof(gw_speaker_info_t) * SURROUND_MAX_SPEAKERS);
@@ -542,8 +545,12 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       error = "mac: the speaker's MAC";
     } else {
       /* As REW: length, range, RMS level and repeats; its defaults. */
+      /* The level when none is given: 3 dB under the Test level (RMS), or
+       * the speaker's limit when that is lower. */
+      int16_t dflt = GW_CAL_TEST_RMS_DB10(gw_calib_test_get());
+      if (dflt > gw_calib_cap_get(mac)) dflt = gw_calib_cap_get(mac);
       gw_cal_sweep_opts_t o = {.sweep_ms = 5461, .lo_hz = 20, .hi_hz = 20000,
-                               .level_db10 = GW_CAL_LEVEL_DEFAULT_DB10, .repeats = 1};
+                               .level_db10 = dflt, .repeats = 1};
       /* Absent = REW's default; present = a number in its type's range, or
        * the range error below (gw_calib_sweep_start checks the real ranges). */
       long len = o.sweep_ms, lo = o.lo_hz, hi = o.hi_hz, lvl = o.level_db10, rep = o.repeats;
@@ -563,7 +570,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
       else if (e == ESP_ERR_NOT_FOUND) error = "the speaker is not connected";
-      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the speaker's limit, or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
+      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit, or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
       else if (e == ESP_ERR_INVALID_ARG) error = "length 1-12 s, range 10 Hz - 20 kHz (an octave at least), level -40 to -3 dBFS RMS, repeats 1-4 (3 per driver at most)";
     }
   } else if (strcmp(action, "levels") == 0) {
@@ -579,7 +586,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
       else if (e == ESP_ERR_NOT_FOUND) error = "the speaker is not connected";
-      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the speaker's limit";
+      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit";
       else if (e == ESP_ERR_INVALID_ARG) error = "level -40 to -3 dBFS RMS";
     }
   } else if (strcmp(action, "cap") == 0) {
@@ -594,6 +601,12 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
               ? gw_calib_cap_set(mac, (int16_t)n) : ESP_ERR_INVALID_ARG;
       if (e == ESP_ERR_INVALID_ARG) error = "limit -40 to -3 dBFS RMS";
     }
+  } else if (strcmp(action, "test_level") == 0) {
+    const cJSON *lv = cJSON_GetObjectItem(j, "level_db");
+    long n;
+    e = cJSON_IsNumber(lv) && web_json_int(lv, 10.0, INT16_MIN, INT16_MAX, &n)
+            ? gw_calib_test_set((int16_t)n) : ESP_ERR_INVALID_ARG;
+    if (e == ESP_ERR_INVALID_ARG) error = "level_db: the Test level, -40 to -6 dBFS peak";
   } else if (strcmp(action, "apply") == 0) {
     e = gw_calib_apply(&applied);
     if (e == ESP_ERR_INVALID_STATE) error = "no results to apply";
@@ -602,7 +615,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
     gw_calib_discard();
     e = ESP_OK;
   } else {
-    error = "action: test, start, sweep, levels, cap, apply or discard";
+    error = "action: test, start, sweep, levels, cap, test_level, apply or discard";
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();

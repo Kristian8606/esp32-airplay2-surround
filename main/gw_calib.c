@@ -88,10 +88,16 @@ static const char *TAG = "gw_calib";
  * matched 0.39 at under 6 dB, a speaker without its cable 0.12. */
 #define CAL_SILENT_SNR_DB 6.0f
 /* Levels tried, quietest first, until the travel time and, for a
- * full-range speaker, the level are measured. */
-static const int8_t k_levels_db[] = {-30, -24, -18, -12};
-/* Without a microphone the chirps are only played once, at this level. */
+ * full-range speaker, the level are measured. None above the Test level
+ * (gw_calib_test_get): cal_ladder() leaves those out. */
+static const int8_t k_levels_db[] = {-36, -30, -24, -18, -12};
+/* Without a microphone the chirps are only played once, at this level (or
+ * the Test level, when that is lower). */
 #define CAL_PLAY_ONLY_DB    (-24)
+#define CAL_LADDER_MAX      (sizeof(k_levels_db) + 1U)
+/* The Test level of the run under way (dBFS peak, tenths), read when it
+ * starts. */
+static int16_t s_run_test_db10 = GW_CAL_TEST_DEFAULT_DB10;
 #define CAL_AAC_SPEAKER_LFE 3 /* aac_speaker_t of the subwoofer */
 
 static SemaphoreHandle_t s_lock;
@@ -413,8 +419,33 @@ static bool request_chirps(gw_cal_speaker_t *o, cal_chirp_kind_t kind,
 
 /* Without a microphone: the speaker still plays, so the chirps can be heard,
  * but nothing is measured. */
+/* The Test level in whole dB, rounded down: the chirp levels are whole. */
+static int8_t test_level_db(void) {
+  const int t = s_run_test_db10;
+  return (int8_t)(t >= 0 ? t / 10 : -((-t + 9) / 10));
+}
+
+/* The levels Calibrate tries: k_levels_db up to the Test level, then the
+ * Test level itself when it lies between two steps (never above it). */
+static size_t cal_ladder(int8_t out[CAL_LADDER_MAX], bool *cut) {
+  const int8_t t = test_level_db();
+  size_t n = 0;
+  for (size_t i = 0; i < sizeof(k_levels_db); ++i) {
+    if (k_levels_db[i] <= t) out[n++] = k_levels_db[i];
+  }
+  if (n == 0U || out[n - 1U] < t) {
+    if (t < k_levels_db[sizeof(k_levels_db) - 1U]) out[n++] = t;
+  }
+  *cut = t < k_levels_db[sizeof(k_levels_db) - 1U];
+  return n;
+}
+
 static void play_only(gw_cal_speaker_t *o, cal_chirp_kind_t kind) {
-  if (request_chirps(o, kind, CAL_PLAY_ONLY_DB)) {
+  const int8_t t = test_level_db();
+  const int8_t level = t < CAL_PLAY_ONLY_DB ? t : CAL_PLAY_ONLY_DB;
+  ESP_LOGI(TAG, "%s: test chirps at %d dBFS peak (Test level %.1f)", o->name, level,
+           s_run_test_db10 / 10.0);
+  if (request_chirps(o, kind, level)) {
     snprintf(o->note, sizeof(o->note), "Played its test chirps; not measured");
   }
 }
@@ -697,14 +728,26 @@ static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *no
        * when a louder one does worse; a clipped one says why it stopped. */
       gw_cal_speaker_t kept = o;
       bool have_time = false;
-      for (size_t l = 0; l < sizeof(k_levels_db); ++l) {
+      int8_t ladder[CAL_LADDER_MAX];
+      bool cut = false;
+      const size_t steps = cal_ladder(ladder, &cut);
+      for (size_t l = 0; l < steps; ++l) {
         gw_cal_speaker_t t = o;
-        const cal_run_t run = measure_once(&t, kind, k_levels_db[l], noise);
-        if (run == RUN_UNCLEAR && !have_time && l + 1U == sizeof(k_levels_db) &&
-            t.match < CAL_MIN_MATCH && t.snr_db < CAL_SILENT_SNR_DB) {
+        ESP_LOGI(TAG, "%s: test chirps at %d dBFS peak (Test level %.1f)", t.name,
+                 ladder[l], s_run_test_db10 / 10.0);
+        const cal_run_t run = measure_once(&t, kind, ladder[l], noise);
+        if (run == RUN_UNCLEAR && !have_time && l + 1U == steps && cut) {
+          /* The Test level kept it quieter than the loudest step: never
+           * louder by itself. */
+          snprintf(t.note, sizeof(t.note),
+                   "Not clear at the Test level (%d dBFS): raise it a little",
+                   ladder[l]);
+          AP_LOGI(TAG, "%s: not clear at the Test level", t.name);
+        } else if (run == RUN_UNCLEAR && !have_time && l + 1U == steps &&
+                   t.match < CAL_MIN_MATCH && t.snr_db < CAL_SILENT_SNR_DB) {
           t.silent = true;
           snprintf(t.note, sizeof(t.note),
-                   "No sound at %d dBFS: check its cable and amplifier", k_levels_db[l]);
+                   "No sound at %d dBFS: check its cable and amplifier", ladder[l]);
           AP_LOGI(TAG, "%s: no sound, left unchanged", t.name);
         }
         if (run == RUN_OK || run == RUN_NO_LEVEL) {
@@ -925,6 +968,8 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
   xSemaphoreGive(s_lock);
   set_message(GW_CAL_BUSY, "Measuring %s: %d sweep%s of %.1f s at %.1f dBFS RMS", o.name,
               sweeps, sweeps > 1 ? "s" : "", opts->sweep_ms / 1000.0, opts->level_db10 / 10.0);
+  ESP_LOGI(TAG, "%s: sweep at %.1f dBFS RMS, peak %.1f (Test level %.1f)", o.name,
+           opts->level_db10 / 10.0, opts->level_db10 / 10.0 + 3.01, s_run_test_db10 / 10.0);
   gw_cal_sweep_t sw = {0};
   const sweep_run_t run = sweep_once(&o, kind, opts, sweeps, flags, noise_ms, &sw);
   if (run == SWEEP_CLIPPED) {
@@ -976,6 +1021,12 @@ static void run_levels(bool mic_ok, const char *mic_why, float noise_dbfs) {
   gw_cal_sweep_opts_t play_opts = s_sweep_req.opts;
   const int16_t asked_db10 = play_opts.level_db10;
   if (play_opts.level_db10 > GW_CAL_NOISE_MAX_DB10) play_opts.level_db10 = GW_CAL_NOISE_MAX_DB10;
+  /* Its peaks (4x RMS, +12 dB) never above the Test level either. */
+  const int16_t test_rms = (int16_t)(s_run_test_db10 - 121);
+  if (play_opts.level_db10 > test_rms) play_opts.level_db10 = test_rms;
+  ESP_LOGI(TAG, "%s: Check levels noise at %.1f dBFS RMS, peaks %.1f (Test level %.1f)",
+           o.name, play_opts.level_db10 / 10.0, play_opts.level_db10 / 10.0 + 12.04,
+           s_run_test_db10 / 10.0);
   const gw_cal_sweep_opts_t *opts = &play_opts;
   const float delta_db = (float)(asked_db10 - play_opts.level_db10) / 10.0f;
   set_message(GW_CAL_BUSY, "Check levels: pink noise from %s at %.1f dBFS RMS%s", o.name,
@@ -1130,6 +1181,7 @@ static esp_err_t start_mode(cal_mode_t mode) {
     return ESP_ERR_INVALID_STATE;
   }
   s_running = true;
+  s_run_test_db10 = gw_calib_test_get(); /* NVS, here in the HTTP task */
   memset(&s_status, 0, sizeof(s_status));
   s_status.mic_built = true;
   s_status.mic_test = mic_test_only;
@@ -1206,10 +1258,39 @@ esp_err_t gw_calib_cap_set(const uint8_t mac[6], int16_t cap_db10) {
   return err;
 }
 
-/* The level asked against the range and the speaker's limit. */
+#define CAL_TEST_KEY "test_db10"
+
+int16_t gw_calib_test_get(void) {
+  int16_t v = GW_CAL_TEST_DEFAULT_DB10;
+  nvs_handle_t h;
+  if (nvs_open(CAL_CAP_NS, NVS_READONLY, &h) == ESP_OK) {
+    int16_t got = 0;
+    if (nvs_get_i16(h, CAL_TEST_KEY, &got) == ESP_OK && got >= GW_CAL_TEST_MIN_DB10 &&
+        got <= GW_CAL_TEST_MAX_DB10)
+      v = got;
+    nvs_close(h);
+  }
+  return v;
+}
+
+esp_err_t gw_calib_test_set(int16_t db10) {
+  if (db10 < GW_CAL_TEST_MIN_DB10 || db10 > GW_CAL_TEST_MAX_DB10) return ESP_ERR_INVALID_ARG;
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(CAL_CAP_NS, NVS_READWRITE, &h);
+  if (err != ESP_OK) return err;
+  err = nvs_set_i16(h, CAL_TEST_KEY, db10);
+  if (err == ESP_OK) err = nvs_commit(h);
+  nvs_close(h);
+  ESP_LOGI(TAG, "Test level: %.1f dBFS peak (%s)", db10 / 10.0, esp_err_to_name(err));
+  return err;
+}
+
+/* The level asked (RMS) against the range, the Test level (its peak 3 dB
+ * above) and the speaker's limit. */
 static esp_err_t level_allowed(const uint8_t mac[6], int16_t level_db10) {
   if (level_db10 < GW_CAL_LEVEL_MIN_DB10 || level_db10 > GW_CAL_LEVEL_MAX_DB10)
     return ESP_ERR_INVALID_ARG;
+  if (level_db10 > GW_CAL_TEST_RMS_DB10(gw_calib_test_get())) return ESP_ERR_INVALID_SIZE;
   return level_db10 > gw_calib_cap_get(mac) ? ESP_ERR_INVALID_SIZE : ESP_OK;
 }
 

@@ -40,6 +40,7 @@
 #define KEY_AMP_LEVEL "amp_level"
 #define KEY_AMP_MOD "amp_mod"
 #define KEY_AMP_PVDD "amp_pvdd_mv"
+#define KEY_LAT_CHIRP "lat_chirp_db"
 
 #define DEVICE_NAME_MAX 64
 
@@ -596,4 +597,22 @@ esp_err_t settings_get_amp_pvdd_mv(int32_t *mv) {
 esp_err_t settings_set_amp_pvdd_mv(int32_t mv) {
   static const char *const keys[] = {KEY_AMP_PVDD};
   return write_i32("Amplifier PVDD", 1, keys, &mv);
+}
+
+esp_err_t settings_get_latency_chirp_db(int32_t *db, int32_t fallback) {
+  if (db == NULL) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  nvs_handle_t handle = 0;
+  bool opened = open_read(&handle) == ESP_OK;
+  *db = read_i32(handle, opened, KEY_LAT_CHIRP, fallback);
+  if (opened) {
+    nvs_close(handle);
+  }
+  return ESP_OK;
+}
+
+esp_err_t settings_set_latency_chirp_db(int32_t db) {
+  static const char *const keys[] = {KEY_LAT_CHIRP};
+  return write_i32("Latency chirp level", 1, keys, &db);
 }

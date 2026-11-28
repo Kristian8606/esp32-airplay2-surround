@@ -29,7 +29,17 @@ typedef struct {
   int32_t burst_us[LATENCY_CAL_BURSTS]; /* per burst, INT32_MIN = rejected */
 } latency_cal_result_t;
 
+/* The chirp's peak level, dBFS (ROADMAP_TAS5805M phase 4b: it also goes
+ * out of the amplifier). A setting on the speaker page. */
+#define LATENCY_CAL_LEVEL_DEFAULT_DB (-24)
+#define LATENCY_CAL_LEVEL_MIN_DB     (-40)
+#define LATENCY_CAL_LEVEL_MAX_DB     (-12)
+
 /* ---- pure DSP part (host-testable) ---- */
+
+/* The chirp's peak for the next latency_cal_fill_burst() calls, clamped to
+ * the range above. */
+void latency_cal_set_level_db(int db);
 
 /* Fill one stereo int16 block with the test chirp starting at sample 0
  * (rest zeros). */
