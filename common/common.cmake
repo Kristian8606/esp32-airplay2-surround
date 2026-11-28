@@ -9,6 +9,7 @@ set(AIRPLAY_COMMON_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
 set(AIRPLAY_COMMON_SRCS
     "${AIRPLAY_COMMON_DIR}/amp_control.c"
+    "${AIRPLAY_COMMON_DIR}/amp_gpio.c"
     "${AIRPLAY_COMMON_DIR}/firmware_id.c"
     "${AIRPLAY_COMMON_DIR}/surround/tsf_fit.c"
     "${AIRPLAY_COMMON_DIR}/surround/sync_pulse.c"

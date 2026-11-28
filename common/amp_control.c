@@ -9,13 +9,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "driver/gpio.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/idf_additions.h"
 #include "esp_heap_caps.h"
 #include "airplay_log.h"
+#include "amp_backend.h"
 
 static const char *TAG = "amp_control";
 
@@ -23,59 +23,115 @@ static const char *TAG = "amp_control";
 #define AMP_TASK_PRIORITY    2
 #define AMP_TASK_CORE        0
 
+/* Why amp_task was woken (task notification bits). */
+#define AMP_WAKE_SESSION (1U << 0)
+#define AMP_WAKE_CLOCKS  (1U << 1)
+
 static TaskHandle_t s_amp_task;
 static atomic_uint s_active_sessions;
+static const amp_backend_t *s_backend;
 
-static inline int amp_active_level(void) {
-#if CONFIG_AIRPLAY_AMP_ACTIVE_HIGH
-  return 1;
-#else
-  return 0;
-#endif
+/* The I2S clock state from audio_playout: bit 0 = running, the rest counts
+ * the changes, so the task also sees a stop and a start that both happened
+ * between two of its looks. One atomic, written by the playout task only. */
+static atomic_uint s_clocks;
+
+static bool backend_wants_clocks(const amp_backend_t *b) {
+  return b && (b->play || b->idle);
 }
 
-static inline int amp_inactive_level(void) {
-  return amp_active_level() ? 0 : 1;
+static void amp_wake(uint32_t why) {
+  TaskHandle_t task = s_amp_task;
+  if (task) (void)xTaskNotify(task, why, eSetBits);
 }
 
-static void amp_set_output(bool active) {
-  gpio_set_level((gpio_num_t)CONFIG_AIRPLAY_AMP_GPIO,
-                 active ? amp_active_level() : amp_inactive_level());
+/* Waits up to `ticks` for a wake. Returns the wake bits, 0 on a timeout. */
+static uint32_t amp_wait(TickType_t ticks) {
+  uint32_t bits = 0;
+  if (xTaskNotifyWait(0U, UINT32_MAX, &bits, ticks) != pdTRUE) return 0U;
+  return bits;
+}
+
+/* How long to wait while the amplifier is on: until a wake, or the backend's
+ * next poll. */
+static TickType_t amp_on_wait_ticks(void) {
+  if (s_backend->poll && s_backend->poll_ms > 0U) {
+    const TickType_t t = pdMS_TO_TICKS(s_backend->poll_ms);
+    return t > 0 ? t : 1;
+  }
+  return portMAX_DELAY;
+}
+
+static void amp_handle_clocks(unsigned *seen) {
+  const unsigned now = atomic_load_explicit(&s_clocks, memory_order_acquire);
+  if (now == *seen) return;
+  const bool was_running = (*seen & 1U) != 0U;
+  const bool running = (now & 1U) != 0U;
+  *seen = now;
+  if (running) {
+    /* Running before and now, but changed: it stopped and started again. */
+    if (was_running && s_backend->idle) s_backend->idle();
+    if (s_backend->play) s_backend->play();
+  } else if (s_backend->idle) {
+    s_backend->idle();
+  }
+}
+
+static void amp_after_wake(uint32_t bits, unsigned *clocks_seen) {
+  if (bits & AMP_WAKE_CLOCKS) amp_handle_clocks(clocks_seen);
+  if (bits == 0U && s_backend->poll) s_backend->poll();
 }
 
 static void amp_task(void *arg) {
   (void)arg;
   bool amplifier_on = false;
+  unsigned clocks_seen = 0U;
 
   for (;;) {
+    amp_handle_clocks(&clocks_seen);
+
     const unsigned sessions =
         atomic_load_explicit(&s_active_sessions, memory_order_acquire);
 
     if (sessions > 0U) {
       if (!amplifier_on) {
-        amp_set_output(true);
+        s_backend->power_on(sessions);
         amplifier_on = true;
-        AP_LOGI(TAG, "Amplifier ON GPIO=%d active=%s sessions=%u",
-                 CONFIG_AIRPLAY_AMP_GPIO,
-                 amp_active_level() ? "HIGH" : "LOW", sessions);
       }
-      (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+      amp_after_wake(amp_wait(amp_on_wait_ticks()), &clocks_seen);
       continue;
     }
 
     if (!amplifier_on) {
-      (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+      amp_after_wake(amp_wait(portMAX_DELAY), &clocks_seen);
       continue;
     }
 
 #if CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC > 0
     AP_LOGI(TAG, "No AirPlay sessions; amplifier OFF in %d s",
              CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC);
-    const uint32_t notified = ulTaskNotifyTake(
-        pdTRUE, pdMS_TO_TICKS((uint32_t)CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC * 1000U));
-    if (notified != 0U) {
+    /* Clock events and polls during the delay do not restart it; only a
+     * session change does. */
+    const TickType_t delay =
+        pdMS_TO_TICKS((uint32_t)CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC * 1000U);
+    const TickType_t start = xTaskGetTickCount();
+    bool session_changed = false;
+    for (;;) {
+      const TickType_t elapsed = xTaskGetTickCount() - start;
+      if (elapsed >= delay) break;
+      TickType_t wait = delay - elapsed;
+      const TickType_t poll = amp_on_wait_ticks();
+      if (poll < wait) wait = poll;
+      const uint32_t bits = amp_wait(wait);
+      if (bits & AMP_WAKE_SESSION) {
+        session_changed = true;
+        break;
+      }
+      amp_after_wake(bits, &clocks_seen);
+    }
+    if (session_changed) {
       /* Connection state changed while waiting. Re-read the atomic state; a
-       * reconnect never performs GPIO work in the RTSP task itself. */
+       * reconnect never performs amplifier work in the RTSP task itself. */
       continue;
     }
 #endif
@@ -85,9 +141,8 @@ static void amp_task(void *arg) {
      * already visible. A notification arriving just after this check is
      * processed immediately on the next loop and restores ON. */
     if (atomic_load_explicit(&s_active_sessions, memory_order_acquire) == 0U) {
-      amp_set_output(false);
+      s_backend->power_off();
       amplifier_on = false;
-      AP_LOGI(TAG, "Amplifier OFF GPIO=%d", CONFIG_AIRPLAY_AMP_GPIO);
     }
   }
 }
@@ -95,17 +150,10 @@ static void amp_task(void *arg) {
 esp_err_t amp_control_init(void) {
   atomic_init(&s_active_sessions, 0U);
 
-  gpio_config_t io = {
-      .pin_bit_mask = 1ULL << CONFIG_AIRPLAY_AMP_GPIO,
-      .mode = GPIO_MODE_OUTPUT,
-      .pull_up_en = GPIO_PULLUP_DISABLE,
-      .pull_down_en = GPIO_PULLDOWN_DISABLE,
-      .intr_type = GPIO_INTR_DISABLE,
-  };
-  esp_err_t err = gpio_config(&io);
+  const amp_backend_t *backend = &amp_gpio_backend;
+  esp_err_t err = backend->probe();
   if (err != ESP_OK) return err;
-
-  amp_set_output(false);
+  s_backend = backend;
 
   /* Stack in PSRAM: internal RAM is scarce during a session, and this task
    * never exits and never writes flash. */
@@ -118,16 +166,16 @@ esp_err_t amp_control_init(void) {
     return ESP_ERR_NO_MEM;
   }
 
-  ESP_LOGI(TAG, "Ready GPIO=%d active=%s offDelay=%ds task=core%d/prio%d",
-           CONFIG_AIRPLAY_AMP_GPIO, amp_active_level() ? "HIGH" : "LOW",
+  char desc[48];
+  backend->describe(desc, sizeof(desc));
+  ESP_LOGI(TAG, "Ready %s offDelay=%ds task=core%d/prio%d", desc,
            CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC, AMP_TASK_CORE, AMP_TASK_PRIORITY);
   return ESP_OK;
 }
 
 void amp_control_session_connected(void) {
   atomic_fetch_add_explicit(&s_active_sessions, 1U, memory_order_release);
-  TaskHandle_t task = s_amp_task;
-  if (task) xTaskNotifyGive(task);
+  amp_wake(AMP_WAKE_SESSION);
 }
 
 void amp_control_session_disconnected(void) {
@@ -139,14 +187,32 @@ void amp_control_session_disconnected(void) {
              memory_order_acq_rel, memory_order_acquire)) {
   }
 
-  TaskHandle_t task = s_amp_task;
-  if (task) xTaskNotifyGive(task);
+  amp_wake(AMP_WAKE_SESSION);
 }
+
+static void amp_clocks_changed(bool running) {
+  unsigned current = atomic_load_explicit(&s_clocks, memory_order_relaxed);
+  unsigned next;
+  do {
+    next = ((current >> 1) + 1U) << 1 | (running ? 1U : 0U);
+  } while (!atomic_compare_exchange_weak_explicit(
+      &s_clocks, &current, next, memory_order_release, memory_order_relaxed));
+
+  /* A backend that ignores the clocks (the GPIO one) is never woken by
+   * them: its task runs exactly as before the clock events existed. */
+  if (backend_wants_clocks(s_backend)) amp_wake(AMP_WAKE_CLOCKS);
+}
+
+void amp_control_clocks_started(void) { amp_clocks_changed(true); }
+
+void amp_control_clocks_stopped(void) { amp_clocks_changed(false); }
 
 #else
 
 esp_err_t amp_control_init(void) { return ESP_OK; }
 void amp_control_session_connected(void) {}
 void amp_control_session_disconnected(void) {}
+void amp_control_clocks_started(void) {}
+void amp_control_clocks_stopped(void) {}
 
 #endif

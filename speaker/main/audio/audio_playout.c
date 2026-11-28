@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "driver/i2s_std.h"
+#include "amp_control.h"
 #include "audio_diag.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -407,6 +408,7 @@ esp_err_t audio_playout_flush(void) {
     if (de == ESP_OK || de == ESP_ERR_INVALID_STATE) {
       s_enabled = false;
       s_preload_pending = false;
+      amp_control_clocks_stopped();
     } else {
       return de;
     }
@@ -420,10 +422,12 @@ esp_err_t audio_playout_flush(void) {
     esp_err_t ee = i2s_channel_enable(s_tx);
     if (ee == ESP_OK) {
       s_enabled = true;
+      amp_control_clocks_started();
       esp_err_t de = i2s_channel_disable(s_tx);
       if (de == ESP_OK || de == ESP_ERR_INVALID_STATE) {
         s_enabled = false;
         s_preload_pending = false;
+        amp_control_clocks_stopped();
       } else {
         return de;
       }
@@ -474,6 +478,7 @@ esp_err_t audio_playout_enable(void) {
   if (err == ESP_OK) {
     s_enabled = true;
     s_preload_pending = false;
+    amp_control_clocks_started();
   }
   return err;
 }
