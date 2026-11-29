@@ -141,6 +141,10 @@ typedef struct {
   uint32_t stream_buffer_peak;
   uint64_t win_rx_ring_hold_us;
   uint64_t win_rx_index_hold_us;
+  /* The longest time between two frames from the sender in the window
+   * (a diagnosis: the USB card's frames come every 7.3 ms). */
+  int64_t last_frame_us;
+  int64_t win_rx_gap_max_us;
 } relay_stream_t;
 
 typedef enum {
@@ -173,6 +177,9 @@ typedef struct {
   int64_t slow_since_us; /* GW_RELAY_SLOW_DROP_MS; 0 = not slow */
   uint64_t total_bytes;
   uint32_t win_bytes;
+  /* The longest time in the window that it had audio to take and its
+   * connection took none (a diagnosis: a TCP retransmission, Wi-Fi). */
+  int64_t win_wait_max_us;
 } relay_target_t;
 
 static struct {
@@ -322,15 +329,16 @@ static void stream_reset(void) {
 }
 
 static void log_targets(void) {
-  static char line[8U * 32U];
+  static char line[8U * 48U];
   size_t pos = 0;
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
     relay_target_t *t = &s.tgt[i];
     if (!t->want.port && t->fd < 0) continue;
-    const int n = snprintf(line + pos, sizeof(line) - pos, " %.12s:%s %" PRIu32 "KiB",
+    const int n = snprintf(line + pos, sizeof(line) - pos, " %.12s:%s %" PRIu32 "KiB wait %" PRId64 "ms",
                            t->want.name, tgt_state_name(t->state),
-                           t->win_bytes / 1024U);
+                           t->win_bytes / 1024U, t->win_wait_max_us / 1000LL);
     t->win_bytes = 0;
+    t->win_wait_max_us = 0;
     if (n < 0 || (size_t)n >= sizeof(line) - pos) break;
     pos += (size_t)n;
   }
@@ -359,13 +367,14 @@ static void log_window(bool force) {
              "RELAY rx %" PRIu32 " pkts %" PRIu32 " B (%.0f kbit/s) seq %" PRIu32
              "..%" PRIu32 " rtp %" PRIu32 "..%" PRIu32 " | total %" PRIu64
              " pkts %" PRIu64 " KiB | flushed %" PRIu32
-             " pkts, late %" PRIu32 " pkts, paced %" PRIu32 " ms, flush_pending=%d"
+             " pkts, late %" PRIu32 " pkts, paced %" PRIu32 " ms, rx gap %" PRId64 " ms, flush_pending=%d"
              " | apple_clock ready=%d gm=%016" PRIx64
              " offset=%" PRId64 " ns",
              st->win_packets, st->win_bytes, kbit_s, st->win_first_seq,
              st->win_last_seq, st->win_first_rtp, st->win_last_rtp,
              st->total_packets, st->total_bytes / 1024U,
-             st->win_dropped, st->win_late, st->win_paced_ms, awaiting_flush_seq,
+             st->win_dropped, st->win_late, st->win_paced_ms, st->win_rx_gap_max_us / 1000LL,
+             awaiting_flush_seq,
              ps.ready, ps.grandmaster_clock_id,
              ps.ready ? apple_clock_at(&ps, now_us * 1000LL) - now_us * 1000LL : 0LL);
     ESP_LOGW(TAG, "RELAY buffer %" PRIu32 "/%" PRIu32 " KiB (%" PRIu32 "%%)"
@@ -387,6 +396,7 @@ static void log_window(bool force) {
   st->win_buffer_peak = buffered;
   st->win_rx_ring_hold_us = 0;
   st->win_rx_index_hold_us = 0;
+  st->win_rx_gap_max_us = 0;
   st->win_start_us = now_us;
 }
 
@@ -402,6 +412,11 @@ static void frame_done(void) {
   st->win_last_rtp = rtp;
   st->win_packets++;
   st->total_packets++;
+  const int64_t now_us = esp_timer_get_time();
+  if (st->last_frame_us && now_us - st->last_frame_us > st->win_rx_gap_max_us) {
+    st->win_rx_gap_max_us = now_us - st->last_frame_us;
+  }
+  st->last_frame_us = now_us;
   *fx(s.ix_head) = (frame_ix_t){st->frame_start, seq, rtp};
   s.ix_head++;
   s.frames_end = st->frame_start + st->wire_len;
@@ -797,6 +812,18 @@ static void join_targets(int64_t now_us) {
   }
 }
 
+/* A diagnosis: how long the speaker had audio to take and took none. A
+ * long one is logged when it ends, with the time (a USB card stall). */
+#define GW_RELAY_WAIT_LOG_US 400000LL
+static void note_wait(relay_target_t *t, int64_t now_us, bool sent) {
+  const int64_t w = now_us - t->blocked_since_us;
+  if (w > t->win_wait_max_us) t->win_wait_max_us = w;
+  if (sent && !t->stall_logged && w >= GW_RELAY_WAIT_LOG_US) {
+    AP_LOGW(TAG, "speaker %s: its connection took no audio for %" PRId64 " ms",
+            t->want.name, w / 1000LL);
+  }
+}
+
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
 /* Lane mode: the speaker's own frames from pos up to the limit, gathered
  * into one sendmsg(); pos then stays inside an own frame or moves to the
@@ -862,6 +889,7 @@ static void send_pending_lanes(relay_target_t *t, int64_t now_us) {
     lane_skip(t);
     t->total_bytes += (uint64_t)n;
     t->win_bytes += (uint32_t)n;
+    note_wait(t, now_us, true);
     if (t->stall_logged) {
       AP_LOGI(TAG, "speaker %s takes audio again after %" PRId64 " ms",
               t->want.name, (now_us - t->blocked_since_us) / 1000LL);
@@ -871,6 +899,7 @@ static void send_pending_lanes(relay_target_t *t, int64_t now_us) {
   } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
                        errno == EINTR)) {
     /* Its FIFO or the network is full: it waits, the others go on. */
+    note_wait(t, now_us, false);
   } else {
     close_target(t, "send failed", true);
   }
@@ -901,6 +930,7 @@ static void send_pending(relay_target_t *t, int64_t now_us) {
     while (t->ix < s.ix_head && frame_end(t->ix) <= t->pos) t->ix++;
     t->total_bytes += (uint64_t)n;
     t->win_bytes += (uint32_t)n;
+    note_wait(t, now_us, true);
     if (t->stall_logged) {
       AP_LOGI(TAG, "speaker %s takes audio again after %" PRId64 " ms",
               t->want.name, (now_us - t->blocked_since_us) / 1000LL);
@@ -910,6 +940,7 @@ static void send_pending(relay_target_t *t, int64_t now_us) {
   } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK ||
                        errno == EINTR)) {
     /* Its FIFO or the network is full: it waits, the others go on. */
+    note_wait(t, now_us, false);
   } else {
     close_target(t, "send failed", true);
   }
