@@ -424,7 +424,9 @@ function updateRoom(list){
 }
 /* The Now playing card while neither the radio nor the USB player plays:
  * AirPlay (what the speakers play, and the sender's remote) or nothing. */
-let npP=null,npT='—',airOn=false,airCover='';
+let npP=null,npT='—',airOn=false,airCover='',usbCard=null;
+/* player.js: the USB sound card, when the computer plays to the speakers. */
+window.addEventListener('gw-usbcard',ev=>{usbCard=ev.detail;drawNp();});
 const airCoverImg=document.getElementById('np-air-cover');
 airCoverImg.addEventListener('load',()=>{airCoverImg.hidden=!airCoverImg.getAttribute('src');});
 airCoverImg.addEventListener('error',()=>{airCoverImg.hidden=true;});
@@ -437,6 +439,15 @@ function drawNp(){
   if(airCover)airCoverImg.src=airCover;
   else airCoverImg.removeAttribute('src');
  }
+ if(usbCard&&usbCard.speakers&&!npP&&!airOn){
+  document.getElementById('np-kick').style.display='';document.getElementById('np-kick').textContent='Computer (USB)';
+  document.getElementById('np-src-name').textContent='USB sound card';
+  document.getElementById('np-air').style.display='none';
+  nf.textContent='48 kHz · '+(usbCard.out_bits||16)+' bit';
+  nt.textContent='A computer plays to the speakers through the Gateway\'s USB port, '+(usbCard.lead_ms||0)+' ms ahead. AirPlay, Music or Radio takes the speakers over.';
+  return;
+ }
+ document.getElementById('np-kick').textContent='AirPlay';
  document.getElementById('np-kick').style.display=air?'':'none';
  document.getElementById('np-src-name').textContent=air?'AirPlay':'';
  document.getElementById('np-air').style.display=airOn?'':'none';

@@ -21,6 +21,9 @@
 #if CONFIG_GATEWAY_USB_PLAYER
 #include "gw_player.h"
 #endif
+#if CONFIG_GATEWAY_USB_AUDIO
+#include "gw_uac_src.h"
+#endif
 
 #include <ctype.h>
 #include <math.h>
@@ -855,6 +858,9 @@ static void radio_run(const char *url) {
     st_set(R_FAILED, "The Gateway clock identity is unavailable");
     return;
   }
+#if CONFIG_GATEWAY_USB_AUDIO
+  gw_uac_src_stop(); /* one local sender at a time (gw_local_src.h) */
+#endif
   if (!airplay_release()) {
     if (!atomic_load(&s_stop)) st_set(R_FAILED, "The AirPlay sender did not let go; try again");
     airplay_listen();

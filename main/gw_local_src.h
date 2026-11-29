@@ -16,6 +16,9 @@
 #if CONFIG_GATEWAY_USB_PLAYER
 #include "gw_player.h"
 #endif
+#if CONFIG_GATEWAY_USB_AUDIO
+#include "gw_uac_src.h" /* the USB sound card's audio */
+#endif
 
 /* gw_proxy.c, at the start of every sound_engine call: an AirPlay sender's
  * call (or the other local sender's) stops the local sender that holds the
@@ -24,6 +27,9 @@ static inline void gw_local_src_yield(void) {
   gw_radio_yield();
 #if CONFIG_GATEWAY_USB_PLAYER
   gw_player_yield();
+#endif
+#if CONFIG_GATEWAY_USB_AUDIO
+  gw_uac_src_yield();
 #endif
 }
 
@@ -34,6 +40,9 @@ static inline bool gw_local_src_clock_line(apple_clock_line_t *out) {
 #if CONFIG_GATEWAY_USB_PLAYER
   if (gw_player_clock_line(out)) return true;
 #endif
+#if CONFIG_GATEWAY_USB_AUDIO
+  if (gw_uac_src_clock_line(out)) return true;
+#endif
   return false;
 }
 
@@ -42,5 +51,8 @@ static inline void gw_local_src_stop(void) {
   gw_radio_stop();
 #if CONFIG_GATEWAY_USB_PLAYER
   gw_player_stop();
+#endif
+#if CONFIG_GATEWAY_USB_AUDIO
+  gw_uac_src_stop();
 #endif
 }

@@ -52,6 +52,7 @@
 #include "gw_usb.h"
 #if CONFIG_GATEWAY_USB_AUDIO
 #include "gw_uac.h"
+#include "gw_uac_src.h"
 #endif
 #endif
 #include "gw_player_src.h"
@@ -2775,6 +2776,9 @@ static void player_run(int start) {
     return;
   }
   if (gw_radio_active()) gw_radio_stop(); /* one local sender at a time */
+#if CONFIG_GATEWAY_USB_AUDIO
+  gw_uac_src_stop();
+#endif
   if (!airplay_release()) {
     if (!atomic_load(&s_stop)) st_set(P_FAILED, "The AirPlay sender did not let go; try again");
     airplay_listen();
@@ -3324,6 +3328,12 @@ static esp_err_t status_handler(httpd_req_t *req) {
           if (c.in_on) cJSON_AddNumberToObject(card, "in_bits", c.in_bits);
           cJSON_AddNumberToObject(card, "volume_db", roundf(c.volume_db * 10.0f) / 10.0f);
           cJSON_AddBoolToObject(card, "mute", c.mute);
+          gw_uac_src_status_t s;
+          gw_uac_src_status(&s);
+          cJSON_AddStringToObject(card, "state", s.state);
+          cJSON_AddBoolToObject(card, "speakers", s.speakers);
+          if (s.speakers) cJSON_AddNumberToObject(card, "lead_ms", s.lead_ms);
+          if (s.message[0]) cJSON_AddStringToObject(card, "message", s.message);
         }
       }
 #endif

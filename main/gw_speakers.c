@@ -895,6 +895,16 @@ static void speakers_task(void *arg) {
   }
 }
 
+bool gw_speakers_waiting(void) {
+  if (!s_lock) return false;
+  bool any = false;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS && !any; ++i)
+    any = s_spk[i].fd >= 0 && !s_spk[i].dead && s_spk[i].state == SPK_WAITING;
+  xSemaphoreGive(s_lock);
+  return any;
+}
+
 bool gw_speakers_fifo_low(uint32_t audio_id, uint32_t kib) {
   if (!s_lock || !audio_id) return false;
   const int64_t now_us = esp_timer_get_time();

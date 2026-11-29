@@ -4,12 +4,10 @@
  * CONFIG_GATEWAY_USB_AUDIO). The drive's USB port is either the USB
  * player's drive (the default) or a UAC2 sound card for a computer, saved
  * in NVS; the Gateway restarts into the other. The card: 48 kHz, stereo out
- * (24 and 16 bits on the P4, 16 on the S3) with an asynchronous feedback
- * endpoint, so the Gateway's clock sets the rate, and stereo in (24 and 16
- * bits), with mute and volume.
- *
- * Phase 1: the computer sees the card; what it plays is taken at the
- * Gateway's rate and dropped, and the input sends silence. */
+ * (24 and 16 bits) with an asynchronous feedback endpoint, so the Gateway's
+ * clock sets the rate, with mute and volume; no input (GW_UAC_MIC,
+ * usb_audio/gw_tusb_config.h). What the computer plays goes to the speakers
+ * (gw_uac_src.h). */
 
 #include <stdbool.h>
 #include <stdint.h>

@@ -101,6 +101,10 @@ typedef struct {
  * STATUS (at most 5 s old) says its FIFO holds less than kib. */
 bool gw_speakers_fifo_low(uint32_t audio_id, uint32_t kib);
 
+/* A speaker joined during a buffered stream and waits for the sender's next
+ * FLUSH to take it (a local sender that never seeks flushes for it). */
+bool gw_speakers_waiting(void);
+
 /* Changes whenever any entry of gw_speakers_audio_targets() changes. */
 #if defined(SURROUND_PROTO_MEASURE)
 /* REW measuring mode (gw_rew.c): *m to every speaker now and to every one

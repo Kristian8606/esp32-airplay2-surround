@@ -15,6 +15,7 @@
 #include "nvs.h"
 #include "settings.h"
 #include "esp_heap_caps.h"
+#include "gw_uac_src.h"
 #include "tinyusb.h"
 #include "tusb.h"
 
@@ -30,7 +31,9 @@ static const char *TAG = "gw_uac";
 #define UAC_TASK_STACK    4096
 #define UAC_TASK_PRIORITY 6
 #define UAC_TASK_CORE     0
-#define UAC_LOG_US        (10LL * 1000000LL) /* the FIFO level in the log */
+/* The FIFO level in the log. 60 s, not 10: a crackle came every ~10 s, and
+ * the log is the only thing of the card's on that period (a test). */
+#define UAC_LOG_US        (60LL * 1000000LL)
 
 /* ---- the port mode ---- */
 
@@ -88,7 +91,11 @@ esp_err_t gw_usb_port_set(gw_usb_port_t mode, bool *restarting) {
 
 /* ---- the descriptors ---- */
 
+#if GW_UAC_MIC
 enum { ITF_AC = 0, ITF_SPK, ITF_MIC, ITF_COUNT };
+#else
+enum { ITF_AC = 0, ITF_SPK, ITF_COUNT };
+#endif
 /* Clock, the speaker's path (USB in, feature unit, speaker out) and the
  * microphone's (mic in, USB out). */
 enum {
@@ -110,8 +117,8 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
   (uint8_t)((uint8_t)TUSB_XFER_ISOCHRONOUS | (uint8_t)TUSB_ISO_EP_ATT_ASYNCHRONOUS | (uint8_t)TUSB_ISO_EP_ATT_DATA)
 
 #define AC_ENTITIES_LEN                                                                \
-  (TUD_AUDIO20_DESC_CLK_SRC_LEN + 2 * TUD_AUDIO20_DESC_INPUT_TERM_LEN +               \
-   2 * TUD_AUDIO20_DESC_OUTPUT_TERM_LEN + TUD_AUDIO20_DESC_FEATURE_UNIT_LEN(2))
+  (TUD_AUDIO20_DESC_CLK_SRC_LEN + (1 + GW_UAC_MIC) * TUD_AUDIO20_DESC_INPUT_TERM_LEN + \
+   (1 + GW_UAC_MIC) * TUD_AUDIO20_DESC_OUTPUT_TERM_LEN + TUD_AUDIO20_DESC_FEATURE_UNIT_LEN(2))
 #define OUT_ALT_LEN                                                                    \
   (TUD_AUDIO20_DESC_STD_AS_LEN + TUD_AUDIO20_DESC_CS_AS_INT_LEN + TUD_AUDIO20_DESC_TYPE_I_FORMAT_LEN + \
    TUD_AUDIO20_DESC_STD_AS_ISO_EP_LEN + TUD_AUDIO20_DESC_CS_AS_ISO_EP_LEN + TUD_AUDIO20_DESC_STD_AS_ISO_FB_EP_LEN)
@@ -123,7 +130,7 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
 #define CONFIG_LEN                                                                     \
   (TUD_CONFIG_DESC_LEN + TUD_AUDIO20_DESC_IAD_LEN + TUD_AUDIO20_DESC_STD_AC_LEN +      \
    TUD_AUDIO20_DESC_CS_AC_LEN + AC_ENTITIES_LEN + TUD_AUDIO20_DESC_STD_AS_LEN +        \
-   OUT_ALTS * OUT_ALT_LEN + TUD_AUDIO20_DESC_STD_AS_LEN + 2 * IN_ALT_LEN)
+   OUT_ALTS * OUT_ALT_LEN + GW_UAC_MIC * (TUD_AUDIO20_DESC_STD_AS_LEN + 2 * IN_ALT_LEN))
 
 /* The feedback endpoint every 1 ms: bInterval 1 at full speed, 4 (2^3
  * microframes) at high speed, as TinyUSB's uac2_speaker_fb example has it
@@ -150,6 +157,23 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
                                 AUDIO20_CTRL_NONE,                                     \
                                 AUDIO20_CS_AS_ISO_DATA_EP_LOCK_DELAY_UNIT_UNDEFINED, 0x0000)
 
+/* The microphone's entities and interface, with a comma in front (none
+ * without it). */
+#if GW_UAC_MIC
+#define MIC_ENTITIES_DESC                                                              \
+  , TUD_AUDIO20_DESC_INPUT_TERM(ID_MIC_IT, AUDIO_TERM_TYPE_IN_GENERIC_MIC, 0x00, ID_CLK, 0x02, CH_LR, \
+                                0x00, 0x0000, 0x00),                                   \
+  TUD_AUDIO20_DESC_OUTPUT_TERM(ID_MIC_OT, AUDIO_TERM_TYPE_USB_STREAMING, 0x00, ID_MIC_IT, ID_CLK, \
+                               0x0000, 0x00)
+#define MIC_AS_DESC(SZ)                                                                \
+  , TUD_AUDIO20_DESC_STD_AS_INT(ITF_MIC, 0x00, 0x00, 0x00), IN_ALT(0x01, 3, SZ(3)), IN_ALT(0x02, 2, SZ(2))
+#define FUNC_CATEGORY AUDIO20_FUNC_IO_BOX
+#else
+#define MIC_ENTITIES_DESC
+#define MIC_AS_DESC(SZ)
+#define FUNC_CATEGORY AUDIO20_FUNC_DESKTOP_SPEAKER
+#endif
+
 #if GW_UAC_OUT_24
 #define OUT_ALTS_DESC(SZ, FBI) OUT_ALT(0x01, 3, SZ(3), FBI), OUT_ALT(0x02, 2, SZ(2), FBI)
 #else
@@ -160,7 +184,7 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
   TUD_CONFIG_DESCRIPTOR(1, ITF_COUNT, 0, CONFIG_LEN, TUSB_DESC_CONFIG_ATT_SELF_POWERED, 100), \
   TUD_AUDIO20_DESC_IAD(ITF_AC, ITF_COUNT, 0x00),                                       \
   TUD_AUDIO20_DESC_STD_AC(ITF_AC, 0x00, STR_PRODUCT),                                  \
-  TUD_AUDIO20_DESC_CS_AC(0x0200, AUDIO20_FUNC_IO_BOX, AC_ENTITIES_LEN, 0x00),          \
+  TUD_AUDIO20_DESC_CS_AC(0x0200, FUNC_CATEGORY, AC_ENTITIES_LEN, 0x00),                \
   TUD_AUDIO20_DESC_CLK_SRC(ID_CLK, AUDIO20_CLOCK_SOURCE_ATT_INT_FIX_CLK,               \
                            (AUDIO20_CTRL_R << AUDIO20_CLOCK_SOURCE_CTRL_CLK_FRQ_POS) | \
                                (AUDIO20_CTRL_R << AUDIO20_CLOCK_SOURCE_CTRL_CLK_VAL_POS), \
@@ -172,16 +196,11 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
                                     AUDIO20_CTRL_RW << AUDIO20_FEATURE_UNIT_CTRL_VOLUME_POS, \
                                 0x00, 0x00),                                           \
   TUD_AUDIO20_DESC_OUTPUT_TERM(ID_SPK_OT, AUDIO_TERM_TYPE_OUT_GENERIC_SPEAKER, 0x00, ID_SPK_FU, \
-                               ID_CLK, 0x0000, 0x00),                                  \
-  TUD_AUDIO20_DESC_INPUT_TERM(ID_MIC_IT, AUDIO_TERM_TYPE_IN_GENERIC_MIC, 0x00, ID_CLK, 0x02, CH_LR, \
-                              0x00, 0x0000, 0x00),                                     \
-  TUD_AUDIO20_DESC_OUTPUT_TERM(ID_MIC_OT, AUDIO_TERM_TYPE_USB_STREAMING, 0x00, ID_MIC_IT, ID_CLK, \
-                               0x0000, 0x00),                                          \
+                               ID_CLK, 0x0000, 0x00)                                   \
+  MIC_ENTITIES_DESC,                                                                   \
   TUD_AUDIO20_DESC_STD_AS_INT(ITF_SPK, 0x00, 0x00, 0x00),                              \
-  OUT_ALTS_DESC(SZ, FBI),                                                              \
-  TUD_AUDIO20_DESC_STD_AS_INT(ITF_MIC, 0x00, 0x00, 0x00),                              \
-  IN_ALT(0x01, 3, SZ(3)),                                                              \
-  IN_ALT(0x02, 2, SZ(2))
+  OUT_ALTS_DESC(SZ, FBI)                                                               \
+  MIC_AS_DESC(SZ)
 
 static const uint8_t k_config_fs[] = {CONFIG_DESC(GW_UAC_FS_EP_SZ, 1)};
 _Static_assert(sizeof(k_config_fs) == CONFIG_LEN, "configuration descriptor length");
@@ -200,7 +219,7 @@ static const tusb_desc_device_t k_device = {
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = TINYUSB_ESPRESSIF_VID,
     .idProduct = 0x4A55,
-    .bcdDevice = 0x0101, /* 1.01: the feedback every 1 ms at high speed */
+    .bcdDevice = 0x0102, /* 1.02: no microphone (hosts read the descriptors again) */
     .iManufacturer = STR_MANUF,
     .iProduct = STR_PRODUCT,
     .iSerialNumber = STR_SERIAL,
@@ -245,7 +264,11 @@ static volatile uint16_t s_rx_last, s_rx_min = 0xffff, s_rx_max;
 static volatile uint16_t s_rx_peak; /* the FIFO's highest level */
 static volatile int64_t s_rx_last_us;
 static volatile uint8_t s_rhport;
+/* The output's packets by size against a frame's: fewer samples, as many,
+ * more (the feedback moves it by one sample now and then), or other. */
+static volatile uint32_t s_rx_small, s_rx_nominal, s_rx_big, s_rx_zero;
 static volatile uint32_t s_rearms; /* the output's endpoint armed again by uac_task */
+static volatile uint32_t s_stream_gen; /* +1 at each open or close of the output */
 
 #define VOL_MIN (-60 * 256)
 #define VOL_MAX 0
@@ -259,7 +282,9 @@ static uint8_t out_alt_bits(uint8_t alt) {
 #endif
 }
 
+#if GW_UAC_MIC
 static uint8_t in_alt_bits(uint8_t alt) { return alt == 1 ? 24 : alt == 2 ? 16 : 0; }
+#endif
 
 static void set_stream(uint8_t itf, uint8_t alt) {
   if (itf == ITF_SPK) {
@@ -268,15 +293,20 @@ static void set_stream(uint8_t itf, uint8_t alt) {
     s_rx_max = 0;
     s_rx_peak = 0;
     s_rearms = 0;
+    s_stream_gen++;
+    s_rx_small = s_rx_nominal = s_rx_big = s_rx_zero = 0;
     s_rx_last_us = esp_timer_get_time();
     s_out_bits = out_alt_bits(alt);
     s_out_on = s_out_bits != 0;
     ESP_LOGI(TAG, "output %s%s", s_out_on ? "on, " : "off", s_out_on ? (s_out_bits == 24 ? "24 bits" : "16 bits") : "");
-  } else if (itf == ITF_MIC) {
+  }
+#if GW_UAC_MIC
+  else if (itf == ITF_MIC) {
     s_in_bits = in_alt_bits(alt);
     s_in_on = s_in_bits != 0;
     ESP_LOGI(TAG, "input %s%s", s_in_on ? "on, " : "off", s_in_on ? (s_in_bits == 24 ? "24 bits" : "16 bits") : "");
   }
+#endif
 }
 
 /* The output's packets, for the diagnostics above. */
@@ -287,6 +317,14 @@ bool tud_audio_rx_done_isr(uint8_t rhport, uint16_t n_bytes_received, uint8_t fu
   (void)cur_alt_setting;
   s_rx_packets++;
   s_rx_last = n_bytes_received;
+  {
+    const uint16_t frame = (s_out_bits == 24 ? 3U : 2U) * 2U;
+    const uint16_t nominal = (uint16_t)((tud_speed_get() == TUSB_SPEED_HIGH ? GW_UAC_RATE_HZ / 8000 : GW_UAC_RATE_HZ / 1000) * frame);
+    if (n_bytes_received == 0) s_rx_zero++;
+    else if (n_bytes_received < nominal) s_rx_small++;
+    else if (n_bytes_received == nominal) s_rx_nominal++;
+    else s_rx_big++;
+  }
   if (n_bytes_received < s_rx_min) s_rx_min = n_bytes_received;
   if (n_bytes_received > s_rx_max) s_rx_max = n_bytes_received;
   const uint16_t lvl = tud_audio_n_available(func_id);
@@ -394,21 +432,31 @@ bool tud_audio_set_req_entity_cb(uint8_t rhport, tusb_control_request_t const *r
 static void uac_task(void *arg) {
   (void)arg;
   static uint8_t buf[1024];
-  bool out_run = false, in_was = false, quiet_logged = false;
-  int64_t out_t0 = 0, log_us = esp_timer_get_time();
-  uint64_t out_taken = 0; /* frames since out_t0 */
+  bool out_run = false, out_was = false, in_was = false, quiet_logged = false;
+  int64_t log_us = esp_timer_get_time();
+  /* One clock for the sender, whether the computer's output is open or not:
+   * every tick hands over the frames due at the Gateway's 48 kHz, from the
+   * computer or as silence, so a closed or reopened output (a new track on
+   * macOS) leaves no gap in the time the speakers play. */
+  const int64_t t_base = log_us;
+  uint64_t fed_total = 0;
   memset(buf, 0, sizeof(buf));
   for (;;) {
     vTaskDelay(1);
     const int64_t now = esp_timer_get_time();
     const bool out_on = s_out_on;
+    if (out_on != out_was) gw_uac_src_output(out_on);
+    out_was = out_on;
     /* TinyUSB 0.21 stops receiving after a zero-length packet: its
      * audiod_rx_xfer_isr() returns before arming the endpoint again
      * (TinyUSB's master re-arms it). macOS sends one now and then. Arm it
      * again here: that one packet lands in rearm_buf, and TinyUSB copies its
      * previous packet once instead (0.5 ms at most); from the next, all is
      * as before. */
-    if (out_on && now - s_rx_last_us > 20000 && !usbd_edpt_busy(s_rhport, EP_SPK_OUT)) {
+    /* With PTI (sdkconfig.defaults.gateway) a packet the controller dropped
+     * (a CRC error) also ends as an empty transfer and stops it the same way:
+     * armed again at the next tick. */
+    if (out_on && now - s_rx_last_us > 2000 && !usbd_edpt_busy(s_rhport, EP_SPK_OUT)) {
       static uint8_t *rearm_buf;
       if (!rearm_buf)
         rearm_buf = heap_caps_aligned_alloc(64, (CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX + 63) & ~63,
@@ -432,7 +480,12 @@ static void uac_task(void *arg) {
       quiet_logged = false;
     }
     const uint32_t out_frame = (s_out_bits == 24 ? 3U : 2U) * 2U;
+    const uint64_t due_total = (uint64_t)((now - t_base) * (int64_t)GW_UAC_RATE_HZ / 1000000LL);
+    uint32_t due_frames = (uint32_t)(due_total - fed_total);
+    fed_total = due_total;
+    if (due_frames > GW_UAC_RATE_HZ) due_frames = GW_UAC_RATE_HZ; /* a stalled task: 1 s at most */
     if (!out_on) {
+      gw_uac_src_feed(NULL, due_frames, 16);
       if (out_run) tud_audio_clear_ep_out_ff();
       out_run = false;
       /* TinyUSB 0.21 queues the first feedback packet when the computer
@@ -448,14 +501,11 @@ static void uac_task(void *arg) {
       }
     } else if (!out_run) {
       /* Start once the FIFO is at half, where the feedback holds it. */
-      if (tud_audio_available() >= CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ / 2) {
-        out_run = true;
-        out_t0 = now;
-        out_taken = 0;
-      }
+      if (tud_audio_available() >= CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ / 2) out_run = true;
+      gw_uac_src_feed(NULL, due_frames, s_out_bits);
     } else {
-      const uint64_t due = (uint64_t)((now - out_t0) * (int64_t)GW_UAC_RATE_HZ / 1000000LL);
-      uint32_t want = (uint32_t)(due - out_taken) * out_frame;
+      const uint32_t due_bytes = due_frames * out_frame;
+      uint32_t want = due_bytes;
       const uint16_t have = tud_audio_available();
       if (have < want) {
         taskENTER_CRITICAL(&s_mux);
@@ -463,14 +513,18 @@ static void uac_task(void *arg) {
         taskEXIT_CRITICAL(&s_mux);
         want = have - have % out_frame;
       }
+      /* Whole frames to the sender (gw_uac_src.c), at the Gateway's rate;
+       * what did not come is sent as silence, so the time stays right. */
+      const uint16_t chunk = (uint16_t)(sizeof(buf) - sizeof(buf) % out_frame);
       uint32_t got = 0;
       while (got < want) {
-        const uint16_t n = (uint16_t)(want - got < sizeof(buf) ? want - got : sizeof(buf));
+        const uint16_t n = (uint16_t)(want - got < chunk ? want - got : chunk);
         const uint16_t r = tud_audio_read(buf, n);
         if (r == 0) break;
         got += r;
+        gw_uac_src_feed(buf, r / out_frame, s_out_bits);
       }
-      out_taken = due;
+      if (got < due_bytes) gw_uac_src_feed(NULL, (due_bytes - got) / out_frame, s_out_bits);
       taskENTER_CRITICAL(&s_mux);
       s_st.out_bytes += got;
       if (tud_audio_available() >= CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ - CFG_TUD_AUDIO_FUNC_1_EP_OUT_SZ_MAX)
@@ -479,6 +533,7 @@ static void uac_task(void *arg) {
       memset(buf, 0, sizeof(buf));
     }
     /* The input: silence up to half the FIFO. */
+#if GW_UAC_MIC
     const bool in_on = s_in_on;
     if (in_on && !in_was) tud_audio_clear_ep_in_ff();
     in_was = in_on;
@@ -496,18 +551,41 @@ static void uac_task(void *arg) {
         level += w;
       }
     }
+#else
+    (void)in_was;
+#endif
     if (now - log_us >= UAC_LOG_US) {
       log_us = now;
       gw_uac_status_t st;
       gw_uac_status(&st);
-      if (st.out_on || st.in_on)
+      if (st.out_on || st.in_on) {
+        /* Packets lost since the last log: the host sends one every
+         * (micro)frame, so the count should grow by 8000 (1000) a second. */
+        static uint32_t last_packets, last_gen;
+        static int64_t last_packets_us;
+        const uint32_t pk = s_rx_packets, gen = s_stream_gen;
+        if (last_packets_us && gen != last_gen) {
+          ESP_LOGI(TAG, "packets: the output was closed or opened in the last minute, no count");
+        } else if (last_packets_us && pk >= last_packets) {
+          const double secs = (double)(now - last_packets_us) / 1e6;
+          const double per_s = tud_speed_get() == TUSB_SPEED_HIGH ? 8000.0 : 1000.0;
+          const double lost = secs * per_s - (double)(pk - last_packets);
+          ESP_LOGI(TAG, "packets in the last %.0f s: %" PRIu32 " of about %.0f, so %.1f lost a second",
+                   secs, pk - last_packets, secs * per_s, lost > 0 ? lost / secs : 0.0);
+        }
+        last_packets = pk;
+        last_gen = gen;
+        last_packets_us = now;
+        ESP_LOGI(TAG, "packets by size: %" PRIu32 " smaller, %" PRIu32 " nominal, %" PRIu32 " bigger, %" PRIu32 " empty",
+                 s_rx_small, s_rx_nominal, s_rx_big, s_rx_zero);
         ESP_LOGI(TAG, "out %s %u bits, %" PRIu32 " packets (%u..%u B), %" PRIu32 " re-armed, FIFO %u (peak %u) of %u B, %" PRIu64
                       " B taken, %" PRIu32 " under, %" PRIu32 " over; in %s; volume %.1f dB%s",
-                 st.out_on ? "on" : "off", (unsigned)st.out_bits, s_rx_packets, s_rearms,
-                 (unsigned)(s_rx_min == 0xffff ? 0 : s_rx_min), (unsigned)s_rx_max, (unsigned)tud_audio_available(),
+                 st.out_on ? "on" : "off", (unsigned)st.out_bits, s_rx_packets,
+                 (unsigned)(s_rx_min == 0xffff ? 0 : s_rx_min), (unsigned)s_rx_max, s_rearms, (unsigned)tud_audio_available(),
                  (unsigned)s_rx_peak,
                  (unsigned)CFG_TUD_AUDIO_FUNC_1_EP_OUT_SW_BUF_SZ, st.out_bytes, st.out_underruns,
                  st.out_overruns, st.in_on ? "on" : "off", (double)st.volume_db, st.mute ? ", muted" : "");
+      }
     }
   }
 }
@@ -541,7 +619,12 @@ esp_err_t gw_uac_start(void) {
       .port = TINYUSB_PORT_FULL_SPEED_0,
 #endif
       .phy = {.skip_setup = false, .self_powered = false, .vbus_monitor_io = -1},
-      .task = {.size = 4096, .priority = 5, .xCoreID = 0},
+      /* Core 1, as esp_tinyusb has it by default: TinyUSB's interrupt is
+       * allocated on the core its task starts on, and at high speed it must
+       * arm the output endpoint again within 125 us. On core 0, beside the
+       * Wi-Fi (SDIO), the relay and the encoder, about 5 packets a second
+       * were lost: a sine from the Mac arrived with jumps, a crackle. */
+      .task = {.size = 4096, .priority = 5, .xCoreID = 1},
       .descriptor =
           {
               .device = &k_device,
@@ -555,7 +638,12 @@ esp_err_t gw_uac_start(void) {
           },
       .event_cb = event_cb,
   };
-  esp_err_t err = tinyusb_driver_install(&cfg);
+  esp_err_t err = gw_uac_src_init();
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "the sender to the speakers did not start: %s", esp_err_to_name(err));
+    return err;
+  }
+  err = tinyusb_driver_install(&cfg);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "TinyUSB did not start: %s", esp_err_to_name(err));
     return err;
@@ -566,8 +654,8 @@ esp_err_t gw_uac_start(void) {
   taskENTER_CRITICAL(&s_mux);
   s_st.started = true;
   taskEXIT_CRITICAL(&s_mux);
-  ESP_LOGI(TAG, "USB sound card \"%s\": 48 kHz, out %s, in 24/16 bits", s_product,
-           GW_UAC_OUT_24 ? "24/16 bits" : "16 bits");
+  ESP_LOGI(TAG, "USB sound card \"%s\": 48 kHz, out %s, %s", s_product, GW_UAC_OUT_24 ? "24/16 bits" : "16 bits",
+           GW_UAC_MIC ? "in 24/16 bits" : "no input");
   return ESP_OK;
 }
 

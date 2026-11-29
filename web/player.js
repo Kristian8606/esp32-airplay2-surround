@@ -321,6 +321,8 @@ function drawGets(d) {
   });
 }
 function render(d) {
+  /* The USB sound card's state for the Now playing card (speakers.html). */
+  window.dispatchEvent(new CustomEvent('gw-usbcard', { detail: (d.usb && d.usb.card) || null }));
   if (Array.isArray(d.queue)) { qCache = d.queue; qGen = d.queue_gen ?? -1; } else d.queue = qCache;
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'paused', 'finishing', 'stopping'].includes(d.state);

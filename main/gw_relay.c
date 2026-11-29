@@ -20,6 +20,10 @@
 #include "gw_speakers.h"
 #include "apple_clock.h"
 #include "socket_utils.h"
+#include "sdkconfig.h"
+#if CONFIG_GATEWAY_USB_AUDIO
+#include "gw_uac_src.h"
+#endif
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
 #include <sys/uio.h>
 #endif
@@ -92,7 +96,10 @@ static const char *TAG = "gw_relay";
  * After a seek near a track's end with AutoMix, an iPhone sent nothing for
  * ~55 s and then the next track ~57 s late: paced, the speakers stayed
  * silent that long again (11-19). Only for a sender on the Apple clock,
- * not in lane mode. */
+ * not in lane mode, and for the USB sound card (gw_uac_src.c), whose line is
+ * the Gateway's own time: with its short lead (2 s), a Wi-Fi stall towards
+ * the speakers otherwise left a growing backlog of frames they only drop
+ * (4.7 MB in a test on a busy channel, a crackle every few seconds). */
 #define GW_RELAY_LATE_SKIP_NS (500LL * 1000000LL)
 /* Later than this is no lateness but an RTP time from another timeline:
  * left to the speakers. */
@@ -494,6 +501,14 @@ static void take_anchor(int64_t now_us) {
   uint64_t local_ns = 0;
   s.anchor_gen = gen;
   s.anchor_ok = apple_clock_to_local(&ps, clock_id, network_ns, &local_ns);
+#if CONFIG_GATEWAY_USB_AUDIO
+  /* The USB sound card's anchor is already local time (rate 0, offset 0). */
+  apple_clock_line_t usb = {0};
+  if (!s.anchor_ok && gw_uac_src_clock_line(&usb) && usb.grandmaster_clock_id == clock_id) {
+    local_ns = network_ns;
+    s.anchor_ok = true;
+  }
+#endif
   s.anchor_local_ns = (int64_t)local_ns;
   s.anchor_rtp = rtp;
   s.anchor_conv_us = now_us;
