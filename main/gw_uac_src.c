@@ -49,9 +49,9 @@ static const char *TAG = "gw_uac_src";
 #define UAC_FRAME         352U /* samples per ALAC frame, like AirPlay */
 #define UAC_FRAME_BYTES   (UAC_FRAME * 2U * 3U)
 #define UAC_RING_BYTES    (UAC_RATE * 6U)         /* 1 s of 24-bit stereo */
-/* 2 s ahead (docs/usb-audio-design.md, decision 3: 0.5 s first). At 0.5 s
- * a busy Wi-Fi channel held the frames to the speakers back long enough for
- * them to drop some: a crackle every few seconds. */
+/* 2 s ahead, as AirPlay's real-time audio (docs/usb-audio-design.md,
+ * decision 3: 0.5 s first). The Gateway's frames to a speaker sometimes stop
+ * for 1.5 to 2 s on Wi-Fi: at 0.5 s (and at 1 s) the speaker runs dry. */
 #define UAC_LEAD_NS       2000000000LL
 #define UAC_MIN_LEAD_NS   500000000LL             /* under this: pause, anchor again */
 #define UAC_SILENCE_US    (30LL * 1000000LL)      /* silence this long: let go */
