@@ -203,6 +203,27 @@ build генерираше в `build/esp-idf/main/ap2_formats/`.
   колонката, защото зависи от `AIRPLAY_ROLE_GATEWAY`.
 - `.bin` е байт по байт със същия размер (1 868 144 B).
 
+## Фаза 6: build тестове (2026-11-30, macOS, ESP-IDF v6.1)
+
+Тестовете са върху чисти clone-ове на клоновете `self-contained` (без
+`build/`, `managed_components/` и `sdkconfig`).
+
+| # | Тест | Резултат |
+|---|---|---|
+| Б1 | Чист clone, после `set-target esp32s3` и `build` за Gateway, колонка и airplay-esp32 | ✓. В логовете няма заявки към наши хранилища. Component manager-ът тегли само от registry-то на Espressif |
+| Б2 | Windows 11, `core.autocrlf=true`, без `patch` | чака: няма Windows машина |
+| Б3 | Gateway S3, 8 MB и 16 MB (`partitions_16mb.csv`) | ✓ и двете |
+| Б4 | Колонка без и с `CONFIG_SPK_AMP_TAS5805M` | ✓ и двете (1 868 224 B и 1 899 136 B) |
+| Б5 | Gateway P4 | ✓ |
+| Б6 | `grep -rniE "airplay2-core\|\.patch\|ap2_formats.cmake"` без `docs/` | ✓ в нашия код. Остават редове само в копираните файлове на ядрото, които казват откъде идва: `components/ap2_core/NOTICE`, `components/apple_clock/NOTICE`, `components/ap2_core/README.md` и коментар в `components/ap2_core/CMakeLists.txt`. Оставени са нарочно, защото са лиценз и произход. Кристиан решава дали да се пипат |
+| Б7 | `managed_components/` и `dependencies.lock*` без `ap2_core` и `apple_clock` | ✓ |
+| Б8 | `diff -r` от фази 2–4 | ✓. Разликите са описани по-горе: `#include "sdkconfig.h"`, `#if` за обложките и сигнатурите без `const` |
+| Б9 | Размер на `.bin` | ✓, под 1 KB разлика. Таблиците са по-горе |
+| Б10 | Втори build без промени | ✓. Пускат се само проверките на размера, нищо не се компилира и не се конфигурира наново |
+
+Хардуер: не е флашвано. Платките на Кристиан са в употреба, затова Ф и К
+тестовете остават за него.
+
 ## Открити бъгове (не са поправяни)
 
 (няма засега)
