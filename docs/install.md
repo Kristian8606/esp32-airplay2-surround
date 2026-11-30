@@ -11,9 +11,9 @@ then open a terminal with the ESP-IDF environment loaded
 
 ## 2. Get the code
 
-The Gateway is the **`main` branch** of the surround repository (the
-earlier design, where every board is its own AirPlay receiver, is the
-`standalone` branch):
+The Gateway and the speakers are in this repository. For a single stereo
+speaker that is its own AirPlay receiver, see
+[airplay-esp32](https://github.com/Kristian8606/airplay-esp32).
 
 ```bash
 git clone https://github.com/Kristian8606/esp32-airplay2-surround.git

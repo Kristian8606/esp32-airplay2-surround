@@ -71,8 +71,8 @@ system.
   Fraunhofer FDK AAC decoder that synthesises just one channel.
 - 🔗 **Speakers belong to the system**: a speaker is not an AirPlay
   receiver of its own and never shows up on an iPhone; it just follows the
-  Gateway. (A board that is its own AirPlay receiver is the `standalone`
-  branch.)
+  Gateway. (For a speaker that is its own AirPlay receiver, see
+  [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).)
 - 🚀 **Two Gateway boards, one code**: an ESP32-S3, the same board as the
   speakers, or a **DFRobot FireBeetle 2 ESP32-P4**, which does the most:
   twice the relay buffer, a fast USB port for heavy 5.1 / 7.1 WAV files,
@@ -514,11 +514,10 @@ For an ESP32-P4 Gateway the target is `esp32p4`. A speaker is always
   `esp_hosted` for the ESP32-P4's Wi-Fi through its C6) come through the
   ESP-IDF component manager under their own licenses.
 
-Related projects by the same author: the `standalone` branch of
-[esp32-airplay2-surround](https://github.com/Kristian8606/esp32-airplay2-surround),
-where every board is its own AirPlay receiver playing one channel, and
+Sister project by the same author:
 [airplay-esp32](https://github.com/Kristian8606/airplay-esp32), a stereo
-AirPlay 2 receiver for the ESP32-S3. AAC decoding through
+AirPlay 2 speaker for the ESP32-S3 that is its own AirPlay receiver, without
+a Gateway. AAC decoding through
 [fdk-aac](https://github.com/mstorsjo/fdk-aac).
 
 AirPlay, Apple TV and HomePod are trademarks of Apple Inc. This project is not
