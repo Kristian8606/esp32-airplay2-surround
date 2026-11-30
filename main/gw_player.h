@@ -1,6 +1,6 @@
 #pragma once
 
-/* The Gateway's own player (ROADMAP_USB_PLAYER.md, phase 3;
+/* The Gateway's own player (docs/player-design.md;
  * CONFIG_GATEWAY_USB_PLAYER). Like the web radio it is a buffered sender
  * inside the Gateway, under its own clock line, but it sends one lane per
  * speaker role through the relay's lane mode: each speaker gets only its

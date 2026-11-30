@@ -1,5 +1,4 @@
-/* Amplifier backend: TI TAS5805M over I2C (ROADMAP_TAS5805M.md, phases 2
- * and 4).
+/* Amplifier backend: TI TAS5805M over I2C (docs/tas5805m.md).
  *
  * Written from TI's datasheet SLASEH5D only; tas5805m_regs.h names the
  * section of every register and timing. The ESP stays the only DSP: the
@@ -171,7 +170,7 @@ static const char *state_name(uint8_t state) {
   }
 }
 
-/* ---- the level "pot" (ROADMAP phase 4a) ---- */
+/* ---- the level "pot" ---- */
 
 /* 100 % = the loudest clean output PVDD allows:
  * 20*log10(PVDD / 29.5 V), rounded down to 0.5 dB. The level is that plus

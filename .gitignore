@@ -14,3 +14,6 @@ sdkconfig.*
 **/.DS_Store
 # TI datasheets used for the TAS5805M driver (not redistributed)
 docs/datasheets/
+
+# Roadmaps are working notes, kept locally (docs/ holds what readers need)
+ROADMAP_*.md

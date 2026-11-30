@@ -27,7 +27,7 @@
  * with the option (on by default), on both sides: a speaker that cannot play
  * the player's lanes does not join a Gateway that sends them, and gets the
  * Gateway's firmware through FW_UPDATE as for any version change.
- * 14: Room EQ's sweeps as REW's (ROADMAP_ROOM_EQ.md): CAL_PLAY carries the
+ * 14: Room EQ's sweeps as REW's (docs/room-eq-design.md): CAL_PLAY carries the
  * sweep's length, range and RMS level, and pink noise for Check levels.
  * 15: REW measuring mode (docs/calibration.md, Set up with REW): SET_MEASURE and
  * STATUS.measure_*. Built on 13, so with the same option. */

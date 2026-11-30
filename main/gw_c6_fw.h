@@ -1,5 +1,5 @@
 #pragma once
-/* The C6's firmware (P4 Gateway; phase 5 of ROADMAP_GATEWAY_P4).
+/* The C6's firmware (P4 Gateway; docs/p4-gateway-bringup.md).
  *
  * The P4 build carries the C6 firmware (coprocessor/c6/prebuilt/, embedded by
  * main/CMakeLists.txt). At start the Gateway compares it with what the C6

@@ -1,6 +1,6 @@
 #pragma once
 
-/* The USB sound card's audio to the speakers (ROADMAP_USB_AUDIO.md, phase 2;
+/* The USB sound card's audio to the speakers (docs/usb-audio-design.md;
  * CONFIG_GATEWAY_USB_AUDIO). A local sender like the web radio: what the
  * computer plays goes to the speakers as a buffered AirPlay stream inside the
  * Gateway (ALAC 48 kHz / 24 bit, stereo, each speaker plays its role from

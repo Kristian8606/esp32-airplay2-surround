@@ -29,8 +29,8 @@ typedef struct {
   int32_t burst_us[LATENCY_CAL_BURSTS]; /* per burst, INT32_MIN = rejected */
 } latency_cal_result_t;
 
-/* The chirp's peak level, dBFS (ROADMAP_TAS5805M phase 4b: it also goes
- * out of the amplifier). A setting on the speaker page. */
+/* The chirp's peak level, dBFS (docs/tas5805m.md, the Test level: it
+ * also goes out of the amplifier). A setting on the speaker page. */
 #define LATENCY_CAL_LEVEL_DEFAULT_DB (-24)
 #define LATENCY_CAL_LEVEL_MIN_DB     (-40)
 #define LATENCY_CAL_LEVEL_MAX_DB     (-12)

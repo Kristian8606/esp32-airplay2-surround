@@ -269,7 +269,7 @@ static uint64_t frame_end(uint64_t i) {
 }
 
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-/* ---- lane mode (USB player, ROADMAP_USB_PLAYER.md phase 2) ----
+/* ---- lane mode (USB player, docs/player-design.md) ----
  * The player writes one sub-frame per lane for every RTP frame, with the
  * same seq and RTP time. The lane is in the RTP header's CC bits (byte 0,
  * low nibble): the speakers read only the 23-bit sequence number from that

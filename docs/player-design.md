@@ -1,6 +1,6 @@
 # USB плейър на Gateway-я — Фаза 0: проучване и мерене
 
-Към `ROADMAP_USB_PLAYER.md`. Клон `feature/usb-player-phase0`, база `48f5774` (v4.5.72), ESP-IDF v6.1.
+Решенията и измерванията за USB плейъра на Gateway-я. Работата започна от `48f5774` (v4.5.72), ESP-IDF v6.1.
 
 В тази фаза поведението на фърмуера не се променя. Има само:
 
@@ -253,12 +253,12 @@ surround_sig_t surround_role_signal(int8_t role, int source_channels);
   - `msc_host_vfs_register(dev, "/usb", …)` монтира диска, после работи стандартното `fopen`/`fread`.
 - **Хъб:** `CONFIG_USB_HOST_HUBS_SUPPORTED` (по подразбиране `n`) и `CONFIG_USB_HOST_HUB_MULTI_LEVEL`. Тестовото приложение ги включва и се компилира с IDF 6.1.
 - **UMIK-1:** `espressif/usb_host_uac` е клас драйвер **върху същата** `usb_host` библиотека.
-- **Обща инициализация:** един модул (`gw_usb.c`) инсталира `usb_host_install` веднъж и върти задачата `usb_host_lib_handle_events`. MSC и UAC са отделни клиенти, всеки със свой callback при включване и изваждане. По желание: филтър при enumeration. Сега USB код в репото няма (Room EQ има само калибрационния файл на UMIK-1; USB входът е задача 12 в `ROADMAP_ROOM_EQ_MIC.md`).
+- **Обща инициализация:** един модул (`gw_usb.c`) инсталира `usb_host_install` веднъж и върти задачата `usb_host_lib_handle_events`. MSC и UAC са отделни клиенти, всеки със свой callback при включване и изваждане. По желание: филтър при enumeration. Сега USB код в репото няма (Room EQ има само калибрационния файл на UMIK-1; USB входът за UMIK-1 е за по-късно).
 
 ### 5.2 Три находки, които засягат картата
 
 1. **exFAT не може да се включи с настройка.** В `components/fatfs/src/ffconf.h` на IDF 6.1 е `#define FF_FS_EXFAT 0`, без Kconfig. FAT32 работи. За exFAT трябва копие на компонента `fatfs` в `components/` на проекта (IDF позволява подмяна по име) с `FF_FS_EXFAT 1`, тоест собствена поддръжка на чужд компонент. **Отворен въпрос 8.1.**
-2. **На S3 USB OTG и USB-Serial/JTAG ползват един и същ PHY (GPIO19/20).** Gateway-ят днес е с `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` (`sdkconfig.defaults.gateway`, заради backtrace при panic). Щом USB host работи, конзолата и флашването през този порт изчезват: логовете минават на UART0 (GPIO43/44, UART порта на DevKitC), а флашването — през UART порта или OTA. Засяга и UMIK-1 (`ROADMAP_ROOM_EQ_MIC.md` вече го казва). **Отворен въпрос 8.2.**
+2. **На S3 USB OTG и USB-Serial/JTAG ползват един и същ PHY (GPIO19/20).** Gateway-ят днес е с `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` (`sdkconfig.defaults.gateway`, заради backtrace при panic). Щом USB host работи, конзолата и флашването през този порт изчезват: логовете минават на UART0 (GPIO43/44, UART порта на DevKitC), а флашването — през UART порта или OTA. Засяга и бъдещия UMIK-1 по USB. **Отворен въпрос 8.2.**
 3. **Захранване:** флашката (и дискът още повече) иска 5 V на VBUS на родния USB порт. Най-лесно е USB хъб със собствено захранване, който е нужен и за UMIK-1 + флашка едновременно. Иначе платката трябва да подава своите 5 V към порта (на много DevKitC платки това е спойка на мостче; виж схемата).
 
 ### 5.3 Скорост

@@ -1,5 +1,5 @@
 /* The Gateway's USB player on the Speakers page (gw_player.c serves this
- * file; ROADMAP_USB_PLAYER.md phase 5). As the radio: a Music button in the
+ * file; docs/player-design.md). As the radio: a Music button in the
  * header while it does not play, a player bar above the Room while it plays
  * (what plays, what each speaker gets, play/pause/next/prev/seek, volume),
  * and a Library panel with the USB drive's folders and what comes next. A

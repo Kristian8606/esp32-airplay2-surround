@@ -1,4 +1,4 @@
-# bench_usb_msc — USB read speed (phase 0 of ROADMAP_USB_PLAYER.md)
+# bench_usb_msc — USB read speed (for the USB player, docs/player-design.md)
 
 A small test app for **any spare ESP32-S3 board** (N8R8 or N16R8). It is not
 part of the Gateway firmware and changes nothing there.

@@ -2,7 +2,7 @@
 
 /* The Gateway's own senders (web radio, USB player): what gw_proxy.c,
  * gw_speakers.c and gw_calib.c ask of them, in one place
- * (ROADMAP_USB_PLAYER.md, decision 8.9). Without CONFIG_GATEWAY_USB_PLAYER
+ * (docs/player-design.md, decision 8.9). Without CONFIG_GATEWAY_USB_PLAYER
  * these are the radio's own functions, inline: the build is as before.
  *
  * At most one of them holds the speakers: each stops the other before it

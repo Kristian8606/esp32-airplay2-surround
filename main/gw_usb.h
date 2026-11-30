@@ -1,8 +1,8 @@
 #pragma once
 
-/* The Gateway's USB host (ROADMAP_USB_PLAYER.md, phase 4;
+/* The Gateway's USB host (docs/player-design.md;
  * CONFIG_GATEWAY_USB_PLAYER_USB). One place installs the USB host library
- * and runs its events, so other classes (the UMIK-1 of ROADMAP_ROOM_EQ_MIC.md)
+ * and runs its events, so other classes (a UMIK-1 microphone)
  * can join as clients later; hubs are on. The first client is mass storage:
  * a FAT32 drive is mounted at /usb when it is plugged in and let go when it
  * is pulled out, while the Gateway runs. */
