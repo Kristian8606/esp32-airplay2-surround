@@ -211,7 +211,7 @@ build генерираше в `build/esp-idf/main/ap2_formats/`.
 | # | Тест | Резултат |
 |---|---|---|
 | Б1 | Чист clone, после `set-target esp32s3` и `build` за Gateway, колонка и airplay-esp32 | ✓. В логовете няма заявки към наши хранилища. Component manager-ът тегли само от registry-то на Espressif |
-| Б2 | Windows 11, `core.autocrlf=true`, без `patch` | чака: няма Windows машина |
+| Б2 | Windows 11, `core.autocrlf=true`, без `patch` | чака. Първи опит на Кристиан (P4, 2026-11-30): component manager-ът спира при разархивиране на `espressif/esp_hosted` 3.1.0, защото пътят в кеша му е над 260 знака (`FileNotFoundError`). Не е от тази промяна: `esp_hosted` си е зависимост от registry-то само за P4. Решението е в README: long paths или къс път |
 | Б3 | Gateway S3, 8 MB и 16 MB (`partitions_16mb.csv`) | ✓ и двете |
 | Б4 | Колонка без и с `CONFIG_SPK_AMP_TAS5805M` | ✓ и двете (1 868 224 B и 1 899 136 B) |
 | Б5 | Gateway P4 | ✓ |

@@ -430,6 +430,18 @@ For an ESP32-P4 Gateway the target is `esp32p4`. A speaker is always
 > `core.autocrlf=true` before this version. The repository's
 > `.gitattributes` now checks every text file out with LF line endings, but
 > an old clone keeps its CRLF files.
+>
+> **Windows, ESP32-P4:** the P4's Wi-Fi component (`esp_hosted`) has files
+> deeper than Windows' 260-character path limit, and the component manager
+> then stops with `FileNotFoundError` while it unpacks it. Turn on long
+> paths once (PowerShell as administrator, then a new terminal):
+>
+> ```powershell
+> New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+> ```
+>
+> or keep the paths short: clone to a short folder such as `C:\esp\surround`
+> and set `$env:IDF_COMPONENT_CACHE_PATH = "C:\esp\cache"` before the build.
 
 ## First start
 
