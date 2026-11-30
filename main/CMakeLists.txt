@@ -94,7 +94,12 @@ if(CONFIG_ESP_HOSTED_HOST)
     target_add_binary_data(${COMPONENT_LIB} "${gw_c6_fw}" BINARY RENAME_TO gw_c6_fw_bin)
 endif()
 airplay_link_ap2_core()
-include("${CMAKE_CURRENT_LIST_DIR}/ap2_formats.cmake")
-# Local playback uses the same volume curve as the pinned RTSP core.
-target_include_directories(${COMPONENT_LIB} PRIVATE "${ap2_formats_dir}/src/rtsp")
+# Local playback uses the same volume curve as the RTSP core.
+idf_component_get_property(ap2_core_dir ap2_core COMPONENT_DIR)
+target_include_directories(${COMPONENT_LIB} PRIVATE "${ap2_core_dir}/src/rtsp")
+if(CONFIG_GATEWAY_AIRPLAY_ARTWORK)
+    # The RTSP core hands the cover to gw_airplay_artwork.c (gw_airplay_artwork.h).
+    idf_component_get_property(ap2_core_lib ap2_core COMPONENT_LIB)
+    target_include_directories(${ap2_core_lib} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+endif()
 airplay_link_web_server()

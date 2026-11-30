@@ -17,16 +17,6 @@ dependencies:
     version: "==3.1.0"
     rules:
       - if: "target in [esp32p4]"
-  # The AirPlay 2 protocol core and the PTP clock towards Apple, shared with
-  # airplay-esp32. Moved to a new tag only after a test.
-  ap2_core:
-    git: https://github.com/Kristian8606/esp-airplay2-core.git
-    path: components/ap2_core
-    version: v1.2.2
-  apple_clock:
-    git: https://github.com/Kristian8606/esp-airplay2-core.git
-    path: components/apple_clock
-    version: v1.2.2
   # The player's USB drive (CONFIG_GATEWAY_USB_PLAYER_USB): fetched and
   # built only with that option on.
   espressif/usb:

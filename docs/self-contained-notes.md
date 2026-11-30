@@ -118,6 +118,91 @@
   S3 Gateway-я, така че те се build-ват както сега. Нова Kconfig опция не
   трябва. Разделянето е чисто, причина за спиране няма.
 
+## Фаза 2: Gateway-ят
+
+- `components/ap2_core` и `components/apple_clock` са `v1.2.2` (`fd6bd0e`),
+  взети с `git archive v1.2.2` от esp-airplay2-core. Преди копирането:
+  `diff -r` спрямо `managed_components/` на Gateway-я е празен, освен
+  `.component_hash`.
+- Запазени: `LICENSE`, `NOTICE`, `PROVENANCE.md`, `README.md` на всеки
+  компонент. Лиценз на Remi в ядрото няма: това име не се среща нито в
+  `v1.2.2`, нито в компонентите. Изключението е FairPlay таблицата,
+  описана в `components/ap2_core/NOTICE`.
+- Не са копирани `.component_hash` и `.gitattributes` на компонентите.
+  `.gitattributes` в корена покрива всичко.
+- **`idf_component.yml` на компонентите остава.** В него са собствените
+  зависимости на `ap2_core` (`espressif/libsodium`, `espressif/mdns`).
+  Component manager-ът добавя от него `libsodium` към изискванията на
+  `ap2_core`, а `CMakeLists.txt` на ядрото не го изброява. Без файла
+  build-ът пада с `sodium.h: No such file or directory`, дори когато
+  зависимостта е в `main/idf_component.yml` (там вече е). Във файла има
+  само зависимости, без метаданни за registry-то.
+- Двата patch-а са в кода на копието:
+  - `ap2_formats.patch` е като обикновен код в `rtsp_tables.c` и `rtsp_core.c`;
+  - `ap2_artwork.patch` е в `#if CONFIG_GATEWAY_AIRPLAY_ARTWORK` в
+    `rtsp_core.c`, `rtsp_msg.c` и `bplist_parser.c`. Където промяната
+    заменя код, старият код е в `#else`.
+  - Управлението на PSRAM е същото: `m->body` се дава на
+    `gw_airplay_artwork_receive()` и става `NULL`, без копие.
+- `main/CMakeLists.txt`:
+  - `include(ap2_formats.cmake)` и `${ap2_formats_dir}` са махнати;
+  - include пътят към `src/rtsp` на ядрото (кривата на силата) идва от
+    `idf_component_get_property(... COMPONENT_DIR)`;
+  - при `CONFIG_GATEWAY_AIRPLAY_ARTWORK` ядрото получава include пътя на
+    `main/` за `gw_airplay_artwork.h`, както го даваше
+    `ap2_artwork.cmake`.
+- Изтрити: `main/ap2_formats.patch`, `main/ap2_artwork.patch`,
+  `main/ap2_formats.cmake`, `main/ap2_artwork.cmake`.
+- `dependencies.lock` и `dependencies.lock.esp32p4`: махнати са само
+  `ap2_core` и `apple_clock`. Всички други версии са същите.
+  - Първият опит беше изтриване и нов файл от build-а. Тогава S3 изтегли
+    `espressif/led_strip` 3.1.1 вместо 3.0.3 и `.bin` порасна с 2.5 KB.
+  - Затова новите lock файлове са старите без двата компонента, а build-ът
+    само обновява `manifest_hash`.
+
+### Проверка за еднаквост (Б8)
+
+Сравнени са с `unifdef` срещу копията с приложени patch-ове, които старият
+build генерираше в `build/esp-idf/main/ap2_formats/`.
+
+- **P4** (`-DCONFIG_GATEWAY_AIRPLAY_ARTWORK=1`): `rtsp_core.c`, `rtsp_msg.c`
+  и `rtsp_tables.c` са еднакви. `bplist_parser.c` се различава само по
+  `#include "sdkconfig.h"`, нужен за проверката на опцията.
+- **S3** (`-UCONFIG_GATEWAY_AIRPLAY_ARTWORK`):
+  - `rtsp_tables.c` е еднакъв;
+  - `rtsp_msg.c` е еднакъв с оригинала;
+  - `bplist_parser.c` е като оригинала, освен `#include "sdkconfig.h"`;
+  - `rtsp_core.c` се различава само по сигнатури: `do_set_parameter()` и
+    `handle()` приемат `rtsp_msg_t *` без `const`, `do_command(c, m)`
+    приема и връзката (`(void)c;` без обложки). Това е, за да няма
+    различни сигнатури в `#if`. Поведението е същото.
+- `apple_clock` е еднакъв с изтегления.
+
+### Размер на `.bin` (чист build)
+
+| | Преди (`cf3f6e8`) | След | Разлика |
+|---|---|---|---|
+| Gateway S3 | 2 279 600 B | 2 279 648 B | +48 B |
+| Gateway P4 | 3 557 264 B | 3 557 232 B | −32 B |
+| Колонка S3 | 1 868 144 B | 1 868 144 B | 0 |
+
+Разликите на Gateway-я са от пътищата на файловете в двоичния файл
+(`components/ap2_core/...` вместо `build/esp-idf/main/ap2_formats/...`).
+
+## Фаза 3: колонката
+
+- `speaker/CMakeLists.txt` вече имаше `EXTRA_COMPONENT_DIRS` към
+  `../components` за menuconfig опциите. Сега оттам идва и общото ядро.
+  Само за Gateway-я в `components/` няма нищо, затова пътят не е стеснен.
+- `speaker/main/idf_component.yml`: махнати `ap2_core` и `apple_clock`.
+  `speaker/dependencies.lock`: махнати само двата, другите версии са същите.
+- Изтегленото ядро на колонката (`managed_components/ap2_core` от
+  `fd6bd0e`) е еднакво с това на Gateway-я. Разликата спрямо общото копие
+  е само промяната на Gateway-я (фаза 2).
+- Нови Kconfig опции няма. `CONFIG_GATEWAY_AIRPLAY_ARTWORK` не е включена в
+  колонката, защото зависи от `AIRPLAY_ROLE_GATEWAY`.
+- `.bin` е байт по байт със същия размер (1 868 144 B).
+
 ## Открити бъгове (не са поправяни)
 
 (няма засега)
