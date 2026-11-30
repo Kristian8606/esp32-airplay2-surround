@@ -1,28 +1,4 @@
 dependencies:
-  ap2_core:
-    component_hash: 1727f2237d6ed1c4a11266cfb99c395b1f7655935d118b286919fef0236d825e
-    dependencies:
-    - name: idf
-      version: '>=6.1'
-    - name: espressif/libsodium
-      version: ^1.0.21
-    - name: espressif/mdns
-      version: ^1.14.1
-    source:
-      git: https://github.com/Kristian8606/esp-airplay2-core.git
-      path: components/ap2_core
-      type: git
-    version: fd6bd0e3a7a1db0fa79ad6db6ccff2346b121bf7
-  apple_clock:
-    component_hash: 9f70c07e06b88fdccf245b4dda28555e3723cf90367fd22cfafc8ad60b562c3c
-    dependencies:
-    - name: idf
-      version: '>=6.1'
-    source:
-      git: https://github.com/Kristian8606/esp-airplay2-core.git
-      path: components/apple_clock
-      type: git
-    version: fd6bd0e3a7a1db0fa79ad6db6ccff2346b121bf7
   espressif/cjson:
     component_hash: e788323270d90738662d66fffa910bfe1fba019bba087f01557e70c40485b469
     dependencies:
@@ -78,14 +54,12 @@ dependencies:
       type: idf
     version: 6.1.0
 direct_dependencies:
-- ap2_core
-- apple_clock
 - espressif/cjson
 - espressif/esp_audio_codec
 - espressif/led_strip
 - espressif/libsodium
 - espressif/mdns
 - idf
-manifest_hash: cd4c7c96fd2dc6def5ea83430b6a043f7ca00b9603681a65c66db62078d0f918
+manifest_hash: 60bc4c426a1f29928bba1a9fbb0e934b594a4bd11a3a0f8f3d1de555eb0152d4
 target: esp32s3
 version: 3.0.0

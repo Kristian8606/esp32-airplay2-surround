@@ -17,6 +17,8 @@ if(NOT AIRPLAY_PROJECT_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-
         "Invalid VERSION '${AIRPLAY_PROJECT_VERSION}'. Expected e.g. v2.0.0 or v2.0.1-beta1")
 endif()
 
+# ../components: the menuconfig options and the components shared with the
+# Gateway, the AirPlay core (ap2_core, apple_clock) among them.
 set(EXTRA_COMPONENT_DIRS "${AIRPLAY_ROOT}/components")
 
 # The settings shared with the Gateway, then this folder's own.
