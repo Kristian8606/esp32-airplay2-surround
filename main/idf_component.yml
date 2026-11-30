@@ -16,7 +16,7 @@ dependencies:
   espressif/esp_hosted:
     version: "==3.1.0"
     rules:
-      - if: "target in [esp32p4]"
+      - if: "target == esp32p4"
   # The player's USB drive (CONFIG_GATEWAY_USB_PLAYER_USB): fetched and
   # built only with that option on.
   espressif/usb:
