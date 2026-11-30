@@ -235,7 +235,7 @@ measurement microphone (a UMIK-1, for example). Only the speaker or driver
 you click plays, and the filters REW makes for it go straight to that
 speaker.
 
-<a href="../images/rew-window.png"><img src="../images/rew-window.png" alt="The Set up with REW window: the room map with the Centre speaker marked, Whole / Woofer / Tweeter, EQ while measuring and Invert the tweeter; at the top the bar REW: only ESP32 AirPlay 484 plays, with Open and Exit" width="100%"></a>
+<a href="../images/rew-window.png"><img src="../images/rew-window.png" alt="The Set up with REW window: output AirPlay to the Gateway, the room map with the speakers FL and FR, EQ while measuring, Close and Exit REW mode" width="100%"></a>
 
 *The window over the speakers page: only the centre speaker (bi-amp) plays.
 The bar at the top stays while the mode is on, also with the window closed.*
@@ -304,7 +304,7 @@ page for level and delay against the other speakers.
 
 ### Filters from REW
 
-<a href="../images/rew-filters.png"><img src="../images/rew-filters.png" alt="Filters from REW in the window: the text box with a REW filter line, Load .txt, Whole speaker bi-amp: to both drivers, Apply and Apply and Save" width="100%"></a>
+<a href="../images/rew-filters.png"><img src="../images/rew-filters.png" alt="Filters from REW for Front Right, both outputs: the pasted REW filter file, Load .txt, the table of PK filters and the curve they make; at the top the bar REW: only ESP32 AirPlay 5B4 plays, with Open and Exit" width="100%"></a>
 
 *The import for the centre speaker: paste REW's text or load its file,
 choose where the filters go, check them, then Apply.*
