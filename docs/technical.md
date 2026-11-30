@@ -186,8 +186,8 @@ with a fresh RTT floor. There is **no one-way fallback**.
    applying live clock corrections at most once per second. It logs
    `SERVO LINE: line ... ppm, sync ... ms -> I2S ... ppm`.
 
-The Gateway has one clock implementation, the `apple_clock` component of
-[esp-airplay2-core](https://github.com/Kristian8606/esp-airplay2-core). A speaker's
+The Gateway has one clock implementation, the `apple_clock` component
+(`components/apple_clock`). A speaker's
 `common/network/ptp_clock.c` is only the external TIME state and conversion
 interface for its audio engine; it has no PTP sockets or passive estimator.
 The optional oscilloscope pulse on the Gateway reads the same published
@@ -246,7 +246,7 @@ are listed in
 
 | Part | Where | What it does |
 |---|---|---|
-| AirPlay 2 core | `ap2_core` ([esp-airplay2-core](https://github.com/Kristian8606/esp-airplay2-core)) | pairing, plists, audio decryption, the FairPlay setup replies, the RTSP server (`rtsp` in the log) and the mDNS announcement (`mdns_airplay`), the last two Gateway only, under Apache-2.0 (the FairPlay tables excepted); both firmwares |
+| AirPlay 2 core | `components/ap2_core` | pairing, plists, audio decryption, the FairPlay setup replies, the RTSP server (`rtsp` in the log) and the mDNS announcement (`mdns_airplay`), the last two Gateway only, under Apache-2.0 (the FairPlay tables excepted); both firmwares |
 | Web server | `components/web_server` | the shared pages and APIs, captive portal (`web_server` in the log), under Apache-2.0; both firmwares |
 | Settings | `components/settings` | device name, Wi-Fi networks, volume and the speaker settings in NVS, under Apache-2.0; both firmwares |
 | Status LED | `components/led` | the AirPlay state and a level meter on the WS2812 LED (`led` in the log), under Apache-2.0; both firmwares |
@@ -259,7 +259,7 @@ are listed in
 | Speaker firmware | `main/gw_fw.c`, `speaker/main/spk_update.c` | the image in the Gateway's `storage` partition (`gw_fw`); download, check and install on the speaker (`spk_update`) |
 | Buffered relay | `main/gw_relay.c` | reads the TCP audio stream into a buffer and copies it to every speaker; drops the old track at a FLUSH (`RELAY …`) |
 | Realtime relay | `main/gw_rt_relay.c` | copies UDP audio and sync packets, passes retransmit requests on (`RT RELAY …`) |
-| Apple clock | `apple_clock` ([esp-airplay2-core](https://github.com/Kristian8606/esp-airplay2-core)) | Gateway-only two-way PTP transport, RTT filtering, rate estimation and continuous published line (`apple_clock …`) |
+| Apple clock | `components/apple_clock` | Gateway-only two-way PTP transport, RTT filtering, rate estimation and continuous published line (`apple_clock …`) |
 | Time distribution | `common/surround/tsf_fit.c`, `main/gw_speakers.c`, `speaker/main/spk_time.c` | TSF fits on both sides; maps the same Apple line into TIME and each speaker's local clock |
 | Speaker clock state | `common/network/ptp_clock.c` | external TIME state, rate carry and conversions for the audio engine; no PTP receiver |
 | Speaker link | `speaker/main/spk_link.c` | finds the Gateway, runs every forwarded call locally (`CMD …`) |
@@ -269,7 +269,7 @@ are listed in
 | Web radio | `main/gw_radio.c`, `web/radio.js` | reads a station, decodes MP3 / AAC, encodes ALAC and sends it to the buffered relay like an Apple sender (`gw_radio` in the log); the stations panel and its Now playing card |
 | USB player | `main/gw_player*.c`, `main/gw_usb.c`, `web/player.js` | reads a file (USB drive or HTTP), decodes it on core 0, encodes one ALAC lane per speaker on core 1 and sends them to the buffered relay in lane mode (`gw_player`, `gw_usb` in the log); the Library and its Now playing card. The speakers take the lanes with **Player streams** (`common/surround/surround_player_formats.h`) |
 | Speaker EQ | `speaker/main/audio/audio_eq.c`, `web/eq.html` | 24 biquads per output, mono or bi-amp with a Linkwitz-Riley crossover, delay and polarity per output |
-| AirPlay artwork (ESP32-P4) | `main/gw_airplay_artwork.c`, `main/ap2_artwork.patch` | keeps the picture the sender sends and serves it to the Now playing card; the patch is applied at build time to a copy of `ap2_core`'s RTSP reader, like `main/ap2_formats.patch` |
+| AirPlay artwork (ESP32-P4) | `main/gw_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_GATEWAY_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
 | Local volume | `main/gw_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
 | USB covers (ESP32-P4) | `main/gw_cover_thumbnail.c`, `main/gw_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |
 | ESP32-C6 (ESP32-P4) | `coprocessor/c6/`, `main/gw_c6_fw.c`, `main/gw_c6_time.c`, `common/gw_c6/` | Wi-Fi through ESP-Hosted; the C6 firmware that sends the TSF and the PTP receive times, installed from the Gateway, and the P4 side that timestamps its pulse |

@@ -29,7 +29,7 @@ cd esp32-airplay2-surround
 
 | Code | Where |
 |---|---|
-| the Gateway's own (proxy, relays, speaker registry, speakers page); its AirPlay receiver (mDNS, pairing, RTSP) is `ap2_core` from [esp-airplay2-core](https://github.com/Kristian8606/esp-airplay2-core) | `main/` |
+| the Gateway's own (proxy, relays, speaker registry, speakers page); its AirPlay receiver (mDNS, pairing, RTSP) is `ap2_core` in `components/` | `main/` |
 | the speaker's own (audio engine, link to the Gateway, EQ page) and FDK AAC | `speaker/main/`, `speaker/components/` |
 | shared (web server, clock, sync protocol) | `common/`, `web/`, and the components in `components/` |
 | menuconfig options of both | `components/airplay_options/` |

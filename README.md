@@ -399,6 +399,38 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 > a P4 to an S3 build in the same folder, run `idf.py set-target esp32s3`.
 
 
+## Build
+
+The firmwares build with **ESP-IDF v6.1.x** on Linux, macOS and Windows.
+Everything they need is in this repository, the AirPlay core included
+(`components/ap2_core`, `components/apple_clock`, shared by the Gateway and
+the speakers); the ESP-IDF component manager fetches only Espressif's
+components (mDNS, libsodium, the audio codecs and so on).
+
+| | Linux and macOS | Windows |
+|---|---|---|
+| ESP-IDF v6.1, once | `git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1`, then `~/esp-idf-v6.1/install.sh esp32s3,esp32p4` | Espressif's installer for Windows, version v6.1 ([guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html)) |
+| In every new terminal | `. ~/esp-idf-v6.1/export.sh` | the ESP-IDF terminal the installer adds |
+
+Then, in the repository (the Gateway) or in `speaker/` (a speaker):
+
+```bash
+idf.py set-target esp32s3
+idf.py menuconfig
+idf.py -p PORT build flash monitor
+```
+
+For an ESP32-P4 Gateway the target is `esp32p4`. A speaker is always
+`esp32s3`. `menuconfig` is optional: the defaults work. The port is
+`/dev/cu.usb…` on a Mac, `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and
+`COMx` on Windows.
+
+> [!NOTE]
+> **Windows:** make a new clone if yours was made with
+> `core.autocrlf=true` before this version. The repository's
+> `.gitattributes` now checks every text file out with LF line endings, but
+> an old clone keeps its CRLF files.
+
 ## First start
 
 1. **Connect every board to Wi-Fi.** A new board opens the access point
@@ -451,12 +483,12 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
   Kristian Dimitrov: [`LICENSE`](LICENSE), [`NOTICE`](NOTICE). The project
   has been rewritten in full; the components in `components/` carry their
   own copy of the license and a `NOTICE`. The exceptions are below.
-- **AirPlay 2 protocol core** (`ap2_core`, `apple_clock`) comes from
-  [esp-airplay2-core](https://github.com/Kristian8606/esp-airplay2-core)
-  (Apache License 2.0) through the ESP-IDF component manager. Its
-  **FairPlay setup replies** (`src/fairplay/fairplay_tables.c`) are fixed
+- **AirPlay 2 protocol core** (`components/ap2_core`,
+  `components/apple_clock`, Apache License 2.0) is part of this repository;
+  the Gateway and the speakers share the one copy. Its **FairPlay setup
+  replies** (`components/ap2_core/src/fairplay/fairplay_tables.c`) are fixed
   interop data from reverse engineering, not under the Apache License; see
-  the [`NOTICE` of ap2_core](https://github.com/Kristian8606/esp-airplay2-core/blob/v1.0.0/components/ap2_core/NOTICE).
+  [`components/ap2_core/NOTICE`](components/ap2_core/NOTICE).
 - **Fraunhofer FDK AAC** (`speaker/components/fdk_aac/fdk-aac`) is under the
   Fraunhofer FDK license, [`NOTICE`](speaker/components/fdk_aac/fdk-aac/NOTICE). The
   copy here is a **Third-Party Modified Version of the Fraunhofer FDK AAC
