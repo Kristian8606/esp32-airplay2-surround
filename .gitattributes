@@ -1,0 +1,18 @@
+# LF on checkout everywhere, also on Windows with core.autocrlf=true:
+# ESP-IDF's Kconfig, CMake and the sources expect LF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.bin binary
+*.der binary
+*.gz binary
+*.zip binary
+*.wav binary
+*.mdat binary
+*.pdf binary
