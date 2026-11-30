@@ -224,6 +224,32 @@ build генерираше в `build/esp-idf/main/ap2_formats/`.
 Хардуер: не е флашвано. Платките на Кристиан са в употреба, затова Ф и К
 тестовете остават за него.
 
+## Зависимости само за P4 и дълги пътища на Windows (2026-11-30)
+
+- **Само за P4:**
+  - единствената зависимост само за P4 в трите проекта е `espressif/esp_hosted`,
+    само в `main/idf_component.yml` на Gateway-я. Правилото ѝ е
+    `if: "target == esp32p4"`;
+  - `esp_wifi_remote` не е зависимост: в ESP-IDF v6.1 е вграден;
+  - колонката и airplay-esp32 нямат такива зависимости;
+  - `coprocessor/c6` е отделен проект за C6 и не е от трите.
+- **Чист clone и `set-target esp32s3` → `build`:** минава и за трите
+  проекта. В `managed_components/` няма `esp_hosted` и `esp_wifi_remote`:
+  - Gateway: cjson, esp_audio_codec, esp_tinyusb, led_strip, libsodium,
+    mdns, usb, usb_host_msc;
+  - колонката и airplay-esp32: cjson, esp_audio_codec, led_strip, libsodium,
+    mdns.
+- **Пътищата на Windows за S3** са изчислени от тези build-ове, с проекта в
+  `C:\Users\<20 знака>\Desktop\` и ESP-IDF в `C:\esp\v6.1.1\esp-idf`:
+  - в кеша на component manager-а най-дълъг е libsodium: 234 знака;
+  - в проекта най-дълъг е обектен файл на mbedtls в `speaker/build`: 258
+    знака. Това е под 260, но на ръба. Той е от ESP-IDF, не от нашия код,
+    а CMake скъсява твърде дълги обектни пътища;
+  - с име `User` (4 знака) най-дългият е 242 знака;
+  - над 260 стига само `esp_hosted` на P4: 285 знака в кеша. Бележката за
+    long paths в README остава.
+- Б2 за S3 на истински Windows: чака теста на Кристиан.
+
 ## Открити бъгове (не са поправяни)
 
 (няма засега)
