@@ -79,6 +79,13 @@ system.
   quick cover thumbnails and a microphone on the board
   ([S3 or P4](#esp32-s3-or-esp32-p4)). The chip is picked with
   `idf.py set-target`.
+- 🧪 **USB sound card (experimental)**: the Gateway's USB port can be a
+  sound card for a computer instead of the drive (the Music library's
+  **Use the port as a sound card**; the Gateway restarts into it). What the
+  computer plays goes to all speakers, stereo at 48 kHz, with the computer's
+  volume, about 2 s behind. Tested only on an ESP32-P4 with macOS; Windows,
+  Linux and the S3 Gateway are untested, and there is no microphone input
+  yet.
 
 > [!NOTE]
 > **The project is under active development.** A Gateway and five speakers
@@ -97,7 +104,6 @@ system.
 > ESP32-P4 Gateway has 16 MB anyway.
 >
 > **Planned:**
-> - 🔊 **USB sound card** support.
 > - 📺 **DLNA**: play to the system from DLNA / UPnP apps, not only AirPlay.
 > - 🖥️ **A display and an enclosure for the Gateway**: the display shows
 >   what plays, its cover, the source and the controls.

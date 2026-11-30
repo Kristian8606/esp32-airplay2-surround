@@ -188,7 +188,7 @@ function portTools() {
   const b = el('button', 'btn sec', card ? 'Use the port for a USB drive' : 'Use the port as a sound card'); b.type = 'button';
   b.onclick = async () => {
     const note = card ? 'The Gateway restarts, and its USB port takes a drive again.'
-      : 'The Gateway restarts, and its USB port becomes a sound card for a computer (48 kHz): music from the computer to the speakers, and the microphone for REW.' +
+      : 'The Gateway restarts, and its USB port becomes a sound card for a computer (48 kHz): music from the computer to the speakers.' +
         ' The port\'s 5 V is the Gateway\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Gateway from that port only.';
     if (!confirm(note + ' Continue?')) return;
     try { const r = await post({ cmd: 'usb_port', mode: card ? 'drive' : 'card' }); setMsg(r.restarting ? 'Restarting into the new mode…' : 'Saved.'); }
