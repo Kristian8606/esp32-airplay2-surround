@@ -376,59 +376,123 @@ this repository, the AirPlay core included (`components/ap2_core`,
 `components/apple_clock`); the ESP-IDF component manager fetches only
 Espressif's components (mDNS, libsodium, the audio codecs and so on).
 
-**Once: ESP-IDF v6.1 and the code**
+Steps 1–3 are done once per computer, step 4 in every new terminal, steps
+5–8 once per board. Windows differs only in steps 1, 2 and 4 (see there).
 
-On Linux and macOS:
+### Step 1. Download ESP-IDF v6.1 (once)
+
+ESP-IDF is Espressif's toolkit for building ESP32 firmware. This downloads
+version 6.1 into the folder `~/esp-idf-v6.1`:
 
 ```bash
 git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1
-~/esp-idf-v6.1/install.sh esp32s3,esp32p4
-git clone https://github.com/Kristian8606/esp32-airplay2-surround.git
 ```
 
-On Windows: Espressif's installer for Windows, version v6.1
-([guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html)),
-then the same `git clone` of this repository (see the Windows note below).
+On Windows, skip steps 1 and 2: Espressif's
+[installer for Windows](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html),
+version v6.1, does both.
 
-**In every new terminal**
+### Step 2. Install ESP-IDF's tools (once)
+
+The folder from step 1 brings its own installer, `install.sh`. It downloads
+the compilers and the Python packages that ESP-IDF needs, which takes a few
+minutes. The words after it name the chips to install the compilers for:
+this project uses only the ESP32-S3 (the speakers, an S3 Gateway) and the
+ESP32-P4 (a P4 Gateway), so nothing else is downloaded.
+
+```bash
+~/esp-idf-v6.1/install.sh esp32s3,esp32p4
+```
+
+### Step 3. Download this project (once)
+
+This downloads the project into the folder `~/esp32-airplay2-surround`:
+
+```bash
+git clone https://github.com/Kristian8606/esp32-airplay2-surround.git ~/esp32-airplay2-surround
+```
+
+### Step 4. Prepare the terminal (in every new terminal)
+
+A new terminal does not know `idf.py` yet. These two lines load ESP-IDF
+into this terminal and go into the project folder:
 
 ```bash
 . ~/esp-idf-v6.1/export.sh
-cd esp32-airplay2-surround
+cd ~/esp32-airplay2-surround
 ```
 
-On Windows, the ESP-IDF terminal the installer adds.
+On Windows, open the **ESP-IDF terminal** the installer added to the Start
+menu, then `cd` into the project folder. If a command later says
+`idf.py: command not found`, this step was skipped in that terminal.
 
-**The Gateway: pick its chip, build, flash.** The firmware goes to
-`build/airplay-gateway_<version>.bin`.
+### Step 5. Choose the Gateway's chip (once)
 
-| | ESP32-S3 Gateway (N8R8) | ESP32-P4 Gateway (FireBeetle 2) | ESP32-P4 Gateway (Waveshare P4-NANO) |
-|---|---|---|---|
-| Pick the chip | nothing to do: the S3 is the default | `idf.py set-target esp32p4` (once) | `idf.py set-target esp32p4`, then in `idf.py menuconfig`: Gateway board (ESP32-P4) → Board: Waveshare ESP32-P4-NANO, and the Chip revision (once) |
-| Connect | the **UART** port | the board's **USB-C** | the board's **Type-C**, a UART |
-| Build and flash | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` |
-| First start | as usual | if the C6 does not run this project's firmware yet, the Gateway installs it over the C6's link and restarts once by itself | as the FireBeetle 2 |
+The project folder builds the Gateway. Pick the line for your board:
 
-`PORT` is `/dev/cu.usbserial-…` or `/dev/cu.usbmodem…` on a Mac,
-`/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and `COMx` on Windows. The build
-sets the console, chip revision and bootloader log that a P4 board needs by
-itself ([P4 boards](docs/install.md#p4-boards)). `menuconfig` is otherwise
-optional: the defaults work.
+- **ESP32-S3 Gateway:** nothing to do; the S3 is the default. With a 16 MB
+  board (N16R8), set the flash size and the partition table in
+  `idf.py menuconfig` first ([16 MB flash](docs/install.md#16-mb-flash)).
+- **ESP32-P4 Gateway, DFRobot FireBeetle 2:**
 
-For an **N16R8** (16 MB) S3, set the flash size and the partition table in
-`idf.py menuconfig` before the first build ([16 MB flash](docs/install.md#16-mb-flash)).
+  ```bash
+  idf.py set-target esp32p4
+  ```
 
-**The speakers** (always ESP32-S3), over each speaker's **USB** port:
+- **ESP32-P4 Gateway, Waveshare ESP32-P4-NANO:** the same `set-target`, then
+  pick the board in `idf.py menuconfig`: **Gateway board (ESP32-P4)** →
+  **Board:** Waveshare ESP32-P4-NANO, and **Chip revision** (the one on your
+  board). Save with `S`, leave with `Q`.
+
+  ```bash
+  idf.py set-target esp32p4
+  idf.py menuconfig
+  ```
+
+Everything else a P4 board needs (console, chip revision, bootloader log)
+the build sets by itself ([P4 boards](docs/install.md#p4-boards)). Other
+`menuconfig` settings are optional: the defaults work.
+
+### Step 6. Connect the Gateway and find its port (once per board)
+
+Connect the Gateway with a USB cable to this port:
+
+| ESP32-S3 Gateway | FireBeetle 2 ESP32-P4 | Waveshare ESP32-P4-NANO |
+|---|---|---|
+| the **UART** port | the **USB-C** port | the **Type-C** port (a UART) |
+
+Its name, which the next step calls `PORT`, is `/dev/cu.usbserial-…` or
+`/dev/cu.usbmodem…` on a Mac (list them with `ls /dev/cu.*`),
+`/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and `COMx` on Windows.
+
+### Step 7. Build and flash the Gateway
+
+```bash
+idf.py -p PORT build flash monitor
+```
+
+`build` compiles the firmware (the first time takes a few minutes; the file
+is `build/airplay-gateway_<version>.bin`), `flash` writes it to the board,
+`monitor` shows the board's log. Leave the log with `Ctrl+]`.
+
+A P4 Gateway whose C6 does not run this project's firmware yet installs it
+by itself on the first start and restarts once.
+
+### Step 8. Build and flash every speaker
+
+The speakers are always ESP32-S3. Their firmware is the project in the
+`speaker` folder, with its own settings; no `set-target` is needed. Connect
+a speaker by its **USB** port, then:
 
 ```bash
 cd speaker
 idf.py -p PORT build flash monitor
 ```
 
-The speaker is its own project with its own `build/` and settings: it is
-always built for the ESP32-S3, whatever chip the Gateway was set to. No
-`set-target` is needed. A speaker with a TAS5805M needs its option in
-`menuconfig` first ([TAS5805M amplifier](docs/tas5805m-amplifier.md#build-the-firmware)).
+For the next speaker, connect it and run only the `idf.py` line again. A
+speaker with a TAS5805M amplifier needs its option in `menuconfig` first
+([TAS5805M amplifier](docs/tas5805m-amplifier.md#build-the-firmware)).
+`cd ..` goes back to the Gateway.
 
 Then [First start](#first-start): Wi-Fi, names, roles. Later versions go
 over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the Gateway.

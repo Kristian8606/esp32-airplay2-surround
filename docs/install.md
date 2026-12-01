@@ -4,10 +4,26 @@
 
 ## 1. Install ESP-IDF
 
-The firmware is built with **ESP-IDF v6.1**. Follow Espressif's
-[installation guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/index.html),
-then open a terminal with the ESP-IDF environment loaded
-(`source ~/esp-idf/export.sh`, or the path where you installed it).
+The firmware is built with **ESP-IDF v6.1**. On Linux and macOS, download
+it and install its tools for the ESP32-S3 and ESP32-P4 (`install.sh` is
+ESP-IDF's own installer, in the folder the first line makes):
+
+```bash
+git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1
+~/esp-idf-v6.1/install.sh esp32s3,esp32p4
+```
+
+On Windows use Espressif's installer, version v6.1; Espressif's
+[installation guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/index.html)
+explains both ways.
+
+Then, in every new terminal, load ESP-IDF; it makes `idf.py` available:
+
+```bash
+. ~/esp-idf-v6.1/export.sh
+```
+
+On Windows, open the ESP-IDF terminal the installer adds.
 
 ## 2. Get the code
 
@@ -16,11 +32,11 @@ speaker that is its own AirPlay receiver, see
 [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).
 
 ```bash
-git clone https://github.com/Kristian8606/esp32-airplay2-surround.git
-cd esp32-airplay2-surround
+git clone https://github.com/Kristian8606/esp32-airplay2-surround.git ~/esp32-airplay2-surround
+cd ~/esp32-airplay2-surround
 ```
 
-## 3. Two projects, one code
+## 3. Two projects, one codebase
 
 | Folder | Builds | Firmware file |
 |---|---|---|
