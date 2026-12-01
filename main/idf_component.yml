@@ -27,6 +27,12 @@ dependencies:
     version: "1.3.0"
     rules:
       - if: "$CONFIG{GATEWAY_USB_PLAYER_USB_COMPONENTS} == True"
+  # The ES8311 calibration microphone (the Waveshare ESP32-P4-NANO's,
+  # CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311): fetched only with it.
+  espressif/esp_codec_dev:
+    version: "1.6.2"
+    rules:
+      - if: "$CONFIG{AIRPLAY_SURROUND_CAL_MIC_ES8311_COMPONENTS} == True"
   # The USB sound card (CONFIG_GATEWAY_USB_AUDIO): TinyUSB, with its audio
   # class switched on by main/usb_audio/gw_tusb_config.h.
   espressif/esp_tinyusb:

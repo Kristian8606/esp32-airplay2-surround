@@ -1,13 +1,14 @@
-# ESP32-P4 Gateway (FireBeetle 2 ESP32-P4, DFR1172): applied after
-# sdkconfig.defaults when the target is esp32p4 (ESP-IDF adds
-# <defaults file>.<target> by itself). The speakers stay S3 and never read
-# this file. Board values: docs/p4-gateway-bringup.md (0.1).
+# ESP32-P4 Gateway: applied after sdkconfig.defaults when the target is
+# esp32p4 (ESP-IDF adds <defaults file>.<target> by itself). The speakers
+# stay S3 and never read this file. The board (menuconfig: Gateway board)
+# picks the rest: the FireBeetle 2 (docs/p4-gateway-bringup.md, 0.1) or the
+# Waveshare ESP32-P4-NANO.
 
-# The board's P4 is revision v1.3. IDF v6.1 builds for v3.x by default; v1.x
-# needs this pair (CPU then at most 360 MHz, PSRAM at most 200 MHz).
-CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+# The chip revision: menuconfig "ESP32-P4 chip revision" selects
+# ESP32P4_SELECTS_REV_LESS_V3 for v1.x (the FireBeetle 2's v1.3, CPU then at
+# most 360 MHz); the lowest v1 revision is set here and counts only then.
+# For v3.x ESP-IDF's defaults stay (400 MHz).
 CONFIG_ESP32P4_REV_MIN_100=y
-CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_360=y
 
 # 16 MB flash, 32 MB PSRAM.
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y

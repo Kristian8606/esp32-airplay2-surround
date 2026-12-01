@@ -19,37 +19,82 @@ menu "Surround Build Role"
     endchoice
 
     choice AIRPLAY_GATEWAY_BOARD
-        prompt "Gateway board"
-        depends on AIRPLAY_ROLE_GATEWAY
-        default AIRPLAY_GW_BOARD_S3_DEVKIT if IDF_TARGET_ESP32S3
-        default AIRPLAY_GW_BOARD_FIREBEETLE_P4 if IDF_TARGET_ESP32P4
-        default AIRPLAY_GW_BOARD_CUSTOM
+        prompt "Gateway board (ESP32-P4)"
+        depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
+        default AIRPLAY_GW_BOARD_FIREBEETLE_P4
         help
-            The board the Gateway runs on; it sets the default pins below
-            (they can still be changed one by one). Only the boards of the
-            current target are listed (idf.py set-target esp32s3 or
-            esp32p4). Custom keeps the defaults of the target's board.
-        config AIRPLAY_GW_BOARD_S3_DEVKIT
-            bool "ESP32-S3 DevKit N8R8 or N16R8"
-            depends on IDF_TARGET_ESP32S3
+            The ESP32-P4 board the Gateway runs on. A listed board fixes the
+            pins of what is on the board (the time pulse from the C6, the
+            board's microphone) and picks the microphone; Custom shows every
+            pin to set by hand. An S3 Gateway has no board menu: its pins are
+            set one by one as before.
+
+            A board other than the FireBeetle 2 is best set up from a fresh
+            configuration in one go (docs/install.md):
+            idf.py -D AIRPLAY_BOARD=waveshare_p4_nano set-target esp32p4
+            Chosen here instead, also set the chip revision below and the
+            console (Component config -> ESP-STDIO): the build stops with a
+            message while they do not fit the board.
         config AIRPLAY_GW_BOARD_FIREBEETLE_P4
-            bool "DFRobot FireBeetle 2 ESP32-P4 (Wi-Fi through its ESP32-C6)"
-            depends on IDF_TARGET_ESP32P4
+            bool "DFRobot FireBeetle 2 ESP32-P4 (DFR1172)"
+            help
+                Wi-Fi through its ESP32-C6 (SDIO, the time pulse on GPIO6),
+                the PDM microphone on the board (CLK 12, DATA 9), the console
+                on the board's USB-C (USB-Serial/JTAG).
+        config AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+            bool "Waveshare ESP32-P4-NANO"
+            help
+                Wi-Fi through its ESP32-C6-MINI-1, wired as on the FireBeetle
+                (SDIO 18, 19, 14-17, C6 reset 54, the time pulse on GPIO6).
+                The microphone goes through the board's ES8311 codec (I2S
+                MCLK 13, SCLK 12, LRCK 10, ASDOUT 11; I2C SDA 7, SCL 8). The
+                console is on the Type-C port, a UART (CH343). The Ethernet
+                port is not used yet.
         config AIRPLAY_GW_BOARD_CUSTOM
             bool "Custom"
+            help
+                Any other ESP32-P4 board with an ESP32-C6 on SDIO. Every pin
+                below is shown; set the ESP-Hosted SDIO pins under Component
+                config -> ESP-Hosted config ("No specific PCB board").
+    endchoice
+
+    choice AIRPLAY_P4_CHIP_REV
+        prompt "ESP32-P4 chip revision"
+        depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
+        default AIRPLAY_P4_REV_V1 if AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        default AIRPLAY_P4_REV_V3
+        help
+            One build runs on one family only: v1.x and v3.x differ in
+            hardware, and the bootloader refuses the other. The chip's
+            revision is in the boot log ("chip revision: v1.3") and on
+            esptool.py chip_id. The FireBeetle 2 has v1.3.
+        config AIRPLAY_P4_REV_V1
+            bool "v1.x (up to v1.99; CPU 360 MHz)"
+            select ESP32P4_SELECTS_REV_LESS_V3
+        config AIRPLAY_P4_REV_V3
+            bool "v3.0 or newer (CPU 400 MHz)"
+            help
+                If an earlier configuration had v1.x, also turn off
+                Component config -> Hardware Settings -> Chip revision ->
+                "Select ESP32-P4 revisions <3.0": the build stops with a
+                message until both agree. A v3.x bootloader logging at Info
+                is too large for the 24 KiB before the partition table:
+                Bootloader config -> Bootloader log verbosity -> Warning
+                (the board files in boards/ set it; the build says so too).
     endchoice
 
     config AIRPLAY_GW_TIME_PULSE_GPIO
-        int "Time pulse from the C6 (P4 GPIO)"
+        int "Time pulse from the C6 (P4 GPIO)" if AIRPLAY_GW_BOARD_CUSTOM
         default 6
         range 0 SOC_GPIO_IN_RANGE_MAX
         depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
         help
             The line on which the C6 co-processor sends its time pulse
-            (the WAKEUP line of ESP-Hosted; 6 on the FireBeetle 2). The C6
-            side is GW_C6_WAKEUP_GPIO of the C6 firmware (coprocessor/c6,
-            default 2); a board that uses another C6 pin needs that firmware
-            rebuilt (coprocessor/c6/update_prebuilt.sh).
+            (the WAKEUP line of ESP-Hosted; 6 on the FireBeetle 2 and the
+            Waveshare ESP32-P4-NANO). The C6 side is GW_C6_WAKEUP_GPIO of
+            the C6 firmware (coprocessor/c6, default 2); a board that uses
+            another C6 pin needs that firmware rebuilt
+            (coprocessor/c6/update_prebuilt.sh).
 
     # The size of the Gateway relay ring and the capacity advertised in
     # AirPlay SETUP can be varied independently during buffering tests.
@@ -108,14 +153,16 @@ menu "Surround Build Role"
             measures every speaker's travel time and level from test chirps
             and suggests each speaker's delay and level (speakers page, Room
             calibration). The microphone runs only during a measurement;
-            without one the page says there is no signal. Either an INMP441
-            on I2S, or a PDM microphone such as the one on the FireBeetle 2
-            ESP32-P4 board.
+            without one the page says there is no signal. An INMP441 on I2S,
+            a PDM microphone such as the one on the FireBeetle 2 ESP32-P4,
+            or an ES8311 codec's microphone such as the one on the Waveshare
+            ESP32-P4-NANO.
 
     choice AIRPLAY_SURROUND_CAL_MIC_TYPE
         prompt "Calibration microphone type"
         depends on AIRPLAY_SURROUND_CAL_MIC
         default AIRPLAY_SURROUND_CAL_MIC_PDM if AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        default AIRPLAY_SURROUND_CAL_MIC_ES8311 if AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
         default AIRPLAY_SURROUND_CAL_MIC_INMP441
         config AIRPLAY_SURROUND_CAL_MIC_INMP441
             bool "INMP441 on I2S (SCK, WS, SD)"
@@ -129,19 +176,83 @@ menu "Surround Build Role"
                 A PDM MEMS microphone, read through the I2S PDM-to-PCM filter
                 (16-bit PCM). The FireBeetle 2 ESP32-P4 has one on the board:
                 CLK GPIO12, DATA GPIO9 (DFRobot wiki).
+        config AIRPLAY_SURROUND_CAL_MIC_ES8311
+            bool "ES8311 codec's microphone (I2S + I2C): the Waveshare P4-NANO's"
+            select AIRPLAY_SURROUND_CAL_MIC_ES8311_COMPONENTS
+            help
+                An analog microphone on an ES8311 codec: the Gateway sets the
+                codec up over I2C (esp_codec_dev) and reads its ADC over I2S
+                at 48 kHz / 16 bit, the Gateway giving the clocks (MCLK 256 x
+                48 kHz). The Waveshare ESP32-P4-NANO has one on the board.
     endchoice
 
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_COMPONENTS
+        bool "Fetch esp_codec_dev (the ES8311 microphone turns this on)"
+        default n
+        help
+            espressif/esp_codec_dev for the ES8311 (main/idf_component.yml).
+            Like the USB components, it has a prompt because the component
+            manager reads only options that are always in sdkconfig; the
+            ES8311 microphone selects it. Leave it to that.
+
     config AIRPLAY_SURROUND_CAL_MIC_PDM_CLK_GPIO
-        int "PDM microphone CLK GPIO"
+        int "PDM microphone CLK GPIO" if !AIRPLAY_GW_BOARD_FIREBEETLE_P4
         default 12
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_PDM
 
     config AIRPLAY_SURROUND_CAL_MIC_PDM_DATA_GPIO
-        int "PDM microphone DATA GPIO"
+        int "PDM microphone DATA GPIO" if !AIRPLAY_GW_BOARD_FIREBEETLE_P4
         default 9
         range 0 SOC_GPIO_IN_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_PDM
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_MCLK_GPIO
+        int "ES8311 MCLK GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 13
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_SCLK_GPIO
+        int "ES8311 SCLK (bit clock) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 12
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_LRCK_GPIO
+        int "ES8311 LRCK (word clock) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 10
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_ASDOUT_GPIO
+        int "ES8311 ASDOUT (the codec's ADC data) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 11
+        range 0 SOC_GPIO_IN_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_SDA_GPIO
+        int "ES8311 I2C SDA GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 7
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_SCL_GPIO
+        int "ES8311 I2C SCL GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default 8
+        range 0 SOC_GPIO_OUT_RANGE_MAX
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+
+    config AIRPLAY_SURROUND_CAL_MIC_ES8311_GAIN_DB
+        int "ES8311 microphone gain (dB)"
+        default 24
+        range 0 42
+        depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
+        help
+            The codec's microphone preamplifier, 0 to 42 dB in steps of 6
+            (rounded down). Room calibration measures relative times and
+            levels; raise it if the page reports no signal, lower it if the
+            test chirps clip.
 
     config AIRPLAY_SURROUND_CAL_MIC_SCK_GPIO
         int "Calibration microphone SCK GPIO"
@@ -673,7 +784,7 @@ endmenu
 menu "RGB Audio/VU LED"
     config ENABLE_RGB_AUDIO_LED
         bool "Enable WS2812 RGB audio/VU LED"
-        default n if AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        default n if AIRPLAY_GW_BOARD_FIREBEETLE_P4 || AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
         default y
         help
             One WS2812 RGB LED shows the AirPlay state and, while playing, a
@@ -797,7 +908,9 @@ menu "USB Player (experimental)"
             at 48 kHz, stereo out to the speakers. The port is one or the other: the
             player page switches it and the Gateway restarts into it. The
             drive stays the default. On an S3 whose 5 V pad feeds the
-            port, connect the computer through a USB power blocker.
+            port, and on the Waveshare ESP32-P4-NANO, whose USB-A port always
+            gives 5 V, connect the computer through a USB power blocker (a
+            cable or adapter without VBUS).
 
     config GATEWAY_USB_AUDIO_COMPONENTS
         bool "Fetch TinyUSB (the USB sound card turns this on)"

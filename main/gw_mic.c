@@ -11,6 +11,11 @@
 #include "driver/i2s_pdm.h"
 #include "soc/soc_caps.h"
 #endif
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+#include "driver/i2c_master.h"
+#include "es8311_codec.h"
+#include "esp_codec_dev_defaults.h"
+#endif
 #include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -21,7 +26,14 @@
 static const char *TAG = "gw_mic";
 
 #define MIC_DMA_DESC      6U
-#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM
+/* 16-bit samples from the PDM-to-PCM filter or the ES8311's ADC; 24 bits in
+ * a 32-bit slot from the INMP441. */
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM || CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+#define MIC_16BIT 1
+#else
+#define MIC_16BIT 0
+#endif
+#if MIC_16BIT
 /* 16-bit frames: the driver wants DMA buffers in multiples of 64 bytes. */
 #define MIC_DMA_FRAMES    256U  /* 5.3 ms per DMA buffer */
 #else
@@ -32,8 +44,8 @@ static const char *TAG = "gw_mic";
 #define MIC_TASK_STACK    3072U
 #define MIC_TASK_PRIORITY 6
 /* INMP441: 24 bits in a 32-bit I2S slot. PDM: 16-bit PCM from the I2S
- * PDM-to-PCM filter (the only width it gives). */
-#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM
+ * PDM-to-PCM filter (the only width it gives). ES8311: its ADC at 16 bits. */
+#if MIC_16BIT
 typedef int16_t mic_raw_t;
 #else
 typedef int32_t mic_raw_t;
@@ -93,7 +105,7 @@ static void reader_task(void *arg) {
     if (err != ESP_OK && err != ESP_ERR_TIMEOUT) continue;
     const uint32_t n = (uint32_t)(got / sizeof(mic_raw_t));
     for (uint32_t i = 0; i < n && s_count < s_capacity; ++i) {
-#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM
+#if MIC_16BIT
       s_samples[s_count++] = chunk[i];
 #else
       /* INMP441: 24 bits in a 32-bit slot, rounded to signed 16 bits. */
@@ -135,6 +147,80 @@ static void fit_line(void) {
   s_b_us = b;
   s_line_valid = b > 0.0;
 }
+
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+/* The ES8311 over I2C (esp_codec_dev): set up once, then started for each
+ * recording once the I2S clocks run (it takes MCLK from the Gateway) and
+ * suspended after it. */
+static i2c_master_bus_handle_t s_i2c;
+static const audio_codec_if_t *s_codec;
+
+static esp_err_t codec_open(void) {
+  if (s_codec) return ESP_OK;
+  if (!s_i2c) {
+    const i2c_master_bus_config_t bus = {
+        .i2c_port = -1,
+        .sda_io_num = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_SDA_GPIO,
+        .scl_io_num = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_SCL_GPIO,
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    const esp_err_t err = i2c_new_master_bus(&bus, &s_i2c);
+    if (err != ESP_OK) {
+      ESP_LOGE(TAG, "ES8311: I2C bus failed: %s", esp_err_to_name(err));
+      return err;
+    }
+  }
+  audio_codec_i2c_cfg_t i2c_cfg = {
+      .port = 0,
+      .addr = ES8311_CODEC_DEFAULT_ADDR,
+      .bus_handle = s_i2c,
+  };
+  const audio_codec_ctrl_if_t *ctrl = audio_codec_new_i2c_ctrl(&i2c_cfg);
+  const audio_codec_gpio_if_t *gpio = audio_codec_new_gpio();
+  if (!ctrl || !gpio) return ESP_ERR_NO_MEM;
+  es8311_codec_cfg_t cfg = {
+      .ctrl_if = ctrl,
+      .gpio_if = gpio,
+      .codec_mode = ESP_CODEC_DEV_WORK_MODE_ADC,
+      .pa_pin = -1,          /* the board's speaker amplifier stays off */
+      .master_mode = false,  /* the Gateway gives MCLK, SCLK and LRCK */
+      .use_mclk = true,
+      .digital_mic = false,  /* an analog microphone on MIC1P/N */
+      .no_dac_ref = true,    /* nothing of the DAC in the right slot */
+  };
+  s_codec = es8311_codec_new(&cfg);
+  if (!s_codec) {
+    ESP_LOGE(TAG, "ES8311 not found at I2C 0x%02x (SDA %d, SCL %d)",
+             ES8311_CODEC_DEFAULT_ADDR >> 1, CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_SDA_GPIO,
+             CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_SCL_GPIO);
+    return ESP_ERR_NOT_FOUND;
+  }
+  return ESP_OK;
+}
+
+/* After the I2S channel runs: the sample format, then the ADC on. */
+static esp_err_t codec_start(void) {
+  esp_codec_dev_sample_info_t fs = {
+      .bits_per_sample = 16,
+      .channel = 1,
+      .channel_mask = 0,
+      .sample_rate = GW_MIC_RATE_HZ,
+      .mclk_multiple = 256,
+  };
+  if (s_codec->set_fs(s_codec, &fs) != ESP_CODEC_DEV_OK ||
+      s_codec->enable(s_codec, true) != ESP_CODEC_DEV_OK) {
+    ESP_LOGE(TAG, "ES8311: start failed");
+    return ESP_FAIL;
+  }
+  if (s_codec->set_mic_gain(s_codec, (float)CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_GAIN_DB) !=
+      ESP_CODEC_DEV_OK) {
+    ESP_LOGW(TAG, "ES8311: microphone gain not set");
+  }
+  return ESP_OK;
+}
+#endif
 
 esp_err_t gw_mic_start(uint32_t min_seconds, uint32_t max_seconds) {
   if (s_running || s_task) return ESP_ERR_INVALID_STATE;
@@ -185,6 +271,12 @@ esp_err_t gw_mic_start(uint32_t min_seconds, uint32_t max_seconds) {
   s_overflows = 0;
   s_line_valid = false;
 
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+  {
+    const esp_err_t cerr = codec_open();
+    if (cerr != ESP_OK) return cerr;
+  }
+#endif
 #if CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM
   /* PDM RX is on I2S0 only. */
   i2s_chan_config_t chan = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
@@ -214,6 +306,26 @@ esp_err_t gw_mic_start(uint32_t min_seconds, uint32_t max_seconds) {
   const i2s_event_callbacks_t cbs = {.on_recv = on_recv,
                                      .on_recv_q_ovf = on_recv_q_ovf};
   err = i2s_channel_init_pdm_rx_mode(s_rx, &pdm);
+#elif CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+  /* The ES8311's ADC in I2S (Philips) format, 16 bits, the microphone in
+   * the left slot; MCLK 256 x 48 kHz for the codec. */
+  i2s_std_config_t std = {
+      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(GW_MIC_RATE_HZ),
+      .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT,
+                                                      I2S_SLOT_MODE_MONO),
+      .gpio_cfg = {
+          .mclk = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_MCLK_GPIO,
+          .bclk = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_SCLK_GPIO,
+          .ws = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_LRCK_GPIO,
+          .dout = I2S_GPIO_UNUSED,
+          .din = CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311_ASDOUT_GPIO,
+      },
+  };
+  std.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+  std.slot_cfg.slot_mask = I2S_STD_SLOT_LEFT;
+  const i2s_event_callbacks_t cbs = {.on_recv = on_recv,
+                                     .on_recv_q_ovf = on_recv_q_ovf};
+  err = i2s_channel_init_std_mode(s_rx, &std);
 #else
   i2s_std_config_t std = {
       .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(GW_MIC_RATE_HZ),
@@ -234,6 +346,9 @@ esp_err_t gw_mic_start(uint32_t min_seconds, uint32_t max_seconds) {
 #endif
   if (err == ESP_OK) err = i2s_channel_register_event_callback(s_rx, &cbs, NULL);
   if (err == ESP_OK) err = i2s_channel_enable(s_rx);
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+  if (err == ESP_OK) err = codec_start();
+#endif
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "microphone start failed: %s", esp_err_to_name(err));
     i2s_del_channel(s_rx);
@@ -264,6 +379,9 @@ void gw_mic_stop(void) {
     }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
+#if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+  if (s_codec) (void)s_codec->enable(s_codec, false);
+#endif
   i2s_channel_disable(s_rx);
   i2s_del_channel(s_rx);
   s_rx = NULL;

@@ -58,7 +58,7 @@ idf_component_register(
     SRCS ${AIRPLAY_COMMON_SRCS} ${GATEWAY_SRCS}
     INCLUDE_DIRS "." ${AIRPLAY_COMMON_INCLUDE_DIRS}
     PRIV_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/../common/gw_c6"
-    PRIV_REQUIRES ${AIRPLAY_COMMON_PRIV_REQUIRES} esp_driver_i2s esp_partition
+    PRIV_REQUIRES ${AIRPLAY_COMMON_PRIV_REQUIRES} esp_driver_i2s esp_driver_i2c esp_partition
         ap2_core esp_driver_gptimer esp_http_client mbedtls ${GATEWAY_TARGET_REQUIRES}
 )
 

@@ -120,6 +120,6 @@ direct_dependencies:
 - espressif/usb
 - espressif/usb_host_msc
 - idf
-manifest_hash: 2f9e989372fced840452d821a5397a3ed8f564c866b8173fc14b43a7d673acc4
+manifest_hash: 33f68c1b3c89a0f91d57cfc3923e0d080311c87349252724a7617e1d6cebda35
 target: esp32s3
 version: 3.0.0

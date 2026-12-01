@@ -100,6 +100,7 @@ flash size in menuconfig.
 | ESP32-S3 N8R8 (8 MB flash, 8 MB PSRAM), the smallest supported | `esp32s3`, the default | the default |
 | ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) | `esp32s3` | [16 MB flash](#16-mb-flash) |
 | DFRobot FireBeetle 2 ESP32-P4 with its ESP32-C6, Gateway only | `esp32p4` | set by the target: 16 MB, `partitions_esp32p4.csv` |
+| Waveshare ESP32-P4-NANO with its ESP32-C6, Gateway only (new, not yet tested on the board) | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
 
 ```bash
 idf.py set-target esp32p4
@@ -111,6 +112,55 @@ the C6, the board's pins, an 8 MiB relay buffer; see
 [bring-up](p4-gateway-bringup.md)). It starts the settings again from
 the defaults: what you changed in menuconfig is kept only in `sdkconfig.old`.
 Either chip builds into the same `build/` folder.
+
+### P4 boards
+
+On an ESP32-P4 Gateway, menuconfig (Surround Build Role) has two more
+choices:
+
+- **Gateway board:**
+  - **DFRobot FireBeetle 2 ESP32-P4**, the default;
+  - **Waveshare ESP32-P4-NANO**;
+  - **Custom**, for any other P4 board with an ESP32-C6 on SDIO.
+
+  A listed board fixes what is on it (the time pulse from the C6 on GPIO6,
+  its microphone and the microphone's pins) and picks its microphone. Custom
+  shows every pin. Every microphone type can be chosen on every board.
+- **ESP32-P4 chip revision:** v1.x or v3.0 and newer. One build runs on one
+  family only. The boot log tells which one a board has (`Chip rev: v1.3`).
+  The FireBeetle 2 has v1.3. Waveshare boards come with either.
+
+An S3 Gateway has no board menu.
+
+A board other than the FireBeetle 2 is best set up from a fresh
+configuration, with its file in `boards/`:
+
+```bash
+idf.py -D AIRPLAY_BOARD=waveshare_p4_nano set-target esp32p4
+idf.py -p PORT build flash monitor
+```
+
+For the Waveshare ESP32-P4-NANO this sets:
+
+- the board;
+- chip revision v3.x;
+- the console on its Type-C port, which is a UART (CH343), with the P4's
+  USB-Serial/JTAG as a second output;
+- the bootloader log at Warning: a v3.x bootloader at Info does not fit in
+  front of the partition table.
+
+Its microphone is the board's ES8311 codec (I2C SDA 7, SCL 8; I2S MCLK 13,
+SCLK 12, LRCK 10, ASDOUT 11; gain in menuconfig).
+
+A board with a v1.x chip: choose v1.x under ESP32-P4 chip revision.
+
+If the board is changed in menuconfig instead, ESP-IDF keeps its own
+settings from before (chip revision, console, bootloader log). The build
+then stops with a message that says what to change.
+
+On the Waveshare ESP32-P4-NANO the USB-A port always gives 5 V. The USB
+sound card needs a computer connected through a USB power blocker (a cable
+or adapter without VBUS). The Ethernet port is not used yet.
 
 ## 5. Build and flash
 

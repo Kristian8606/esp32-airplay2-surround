@@ -1,0 +1,16 @@
+# Waveshare ESP32-P4-NANO as the Gateway, for a fresh configuration:
+# idf.py -D AIRPLAY_BOARD=waveshare_p4_nano set-target esp32p4
+# Its P4 is v3.x (a v1.x board: menuconfig "ESP32-P4 chip revision"). The
+# Type-C port is a UART (CH343): the console on UART0 at 115200, with the
+# P4's USB-Serial/JTAG as the secondary output. The microphone is the
+# board's ES8311 (the board's choice in menuconfig).
+CONFIG_AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO=y
+CONFIG_AIRPLAY_P4_REV_V3=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
+# A v3.x bootloader logging at Info does not fit the 24 KiB before the
+# partition table (0x8000; nvs starts at 0x9000): Warning. The application
+# still logs the chip revision.
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
