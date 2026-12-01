@@ -20,6 +20,8 @@ chip, two channels, up to 2 × 23 W (or 1 × 45 W in PBTL), no DAC.
 - [Faults](#faults)
 - [Troubleshooting](#troubleshooting)
 - [Safety](#safety)
+- [The board it was tested on](#the-board-it-was-tested-on)
+- [Sources](#sources)
 
 ## What the TAS5805M does here
 
@@ -144,12 +146,19 @@ admin password, when one is set.
 | **Advanced → PVDD of this board** | when your supply is not what the build says, enter it and **Save PVDD**: 100 % is worked out again. **Build value** goes back to the `menuconfig` value. |
 
 When the TAS does not answer, or a fault keeps it silent, the card turns
-**red** and says why, and the speaker's tile on the Gateway does too.
+**red** and says why, and the speaker's tile on the Gateway does too:
+**Amplifier problem: the speaker is silent**, with a **Set amplifier** link
+to this card.
+
+<p align="center"><a href="../images/gateway-amp-problem.png"><img src="../images/gateway-amp-problem.png" alt="A speaker's tile on the Gateway's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a></p>
 
 ## Choosing the level
 
 **100 %** is the loudest clean output the supply allows. At 12 V that is
-−8 dB: 11.7 V peak, 8.6 W into 8 Ω. Louder than that would only clip.
+−8 dB: 11.7 V peak, 8.6 W into 8 Ω. Louder than that would only clip. It
+is worked out from PVDD: `20·log10(PVDD / 29.5 V)`, rounded down to a 0.5 dB
+step (at 12 V −7.8, so −8.0 dB). The power shown is what that voltage gives
+into the impedance, not what the board can deliver.
 
 | Level | 12 V supply | Into 8 Ω |
 |---|---|---|
@@ -220,5 +229,36 @@ fault.
   on before a tweeter is connected.
 - PVDD at most 26.4 V.
 
-The board it was tested on, the registers and the datasheet sections the
-driver follows: [docs/tas5805m.md](tas5805m.md).
+## The board it was tested on
+
+A TAS5805M board built after the datasheet's typical application (no ESP32
+on it), driven by the speaker's ESP32-S3:
+
+| | |
+|---|---|
+| PVDD | 12 V (the build's default `CONFIG_SPK_TAS5805M_PVDD_MV` 12000) |
+| Speakers | 8 Ω, woofer + tweeter: BTL, the speaker's Bi-amp mode |
+| Output filter | an LC filter, 10 µH inductors: the TAS's default modulation (BD) fits it |
+| I2C address | 0x2D (15 kΩ on ADR/FAULT to DVDD) |
+| PDN | a 10 kΩ pull-down: the TAS stays off while the ESP boots and through a reset |
+| I2C pull-ups | none on the board: it runs on the ESP's internal ones at 50 kHz; 4.7 kΩ external ones are the proper fix |
+| PBTL | possible with solder bridges on the board; left open for BTL |
+
+Two things the speaker does because of how the chip works:
+
+- **PDN low clears every TAS register**, so after every power-up of the TAS
+  the speaker writes its whole configuration again.
+- **BTL or PBTL is fixed by the board.** Software can only match it, which
+  is why the card asks whether the outputs are wired in parallel before it
+  switches to PBTL.
+
+## Sources
+
+The driver follows TI's documents only:
+
+- [SLASEH5D, TAS5805M datasheet](https://www.ti.com/lit/ds/symlink/tas5805m.pdf);
+- [SLOA263, TAS5805M process flows](https://www.ti.com/lit/an/sloa263/sloa263.pdf).
+
+After start-up the speaker switches ADR/FAULT to its FAULTZ output (datasheet
+7.6.1.24/25), which goes low on a fault. The die ID (register 0x67, 7.6.1.27)
+is only logged: the datasheet does not give its value.

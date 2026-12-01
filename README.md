@@ -25,69 +25,76 @@ the Wi-Fi access point itself, so they play each sample at the same moment.
 No cables between the speakers, no AV receiver, one web page for the whole
 system.
 
-- 🎬 **5.1 and 7.1 AAC** (Apple Music Dolby Atmos, films and series from the
-  Apple TV apps).
-- 🎵 **Stereo** too: ALAC 44.1 kHz/16-bit and **lossless 48 kHz/24-bit**, AAC
-  44.1 / 48 kHz, from any AirPlay 2 sender. A stereo song plays on the front
-  pair and the subwoofer, as on an AV receiver.
+**Surround and sync**
+
+- 🎬 **5.1 and 7.1 AAC** from an Apple TV: Apple Music Dolby Atmos, films and
+  series from the Apple TV apps.
+- 🎵 **Stereo** from any AirPlay 2 sender: ALAC 44.1 kHz/16-bit and
+  **lossless 48 kHz/24-bit**, AAC 44.1 / 48 kHz. A stereo song plays on the
+  front pair and the subwoofer, as on an AV receiver.
 - 📡 **One AirPlay target.** You pick the Gateway, not eight speakers. Pairing,
   RTSP and the Apple TV's clock are handled once, by the Gateway.
-- 🏠 **Apple Home (HomeKit)** pairing, artwork, playback and volume controls
-  for the whole surround system as one speaker.
 - ⏱️ **Microsecond clock alignment** between speakers through the access
   point's beacon timer (TSF). No extra hardware, no cables.
-- 🎤 **Room calibration** with an optional INMP441 microphone on the
-  Gateway (or the ESP32-P4 board's own microphone): distance, delay and
-  level of every speaker measured from your seat, applied with one click.
-- 📈 **Room EQ** with the same microphone, as REW works: REW's sweep,
-  level and Check levels, REW's graph and smoothing, its target types and
-  filters, each speaker corrected from your seat. A bi-amp speaker gets its
-  woofer and tweeter aligned (delay and polarity), and every correction is
-  checked by measuring it again.
-- 📐 **Set up with REW**: REW on a Mac measures through AirPlay while only
-  the speaker or driver you click plays, and its filters go straight to
-  that speaker ([Set up with REW](docs/calibration.md#set-up-with-rew)).
-- 📻 **Web radio** on the Gateway: stations of your country, a search, your
-  favourites or any stream address (MP3 or AAC over HTTP / HTTPS), played on
-  all speakers like an AirPlay stream. AirPlay always takes over.
-- 💾 **USB player** on the Gateway (experimental): FLAC,
-  WAV, ALAC, AAC and MP3 from a USB drive, **bit for bit** to the speakers,
-  5.1 / 7.1 files each channel on its own speaker, gapless, with tags,
-  covers and m3u playlists ([USB player](docs/usb-player.md#usb-player-experimental)).
-- 🔊 **TAS5805M amplifier** on a speaker: TI's digital class-D amplifier
-  (up to 2 × 23 W) on the speaker's I2S and I2C, a menuconfig option. The
-  speaker finds it, starts it and plays; its own page has an Amplifier card
-  with a level setting like an amplifier's level pot, BTL (woofer +
-  tweeter) or PBTL (subwoofer), its state and its faults, and the Gateway
-  marks a speaker whose amplifier is silent
-  ([TAS5805M amplifier](docs/tas5805m-amplifier.md)).
-- 🎛️ **One page for all speakers**: role, level and delay of every speaker,
-  and a live view of what each one plays. Each speaker keeps its own
-  2 × 24-band parametric EQ, mono or **bi-amp** (woofer + tweeter through a
-  Linkwitz-Riley crossover), loudness and latency settings.
 - 🔀 **Format changes on the fly**: the Apple TV can switch between stereo and
   surround from track to track; the speakers follow without reconnecting.
 - ⚡ About **a third of one CPU core** per speaker for 7.1, thanks to a patched
   Fraunhofer FDK AAC decoder that synthesises just one channel.
+
+**More sources**
+
+- 🏠 **Apple Home (HomeKit)**: artwork, playback and volume for the whole
+  system as one speaker ([Apple Home](#apple-home-homekit)).
+- 📻 **Web radio** on the Gateway: stations of your country, a search, your
+  favourites or any stream address (MP3 or AAC over HTTP / HTTPS), played on
+  all speakers like an AirPlay stream. AirPlay always takes over.
+- 💾 **USB player** (experimental): FLAC, WAV, ALAC, AAC and MP3 from a USB
+  drive, **bit for bit** to the speakers, 5.1 / 7.1 files each channel on its
+  own speaker, gapless, with tags, covers and m3u playlists
+  ([USB player](docs/usb-player.md#usb-player-experimental)).
+- 🧪 **USB sound card** (experimental): the Gateway's USB port becomes a sound
+  card for a computer, stereo at 48 kHz, about 2 s behind. Tested only on an
+  ESP32-P4 with macOS; no microphone input yet.
+
+**Tuning the room**
+
+- 🎛️ **One page for all speakers**: role, level and delay of every speaker,
+  and a live view of what each one plays. Each speaker keeps its own
+  2 × 24-band parametric EQ, mono or **bi-amp** (woofer + tweeter through a
+  Linkwitz-Riley crossover), loudness and latency settings.
+- 🎤 **Room calibration** with an INMP441 microphone on the Gateway (or the
+  ESP32-P4 board's own): distance, delay and level of every speaker measured
+  from your seat, applied with one click.
+- 📈 **Room EQ** with the same microphone, as REW works: its sweep, graph,
+  smoothing, target types and filters, each speaker corrected from your seat
+  and checked by measuring it again; a bi-amp speaker gets its woofer and
+  tweeter aligned.
+- 📐 **Set up with REW**: REW on a Mac measures through AirPlay while only
+  the speaker or driver you click plays, and its filters go straight to that
+  speaker ([Set up with REW](docs/calibration.md#set-up-with-rew)).
+
+**Hardware**
+
+- 🚀 **ESP32-S3 or ESP32-P4 Gateway, one code**: an ESP32-S3, the same board
+  as the speakers, or an ESP32-P4, which does the most: twice the relay
+  buffer, a fast USB port, quick cover thumbnails and a microphone on the
+  board ([S3 or P4](#esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
+  FireBeetle 2 ESP32-P4**, the **Waveshare ESP32-P4-NANO** or a custom one,
+  picked in menuconfig ([P4 boards](docs/install.md#p4-boards)).
+- 🔌 **Any amplifier on a speaker**: a MAX98357A, or a DAC with any analogue
+  amplifier ([Speaker wiring](docs/hardware.md)).
+- 🔊 **TAS5805M amplifier** on a speaker: TI's digital class-D amplifier, up
+  to 2 × 23 W or 1 × 45 W, set up and watched over I2C, with an Amplifier
+  card for its level, BTL or PBTL and its faults
+  ([TAS5805M amplifier](docs/tas5805m-amplifier.md)).
 - 🔗 **Speakers belong to the system**: a speaker is not an AirPlay
   receiver of its own and never shows up on an iPhone; it just follows the
   Gateway. (For a speaker that is its own AirPlay receiver, see
   [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).)
-- 🚀 **ESP32-S3 or ESP32-P4 Gateway, one code**: an ESP32-S3, the same
-  board as the speakers, or an ESP32-P4, which does the most: twice the
-  relay buffer, a fast USB port for heavy 5.1 / 7.1 WAV files, quick cover
-  thumbnails and a microphone on the board
-  ([S3 or P4](#esp32-s3-or-esp32-p4)). The chip is picked with
-  `idf.py set-target`. P4 boards: the **DFRobot FireBeetle 2 ESP32-P4**, the
-  **Waveshare ESP32-P4-NANO**, or a custom one
-  ([P4 boards](docs/install.md#p4-boards)).
-- 🧪 **USB sound card (experimental)**: the Gateway's USB port can be a
-  sound card for a computer instead of the drive (the Music library's
-  **Use the port as a sound card**; the Gateway restarts into it). What the
-  computer plays goes to all speakers, stereo at 48 kHz, with the computer's
-  volume, about 2 s behind. Tested only on an ESP32-P4 with macOS; Windows,
-  Linux and the S3 Gateway are untested, and there is no microphone input
-  yet.
+
+**Planned:** 📺 **DLNA** (play from DLNA / UPnP apps, not only AirPlay) and
+🖥️ **a display and an enclosure for the Gateway** (what plays, its cover,
+the source and the controls).
 
 > [!NOTE]
 > **The project is under active development.** A Gateway and five speakers
@@ -104,14 +111,10 @@ system.
 > ([16 MB flash](docs/install.md#16-mb-flash)); new features will need it. **If you buy
 > boards now, buy N16R8.** 8 MB boards build and update as before. The
 > ESP32-P4 Gateway has 16 MB anyway.
->
-> **Planned:**
-> - 📺 **DLNA**: play to the system from DLNA / UPnP apps, not only AirPlay.
-> - 🖥️ **A display and an enclosure for the Gateway**: the display shows
->   what plays, its cover, the source and the controls.
 
 ## Contents
 
+- [Guides](#guides): wiring, the TAS5805M amplifier, installation, settings, calibration, troubleshooting
 - [Gallery](#gallery) (all pictures: [GALLERY.md](GALLERY.md))
 - [Apple Home (HomeKit)](#apple-home-homekit)
 - [How it works](#how-it-works)
@@ -119,9 +122,8 @@ system.
 - [Quick start](#quick-start)
 - [First start](#first-start)
 - [Licenses and credits](#licenses-and-credits)
-- [Guides](#guides): wiring, the TAS5805M amplifier, installation, settings, calibration, troubleshooting
 
-### Guides
+## Guides
 
 Step by step, in the order you need them. All are in [`docs/`](docs/).
 
@@ -129,9 +131,9 @@ Step by step, in the order you need them. All are in [`docs/`](docs/).
 
 | Guide | Read it when you want to… |
 |---|---|
-| [Assembly and wiring](docs/hardware.md) | wire a speaker: a MAX98357A, a DAC with any amplifier, or a TAS5805M; the GPIOs and the optional extras (LED, amplifier switch, latency wire) |
+| [Speaker wiring: I2S amplifier or DAC](docs/hardware.md) | wire a speaker with a MAX98357A, or with a DAC and any amplifier (one driver, or woofer + tweeter); the GPIOs and the optional extras (LED, amplifier switch, latency wire) |
 | [TAS5805M amplifier](docs/tas5805m-amplifier.md) | use a TAS5805M amplifier on a speaker: wiring, `menuconfig`, the speaker's **Amplifier** card, choosing its level, BTL or PBTL, its faults and what they mean |
-| [Installation](docs/install.md) | install ESP-IDF, build and flash the Gateway and the speakers, choose a board, 16 MB flash, and update them later |
+| [Installation](docs/install.md) | install ESP-IDF, build and flash the Gateway and the speakers, choose a P4 board, 16 MB flash, and update them later |
 
 **2. Set it up and use it**
 
@@ -325,8 +327,8 @@ not yet been measured with a heavy 7.1 WAV.
 |---|---|
 | **ESP32-S3 board with 8 MB flash and 8 MB PSRAM** (N8R8), e.g. ESP32-S3-DevKitC-1 N8R8, or with 16 MB flash (N16R8, see the note at the top) | PSRAM is required: the stream buffer alone takes 6 MB. Boards without PSRAM (or with 2 MB) will not work. |
 | **Audio output**, one of: | |
-| &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds. |
-| &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel**. |
+| &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds ([wiring](docs/hardware.md#option-a--i2s-amplifier-max98357a)). |
+| &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel** ([wiring](docs/hardware.md#option-b--dac--any-amplifier)). |
 | &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([TAS5805M amplifier](docs/tas5805m-amplifier.md)). |
 | **Speaker(s)**, 4–8 Ω | One full-range driver, or a woofer + tweeter pair (see [Option B](docs/hardware.md#option-b--dac--any-amplifier)). |
 | **Power supply** | 5 V USB (≥ 1 A) for the ESP32-S3; a separate supply for a larger amplifier (e.g. 12 V ≥ 2 A, as your amplifier requires). |
@@ -358,15 +360,25 @@ of the dialogue**, so build it early.
 ## Quick start
 
 The whole way from download to flashed boards;
-[Installation](docs/install.md) explains each part.
+[Installation](docs/install.md) explains each part. The firmwares build with
+**ESP-IDF v6.1.x** on Linux, macOS and Windows. Everything they need is in
+this repository, the AirPlay core included (`components/ap2_core`,
+`components/apple_clock`); the ESP-IDF component manager fetches only
+Espressif's components (mDNS, libsodium, the audio codecs and so on).
 
 **Once: ESP-IDF v6.1 and the code**
+
+On Linux and macOS:
 
 ```bash
 git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1
 ~/esp-idf-v6.1/install.sh esp32s3,esp32p4
 git clone https://github.com/Kristian8606/esp32-airplay2-surround.git
 ```
+
+On Windows: Espressif's installer for Windows, version v6.1
+([guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html)),
+then the same `git clone` of this repository (see the Windows note below).
 
 **In every new terminal**
 
@@ -375,18 +387,23 @@ git clone https://github.com/Kristian8606/esp32-airplay2-surround.git
 cd esp32-airplay2-surround
 ```
 
+On Windows, the ESP-IDF terminal the installer adds.
+
 **The Gateway: pick its chip, build, flash.** The firmware goes to
 `build/airplay-gateway_<version>.bin`.
 
 | | ESP32-S3 Gateway (N8R8) | ESP32-P4 Gateway (FireBeetle 2) | ESP32-P4 Gateway (Waveshare P4-NANO) |
 |---|---|---|---|
 | Pick the chip | nothing to do: the S3 is the default | `idf.py set-target esp32p4` (once) | `idf.py set-target esp32p4`, then in `idf.py menuconfig`: Gateway board (ESP32-P4) → Board: Waveshare ESP32-P4-NANO, and the Chip revision (once) |
-| Connect | the **UART** port (`/dev/cu.usbserial-…` on a Mac) | the board's **USB-C** (`/dev/cu.usbmodem…`) | the board's **Type-C**, a UART (`/dev/cu.usbserial-…` or `/dev/cu.wchusbserial…`) |
+| Connect | the **UART** port | the board's **USB-C** | the board's **Type-C**, a UART |
 | Build and flash | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` |
 | First start | as usual | if the C6 does not run this project's firmware yet, the Gateway installs it over the C6's link and restarts once by itself | as the FireBeetle 2 |
 
-The build then sets the console, chip revision and bootloader log that the
-board needs by itself ([P4 boards](docs/install.md#p4-boards)).
+`PORT` is `/dev/cu.usbserial-…` or `/dev/cu.usbmodem…` on a Mac,
+`/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and `COMx` on Windows. The build
+sets the console, chip revision and bootloader log that a P4 board needs by
+itself ([P4 boards](docs/install.md#p4-boards)). `menuconfig` is otherwise
+optional: the defaults work.
 
 For an **N16R8** (16 MB) S3, set the flash size and the partition table in
 `idf.py menuconfig` before the first build ([16 MB flash](docs/install.md#16-mb-flash)).
@@ -400,7 +417,8 @@ idf.py -p PORT build flash monitor
 
 The speaker is its own project with its own `build/` and settings: it is
 always built for the ESP32-S3, whatever chip the Gateway was set to. No
-`set-target` is needed.
+`set-target` is needed. A speaker with a TAS5805M needs its option in
+`menuconfig` first ([TAS5805M amplifier](docs/tas5805m-amplifier.md#build-the-firmware)).
 
 Then [First start](#first-start): Wi-Fi, names, roles. Later versions go
 over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the Gateway.
@@ -408,33 +426,6 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 > [!NOTE]
 > `set-target` starts the settings again from the defaults. To go back from
 > a P4 to an S3 build in the same folder, run `idf.py set-target esp32s3`.
-
-
-## Build
-
-The firmwares build with **ESP-IDF v6.1.x** on Linux, macOS and Windows.
-Everything they need is in this repository, the AirPlay core included
-(`components/ap2_core`, `components/apple_clock`, shared by the Gateway and
-the speakers); the ESP-IDF component manager fetches only Espressif's
-components (mDNS, libsodium, the audio codecs and so on).
-
-| | Linux and macOS | Windows |
-|---|---|---|
-| ESP-IDF v6.1, once | `git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1`, then `~/esp-idf-v6.1/install.sh esp32s3,esp32p4` | Espressif's installer for Windows, version v6.1 ([guide](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html)) |
-| In every new terminal | `. ~/esp-idf-v6.1/export.sh` | the ESP-IDF terminal the installer adds |
-
-Then, in the repository (the Gateway) or in `speaker/` (a speaker):
-
-```bash
-idf.py set-target esp32s3
-idf.py menuconfig
-idf.py -p PORT build flash monitor
-```
-
-For an ESP32-P4 Gateway the target is `esp32p4`. A speaker is always
-`esp32s3`. `menuconfig` is optional: the defaults work. The port is
-`/dev/cu.usb…` on a Mac, `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and
-`COMx` on Windows.
 
 > [!NOTE]
 > **Windows:** make a new clone if yours was made with

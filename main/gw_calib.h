@@ -147,7 +147,7 @@ esp_err_t gw_calib_sweep_start(const uint8_t mac[6], bool raw, bool per_way,
 /* Check levels: 3 s of pink noise from the speaker at level_db10 (RMS, not
  * above its cap), what the microphone hears in status.levels. */
 esp_err_t gw_calib_levels_start(const uint8_t mac[6], int16_t level_db10);
-/* The Test level, for all speakers (docs/tas5805m.md): the
+/* The Test level, for all speakers (docs/calibration.md): the
  * loudest peak, in tenths of a dBFS, that any test signal the Gateway plays
  * may reach: the Calibrate chirps, the Room EQ sweep (its RMS then 3 dB
  * lower), Check levels (its noise's peaks) and the check after EQ. Kept in

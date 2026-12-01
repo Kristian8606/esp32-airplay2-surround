@@ -1,4 +1,4 @@
-/* Amplifier backend: TI TAS5805M over I2C (docs/tas5805m.md).
+/* Amplifier backend: TI TAS5805M over I2C (docs/tas5805m-amplifier.md).
  *
  * Written from TI's datasheet SLASEH5D only; tas5805m_regs.h names the
  * section of every register and timing. The ESP stays the only DSP: the
@@ -343,7 +343,7 @@ static esp_err_t tas_bus_init(void) {
       .scl_io_num = (gpio_num_t)CONFIG_SPK_TAS5805M_SCL_GPIO,
       .clk_source = I2C_CLK_SRC_DEFAULT,
       .glitch_ignore_cnt = 7,
-      /* External 4.7 kOhm pull-ups are the proper fix (docs/tas5805m.md);
+      /* External 4.7 kOhm pull-ups are the proper fix (docs/tas5805m-amplifier.md);
        * the ESP's weak internal ones only with their option. */
 #if CONFIG_SPK_TAS5805M_I2C_INTERNAL_PULLUP
       .flags.enable_internal_pullup = true,

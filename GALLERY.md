@@ -39,6 +39,12 @@ controlled from its web page.*
       <br><sub><b>The Amplifier card</b> on a speaker with a TAS5805M: its state and I2C address, PVDD, faults, the level like an amplifier's level pot (dB, peak voltage, power into the speaker), BTL or PBTL and the modulation</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <a href="images/gateway-amp-problem.png"><img src="images/gateway-amp-problem.png" alt="A speaker's tile on the Gateway's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a>
+      <br><sub><b>An amplifier problem</b> on the Gateway: the speaker's tile turns red, says the speaker is silent and links to its Amplifier card</sub>
+    </td>
+  </tr>
 </table>
 
 ## The Gateway's speakers page

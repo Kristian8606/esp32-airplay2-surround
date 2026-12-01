@@ -559,7 +559,7 @@ menu "Amplifier Power Control"
         depends on AIRPLAY_AMP_CONTROL && AIRPLAY_ROLE_SPEAKER
         help
             The speaker drives a TI TAS5805M over I2C
-            (docs/tas5805m.md). With this option the TAS5805M is the default:
+            (docs/tas5805m-amplifier.md). With this option the TAS5805M is the default:
             the speaker finds it at I2C 0x2C-0x2F, starts it and plays.
             A speaker set to "I2S DAC + amplifier" on its page uses the
             GPIO above as before. The TAS5805M's PDN is the "Amplifier

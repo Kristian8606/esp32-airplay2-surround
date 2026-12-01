@@ -1,4 +1,4 @@
-/* /api/amp: the speaker page's Amplifier card (docs/tas5805m.md). Only in builds with CONFIG_SPK_AMP_TAS5805M; without it the
+/* /api/amp: the speaker page's Amplifier card (docs/tas5805m-amplifier.md). Only in builds with CONFIG_SPK_AMP_TAS5805M; without it the
  * route does not exist and the page hides the card.
  *
  * GET: the amplifier's state. POST (admin), one action per request:
