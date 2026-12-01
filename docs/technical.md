@@ -37,8 +37,9 @@ one setting works for 5.1 and 7.1 and survives format changes.
 | 5.1 (config 6) | C · L R · Ls Rs · LFE |
 | 7.1 (config 7) | C · L R · Ls Rs (side) · Lrs Rrs (rear) · LFE |
 
-With 5.1 the Rear positions play Side L / R, so a 7.1 set of speakers also
-works with 5.1 content.
+Every channel plays only on its own speaker. A 5.1 stream has no rear
+channels, so with 5.1 the Rear speakers are silent; a 7.1 set of speakers
+plays 5.1 content on the other six.
 
 > [!NOTE]
 > **7.1 naming.** The names above follow Apple's 7.1 order (first pair

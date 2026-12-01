@@ -27,8 +27,9 @@ system.
 
 **Surround and sync**
 
-- 🎬 **5.1 and 7.1 AAC** from an Apple TV: Apple Music Dolby Atmos, films and
-  series from the Apple TV apps.
+- 🎬 **5.1 and 7.1 AAC** from an Apple TV: films and series from the Apple TV
+  apps, and Apple Music Dolby Atmos when the track comes in surround (the
+  Apple TV picks the format per track; some "Atmos" tracks arrive as stereo).
 - 🎵 **Stereo** from any AirPlay 2 sender: ALAC 44.1 kHz/16-bit and
   **lossless 48 kHz/24-bit**, AAC 44.1 / 48 kHz. A stereo song plays on the
   front pair and the subwoofer, as on an AV receiver.
@@ -46,17 +47,23 @@ system.
 - 🏠 **Apple Home (HomeKit)**: artwork, playback and volume for the whole
   system as one speaker ([Apple Home](#apple-home-homekit)).
 - 📻 **Web radio** on the Gateway: stations of your country, a search, your
-  favourites or any stream address (MP3 or AAC over HTTP / HTTPS), played on
-  all speakers like an AirPlay stream. AirPlay always takes over.
+  favourites or any stream address (MP3 or AAC over HTTP / HTTPS). It plays
+  like a stereo AirPlay stream: the front pair, the subwoofer and any Mono
+  mix speaker. AirPlay always takes over.
 - 💾 **USB player** (experimental): FLAC, WAV, ALAC, AAC and MP3 from a USB
-  drive, **bit for bit** to the speakers, 5.1 / 7.1 files each channel on its
-  own speaker, gapless, with tags, covers and m3u playlists
+  drive. Lossless files at 44.1 / 48 kHz reach the speakers **bit for bit**;
+  hi-res files are brought down to 44.1 / 48 kHz. 5.1 / 7.1 files play each
+  channel on its own speaker; gapless between tracks of the same format,
+  with tags, covers and m3u playlists
   ([USB player](docs/usb-player.md#usb-player-experimental)).
 - 🧪 **USB sound card** (experimental): the Gateway's USB port becomes a sound
   card for a computer, stereo at 48 kHz, and REW can measure through it. The
   sound is **about 2 s behind**: the Gateway buffers 2 s against short Wi-Fi
   stalls to the speakers, and a shorter buffer is being worked on. Tested
-  only on an ESP32-P4 with macOS; no microphone input yet.
+  only on an ESP32-P4 with macOS; no microphone input yet. Connect the
+  computer through a **USB power blocker** (a cable or adapter without
+  VBUS): the Gateway boards join the port's 5 V to their own
+  ([why](docs/usb-audio-design.md#power-a-usb-power-blocker)).
 
 **Tuning the room**
 
@@ -78,7 +85,7 @@ system.
 
 **Hardware**
 
-- 🚀 **ESP32-S3 or ESP32-P4 Gateway, one code**: an ESP32-S3, the same board
+- 🚀 **ESP32-S3 or ESP32-P4 Gateway, one codebase**: an ESP32-S3, the same board
   as the speakers, or an ESP32-P4, which does the most: twice the relay
   buffer, a fast USB port, quick cover thumbnails and a microphone on the
   board ([S3 or P4](#esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
@@ -280,8 +287,8 @@ network.
 
 | Source | Front L / R | Centre | Subwoofer | Side / Rear | Mono mix |
 |---|---|---|---|---|---|
-| **7.1** (Apple Music Dolby Atmos) | own channel | own channel | LFE channel | own channel | all except LFE |
-| **5.1** (films, series) | own channel | own channel | LFE channel | Side L/R; Rear plays Side | all except LFE |
+| **7.1** (e.g. Apple Music Dolby Atmos) | own channel | own channel | LFE channel | own channel | all except LFE |
+| **5.1** (films, series) | own channel | own channel | LFE channel | Side L/R; Rear silent | all except LFE |
 | **Stereo** (music, YouTube) | left / right | silent | mix of L and R | silent | mix of L and R |
 
 The subwoofer plays below its **Crossover** set on the speakers page (80,
@@ -468,9 +475,11 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 5. **Choose the Gateway on the Apple TV.** Open Control Center, select the
    **AirPlay / audio output** icon and tick **only the Gateway**. The speakers
    are not listed there; they follow the Gateway.
-6. **Play** something in surround (Apple Music Dolby Atmos or a film). The
-   speakers page shows what every speaker plays right now, e.g.
-   *AAC · 48 kHz · 24-bit · 7.1 · plays: Front Left*.
+6. **Play** something in surround (a film, or an Apple Music Dolby Atmos
+   track). The speakers page shows what every speaker plays right now, e.g.
+   *AAC · 48 kHz · 24-bit · 7.1 · plays: Front Left*. That format is what the
+   Apple TV really sends: if it shows *Stereo*, the track or app offered only
+   stereo.
 
 > [!TIP]
 > A speaker that joins or restarts during a film stays silent until the next
@@ -485,7 +494,7 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 | Centre (C) | above or below the screen | most of the dialogue |
 | Subwoofer (LFE) | anywhere low, often near a corner | the low-frequency effects channel; with stereo, the L+R mix |
 | Side Left / Right (Ls / Rs) | beside the listener, ~90–110° | the surround pair of 5.1 |
-| Rear Left / Right (Lrs / Rrs) | behind the listener, ~135–150° | 7.1 only; with a 5.1 stream they play Side L / R |
+| Rear Left / Right (Lrs / Rrs) | behind the listener, ~135–150° | 7.1 only; silent with a 5.1 stream, which has no rear channels |
 | Mono mix | anywhere | every channel except LFE in one speaker; uses the most CPU |
 
 > [!IMPORTANT]
