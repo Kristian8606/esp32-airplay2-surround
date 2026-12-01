@@ -1,7 +1,7 @@
 # ESP32-P4 Gateway: applied after sdkconfig.defaults when the target is
 # esp32p4 (ESP-IDF adds <defaults file>.<target> by itself). The speakers
 # stay S3 and never read this file. The board (menuconfig: Gateway board)
-# picks the rest: the FireBeetle 2 (docs/p4-gateway-bringup.md, 0.1) or the
+# picks the rest: the FireBeetle 2 (docs/p4-gateway-bringup.md) or the
 # Waveshare ESP32-P4-NANO.
 
 # The chip revision: menuconfig "ESP32-P4 chip revision" selects

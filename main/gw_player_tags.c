@@ -1,4 +1,4 @@
-/* Tags and cover art (phase 6a). See gw_player_tags.h. */
+/* Tags and cover art. See gw_player_tags.h. */
 
 #include "gw_player_tags.h"
 

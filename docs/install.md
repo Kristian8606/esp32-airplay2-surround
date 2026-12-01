@@ -109,7 +109,7 @@ idf.py -p /dev/cu.usbserial-0001 build flash monitor
 
 `set-target` applies `sdkconfig.defaults.<chip>` (for the P4: Wi-Fi through
 the C6, the board's pins, an 8 MiB relay buffer; see
-[bring-up](p4-gateway-bringup.md)). It starts the settings again from
+[how the P4 Gateway works](p4-gateway-bringup.md)). It starts the settings again from
 the defaults: what you changed in menuconfig is kept only in `sdkconfig.old`.
 Either chip builds into the same `build/` folder.
 

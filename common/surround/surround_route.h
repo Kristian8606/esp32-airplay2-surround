@@ -34,7 +34,7 @@ static inline surround_sig_t surround_role_signal(int role, int source_channels,
                                                   uint8_t present) {
   const surround_sig_t none = {SURROUND_SIG_NONE, 0};
   if (source_channels == 1) {
-    /* M to L, R, the subwoofer and a mono mix, bit for bit (decision 8.4) */
+    /* M to L, R, the subwoofer and a mono mix, bit for bit */
     if (role == 0 || role == 1 || role == SURROUND_ROLE_LFE || role == SURROUND_ROLE_MIX)
       return (surround_sig_t){SURROUND_SIG_CHANNEL, 0};
     return none;

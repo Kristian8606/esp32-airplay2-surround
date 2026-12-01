@@ -1,4 +1,4 @@
-/* The USB sound card's audio to the speakers (phase 2). See gw_uac_src.h.
+/* The USB sound card's audio to the speakers. See gw_uac_src.h.
  *
  * The same sender as the web radio (gw_radio.c), fed from the USB card
  * instead of a station: gw_uac.c's task takes the computer's samples at the
@@ -50,7 +50,7 @@ static const char *TAG = "gw_uac_src";
 #define UAC_FRAME_BYTES   (UAC_FRAME * 2U * 3U)
 #define UAC_RING_BYTES    (UAC_RATE * 6U)         /* 1 s of 24-bit stereo */
 /* 2 s ahead, as AirPlay's real-time audio (docs/usb-audio-design.md,
- * decision 3: 0.5 s first). The Gateway's frames to a speaker sometimes stop
+ * Delay). The Gateway's frames to a speaker sometimes stop
  * for 1.5 to 2 s on Wi-Fi: at 0.5 s (and at 1 s) the speaker runs dry. */
 #define UAC_LEAD_NS       2000000000LL
 #define UAC_MIN_LEAD_NS   500000000LL             /* under this: pause, anchor again */

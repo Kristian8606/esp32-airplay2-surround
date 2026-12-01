@@ -38,9 +38,17 @@
   ESP32-P4 is not yet measured with such files. FAT32 only, one drive, hubs
   not yet tested; no shuffle or repeat, and the queue is not kept over a
   restart.
-- **ESP32-P4 Gateway**: tested on the FireBeetle 2 with the same speakers;
-  another P4 board needs its pins and the C6 wiring set in `menuconfig`
-  ([bring-up](p4-gateway-bringup.md)).
+- **ESP32-P4 Gateway**: tested on the FireBeetle 2 and the Waveshare
+  ESP32-P4-NANO with the same speakers; another P4 board is **Custom** in
+  `menuconfig`, with its own pins and C6 wiring
+  ([P4 boards](install.md#p4-boards), [how the P4 Gateway works](p4-gateway-bringup.md)).
+- **USB sound card** (experimental): about 2 s behind, because the Gateway
+  buffers 2 s against short Wi-Fi stalls to the speakers; a shorter buffer
+  is being worked on. Stereo at 48 kHz, no microphone input; tested only on
+  an ESP32-P4 with macOS.
+- **The stream key goes to the speakers unencrypted** on the control link
+  (port 7100) of your own network. Anyone on that network could decrypt the
+  audio the Gateway relays.
 - A sender can postpone audio after AirPlay setup. Distinguish that from
   clock acquisition using `apple_clock` readiness and the speaker's
   `PLAYOUT START` / timing-watchdog logs; a long wait is not automatically

@@ -1,4 +1,4 @@
-/* USB player, phase 0: read speed of a USB flash drive on the ESP32-S3's
+/* USB player: read speed of a USB flash drive on the ESP32-S3's
  * USB OTG port (full speed, 12 Mbit/s). See README.md. */
 
 #include <dirent.h>

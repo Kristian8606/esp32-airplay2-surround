@@ -53,8 +53,10 @@ system.
   own speaker, gapless, with tags, covers and m3u playlists
   ([USB player](docs/usb-player.md#usb-player-experimental)).
 - 🧪 **USB sound card** (experimental): the Gateway's USB port becomes a sound
-  card for a computer, stereo at 48 kHz, about 2 s behind. Tested only on an
-  ESP32-P4 with macOS; no microphone input yet.
+  card for a computer, stereo at 48 kHz, and REW can measure through it. The
+  sound is **about 2 s behind**: the Gateway buffers 2 s against short Wi-Fi
+  stalls to the speakers, and a shorter buffer is being worked on. Tested
+  only on an ESP32-P4 with macOS; no microphone input yet.
 
 **Tuning the room**
 
@@ -69,9 +71,10 @@ system.
   smoothing, target types and filters, each speaker corrected from your seat
   and checked by measuring it again; a bi-amp speaker gets its woofer and
   tweeter aligned.
-- 📐 **Set up with REW**: REW on a Mac measures through AirPlay while only
-  the speaker or driver you click plays, and its filters go straight to that
-  speaker ([Set up with REW](docs/calibration.md#set-up-with-rew)).
+- 📐 **Set up with REW**: REW measures through AirPlay from a Mac, or
+  through the Gateway's USB sound card, while only the speaker or driver you
+  click plays, and its filters go straight to that speaker
+  ([Set up with REW](docs/calibration.md#set-up-with-rew)).
 
 **Hardware**
 
@@ -293,7 +296,7 @@ page as well, or the bass is cut twice.
 | Part | Notes |
 |---|---|
 | **One ESP32-S3 board**, the same type as the speakers (N8R8, or N16R8: see the note at the top), with a **UART port** besides its native USB port (DevKitC boards have both) | It has no audio output: no DAC, no amplifier, no wiring. A USB supply is all it needs. It is flashed and logs over its UART port; the native USB port takes the [USB player](docs/usb-player.md#usb-player-experimental)'s drive. |
-| *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Gateway with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](docs/install.md#p4-boards), [bring-up](docs/p4-gateway-bringup.md)). The speakers stay ESP32-S3. |
+| *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Gateway with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](docs/install.md#p4-boards), [how it works](docs/p4-gateway-bringup.md)). The speakers stay ESP32-S3. |
 | **A place with a good signal** | It receives the stream from the Apple TV and sends it again to every speaker, so it carries the most Wi-Fi traffic. Near the access point is best. |
 | *Optional:* **a USB stick** | Music for the [USB player](docs/usb-player.md#usb-player-experimental): FAT32. On the S3 it goes on the native USB port, which needs 5 V from the board; on the P4 on its high-speed USB port. |
 | *Optional:* **INMP441 I2S microphone** | For [room calibration](docs/calibration.md#room-calibration): VDD → 3V3, GND and L/R → GND, SCK → GPIO 5, WS → GPIO 6 (GPIO 52 on the P4), SD → GPIO 4 (changeable in `menuconfig`). The FireBeetle 2 ESP32-P4 has a PDM microphone on the board and the Waveshare ESP32-P4-NANO an ES8311 codec's; each board's own is used by default. |

@@ -1,1042 +1,274 @@
-# USB плейър на Gateway-я — Фаза 0: проучване и мерене
+# USB player: design notes
 
-Решенията и измерванията за USB плейъра на Gateway-я. Работата започна от `48f5774` (v4.5.72), ESP-IDF v6.1.
+How the Gateway's own player works and why, for whoever changes
+`main/gw_player*.c`, `main/gw_relay.c` (lane mode), `main/gw_usb.c` and
+`web/player.js`. How to use it is in [usb-player.md](usb-player.md).
 
-В тази фаза поведението на фърмуера не се променя. Има само:
+Options: `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS` (the speakers' side, on by
+default), `CONFIG_GATEWAY_USB_PLAYER` (the player) and
+`CONFIG_GATEWAY_USB_PLAYER_USB` (the USB drive). Without them the Gateway
+and the speakers build as if the player did not exist.
 
-- `main/gw_bench.c` — тест на ALAC енкодера зад `CONFIG_GATEWAY_PLAYER_BENCH`, по подразбиране `n`. При `n` файлът не се компилира, а двата реда в `main.c` са под `#if`.
-- `tools/bench_usb_msc/` — отделно малко приложение за скоростта на USB флашка. Не е част от фърмуера.
+"Mono" below means **one channel: the one of the speaker's role** (only R,
+say), not a mix. The speaker writes it to both of its outputs, as its RIGHT
+route writes R to both today; full range or bi-amp go on from there.
 
-Числата от хардуера са в раздел 9 (мерени на 2026-11-17).
+## The idea: one lane per role
 
-**Думата „моно“ в този документ** значи поток с **един канал: този на ролята на колоната** (напр. само R). Не значи смес. Колоната записва този канал в двата си изхода (слота), точно както днес маршрутът RIGHT записва R в двата. Оттам full-range или bi-amp продължават както сега.
+The player is a sender of its own, like the web radio: it takes the
+speakers, keeps its own clock line, encrypts and sends a buffered AirPlay
+stream (type 103) through the relay's loopback. What is new is that it
+sends **one lane per role**: every speaker gets **only its own channel**,
+bit for bit where the file allows, instead of the whole stream.
 
----
+- Lane = role, because the player's internal order `L R C LFE Ls Rs Lrs Rrs`
+  is the order of `aac_speaker_t` (`-1` mono mix, `0` L … `7` Rrs).
+- Two speakers with one role (two subwoofers) get the same lane. The Wi-Fi
+  carries the sum of the lanes, not N copies of the stream.
+- A channel without a speaker is not sent; a speaker whose role has no
+  channel is not started.
 
-## 1. Жизненият цикъл на потока днес
+### What each role plays
 
-### 1.1 `gw_proxy.c`: API-то на sound_engine → съобщения към колоните
+`common/surround/surround_route.h` (`surround_role_signal`) holds the table:
 
-RTSP (ap2_core) вика `sound_engine_*` точно както на колона. Gateway-ят пази само състоянието, от което отговаря сам: порт, idle, формат, сила на звука. Всяко извикване:
-
-- се логва като `FWD`;
-- се праща с `gw_speakers_send(SURROUND_MSG_…)` **до всички колони** (broadcast).
-
-Всяко извикване започва с `gw_radio_yield()`: ако радиото свири и извикването идва от друга задача (Apple), радиото спира и Apple взима колоните.
-
-| API | Съобщение | Бележка |
-|---|---|---|
-| `set_stream_type` | `SET_STREAM_TYPE` | buffered 103 / realtime 96 |
-| `set_format` | `SET_FORMAT` (codec, rate, ch, bits, frame) | |
-| `set_encryption` | `SET_ENCRYPTION` (ключ, iv) | ключът не се логва |
-| `start_buffered` | `START_BUFFERED` | проверява формата по `airplay_audio_format_resolve`; пуска `gw_relay_start` |
-| `start_stream` (realtime) | `START_STREAM` | само ALAC 44.1/16/2/352; `gw_rt_relay` |
-| `stop` | `STOP` | спира двата relay-а |
-| `set_anchor_time` | `SET_ANCHOR` (clock_id, ns, rtp) | |
-| `set_playing` / `pause` | `SET_PLAYING` / `PAUSE` | и `gw_relay_set_playing` |
-| `set_deferred_flush_range` / `set_immediate_flush` | `DEFERRED_FLUSH` / `IMMEDIATE_FLUSH` | и `gw_relay_flush(until_seq)`: старата песен в буфера на Gateway-я изобщо не се праща |
-| `seek_flush` | `SEEK_FLUSH` | |
-| `set_volume_q15` | (атомарно, `SET_VOLUME` отделно) | |
-| `set_playout_latency_samples` | `SET_PLAYOUT_LATENCY` | |
-
-Важно за плейъра: управляващите съобщения днес отиват до **всички** колони. Решение 8 („колона, която не участва, не получава нищо“) иска изпращане до избрани колони (виж 8.8).
-
-### 1.2 `gw_relay.c`: буферираният поток (type 103)
-
-- **Вход:** един подател по TCP (Apple или loopback от радиото). Кадър: `[2 B дължина][12 B RTP][шифриран payload][16 B tag][8 B nonce]`.
-- **Буфер:** пръстен от 4 MiB в PSRAM плюс индекс на кадрите (65536 записа: offset, seq, rtp). Подателят се чете, докато има място, така че при FLUSH старата песен е тук и се изхвърля веднага.
-- **Frame walker** (`consume`): разпознава границите на кадрите в TCP байтовете.
-- **Цели:** една TCP връзка към всяка колона, огледало на връзката на подателя. Състояния: `IDLE → CONNECTING → SYNC → LIVE`.
-- **FLUSH по seq** (`gw_relay_flush`):
-  - кадрите преди `flush_seq` се пропускат, а освобождаването (pacing) скача напред;
-  - всяка колона прескача на граница на кадър (`target_flush`). Кадър, който вече се праща, се довършва.
-- **Pacing:** до `2×` реалното време по RTP времената, с начален изблик от 2 s на пълна скорост. При скок на RTP над 1 s (seek, нова песен) pacing-ът започва отначало.
-- **Влизане по средата:**
-  - колона в `SYNC` започва от кадъра на най-бавната `LIVE` колона;
-  - докато нова колона се свързва (до 1 s, `HOLD`), буферът пази от `hold_ix` нататък;
-  - новата колона наследява поколението на FLUSH-а.
-- **Stall drop:** колона, която свири, не е взела нищо 10 s, а друга е напреднала, се изхвърля **само** ако тя пълни буфера: по-малко от 512 KiB свободно или ⅛ от индекса, и най-старият пазен кадър е неин. Нов опит след 30 s. Лог след 5 s.
-
-### 1.3 `gw_radio.c`: собственият подател
-
-1. **`airplay_release`**: `rtsp_server_stop()`; чака до 8 s RTSP и sound_engine да станат idle.
-2. **`take_speakers`**: собствена часовникова линия. `clock_id` идва от MAC-а, `epoch++`, `rate_ppb 0`, време = локалното `esp_timer` в ns. `gw_speakers.c` праща в `TIME` линията на радиото (`gw_radio_clock_line`), докато `s_owns` е вдигнат.
-3. **`airplay_listen`**: RTSP пак слуша, така че Apple може да вземе колоните по всяко време (`gw_radio_yield`).
-4. **`session_open`**:
-   - формат по таблицата `airplay_audio_formats`: 48 kHz → ALAC 48/24, иначе 44.1/16 (стерео);
-   - ALAC енкодер: `fast_mode = true`, 352 семпъла на кадър;
-   - логва cookie-то;
-   - случаен ChaCha20 ключ, случайни seq и rtp;
-   - изчаква 1 s колоните да получат няколко `TIME` (през 125 ms);
-   - `set_stream_type(BUFFERED)` → `set_format` → `set_encryption` → `start_buffered(0)` → `set_playout_latency(0)`;
-   - TCP към `127.0.0.1:<порта на relay-а>` (NODELAY, SNDTIMEO 1 s), после `set_volume`.
-5. **Кадър (`send_frame`):**
-   - 24 бита = 16-битовият семпъл, преместен 8 бита нагоре (долният байт е 0);
-   - `esp_alac_enc_process`;
-   - при първия кадър: anchor = сега + `RADIO_START_DELAY_NS` (2 s), `set_anchor_time` и `set_playing(true)`;
-   - RTP header `0x80000000 | seq(23 бита)`, rtp, ssrc от таблицата;
-   - запечатване: AEAD ChaCha20-Poly1305, AAD = байтове 4..11 на RTP (rtp + ssrc), nonce = 4 нулеви байта + 8-байтов брояч, опашка `[tag][nonce 8 B]`;
-   - `seq++`, `rtp += 352`.
-6. **Темпо:**
-   - пълни до `RADIO_MAX_LEAD_NS` (20 s) пред мястото, което свири;
-   - под `RADIO_MIN_LEAD_NS` (250 ms): `pause`, нов anchor на 2 s напред;
-   - заглавията се показват, когато свири аудиото, към което принадлежат.
-7. **Край:** затваря сокета → `sound_engine_stop()` (`STOP` до колоните, relay-ят се затваря) → `s_owns = false`, `TIME` пак следва часовника на Apple.
-
-**Предаване между подателите (последният commit):**
-
-- при `CONFIG_AIRPLAY_SENDER_TAKES_ON_PLAY` втори Apple подател поема чак когато започне да свири;
-- радиото отстъпва при всяко sound_engine извикване от друга задача;
-- `gw_calib.c` спира радиото преди измерване.
-
-### 1.4 Колоната: `speaker/main/audio/sound_engine.c`
-
-- **Буфериран поток:**
-  - TCP → `ap2_buffered_fifo`, 6 MiB в PSRAM (`AP2_BUFFERED_AUDIO_BUFFER_REQUEST_BYTES`). Байтовете се пазят в реда на TCP;
-  - buffered processor-ът чете кадър по кадър. **Форматът се избира по SSRC на всеки пакет** (`airplay_audio_format_by_ssrc`);
-  - непознат SSRC → пакетът се пропуска; смяна на SSRC → нов декодер.
-- **ALAC** (`alac_decoder.c`):
-  - cookie-то се строи от формата (`make_cookie`) с фиксирани pb/mb/kb = 40/10/14 и maxRun 255;
-  - `alac_decoder_create` приема от 1 до 8 канала, но буферираният път очаква стерео изход от декодера (`sound_engine.c:2324`), а таблицата с формати има само стерео. Моно изходът в двата слота е работа за Фаза 1.1.
-- **Изход:** float стерео блок → `apply_stereo_route(block, multichannel)`:
-  1. `lfe_gain_apply`: усилване на LFE само ако `multichannel`, т.е. AAC 5.1/7.1 по `aac_decoder_get_mc_status`;
-  2. маршрут по роля, **само ако блокът не е multichannel**: LEFT / RIGHT / MONO `0.5(L+R)` / MUTE.
-- **Ролята и маршрутът** се задават в `spk_link.c: apply_stereo_route()`. Субуферът получава и LR4 low-pass, и LFE gain.
-- **Bi-amp** (`audio_eq.c: process_biamp`): двата слота се обработват поотделно (туийтер HP, бас-среден LP). Моно сигнал в двата слота дава същото като днешния маршрут LEFT/RIGHT.
-
----
-
-## 2. Таблица роля → сигнал (днес) и какво дава плейърът
-
-Роли (`aac_speaker_t`): `-1` MIX, `0` L, `1` R, `2` C, `3` LFE, `4` Ls, `5` Rs, `6` Lrs, `7` Rrs. **Редът съвпада с вътрешния ред на плейъра `L R C LFE Ls Rs Lrs Rrs`**, така че lane = роля.
-
-### 2.1 Днес
-
-| Роля | Маршрут при стерео | Стерео източник (AAC/ALAC/realtime/радио) | AAC 5.1 (Apple TV) | AAC 7.1 |
-|---|---|---|---|---|
-| L | LEFT | L на двата слота | L | L |
-| R | RIGHT | R | R | R |
-| C | MUTE | тишина (колоната декодира, после заглушава) | C | C |
-| LFE | MONO + LR4 LP | `0.5(L+R)`, LP, LFE gain **не** се прилага | LFE × LFE gain + LP + лимитер | същото |
-| Ls / Rs | MUTE | тишина | Ls / Rs | Ls / Rs (страничните) |
-| Lrs / Rrs | MUTE | тишина | тишина (няма канал) | Lrs / Rrs (задните) |
-| MIX (-1) | MONO | `0.5(L+R)` | **средно на 5-те не-LFE канала** (Σ/5) | **средно на 7-те не-LFE** (Σ/7) |
-
-- **Bi-amp:** при всяка роля сигналът е в двата слота, после HP/LP. Трафикът е същият.
-- **`SOUND_STEREO_ROUTE_STEREO`** се ползва само докато връзката към Gateway-я не е задала маршрут (самостоятелна колона). В surround режим всяка колона има роля.
-
-### 2.2 Плейърът (по решения 5, 7, 8 и 9)
-
-| Роля | Стерео файл | 5.1 файл | 7.1 файл |
+| Role | Stereo file | 5.1 file | 7.1 file |
 |---|---|---|---|
-| L / R | L / R, бит по бит, ALAC с дълбочината на файла | L / R | L / R |
-| C | не се стартира | C | C |
-| LFE | `0.5(L+R)`, ALAC 24 | LFE + флаг „multichannel“ (LFE gain) | същото |
-| Ls / Rs | не се стартира | Ls / Rs (BL/BR при FLAC 5.1) | Ls / Rs (SL/SR) |
-| Lrs / Rrs | не се стартира | не се стартира | Lrs / Rrs (BL/BR) |
-| MIX (-1) | `0.5(L+R)`, ALAC 24 | **отворен въпрос 8.3** | **отворен въпрос 8.3** |
-
-- Каналите без колона се изхвърлят; колоната без канал не се стартира (решение 7). При 7.1 файл в 5.1 система задните липсват, както днес при Apple 7.1.
-- Звукът е същият като днес. Единствената разлика е при MIX с 5.1/7.1 (8.3).
-- **`0.5(L+R)` бит по бит:**
-  - при 16-битов файл `(L+R)·2⁷` е точно в 24 бита;
-  - при 24-битов файл половината от най-младшия бит се закръгля (−144 dBFS). Колоната днес смята същото във float.
-- **Две колони с една роля** (напр. два субуфера) получават един и същ lane. Трафикът е по колона, броят на lanes е броят на различните роли.
-
-### 2.3 Предложение: една обща функция в `common/surround/`
-
-```c
-/* surround_route.h — what a role plays from a source of n channels. */
-typedef enum {
-  SURROUND_SIG_NONE,        /* not started (player) / silent (speaker) */
-  SURROUND_SIG_CHANNEL,     /* one channel, internal order L R C LFE Ls Rs Lrs Rrs */
-  SURROUND_SIG_HALF_LR,     /* 0.5 * (L + R) */
-  SURROUND_SIG_MEAN_NO_LFE, /* mean of all channels but LFE (today's MIX at 5.1/7.1) */
-} surround_sig_kind_t;
-
-typedef struct {
-  surround_sig_kind_t kind;
-  uint8_t channel;  /* SURROUND_SIG_CHANNEL */
-  bool lfe_gain;    /* the LFE channel of a 5.1/7.1 source */
-} surround_sig_t;
-
-surround_sig_t surround_role_signal(int8_t role, int source_channels);
-```
-
-- **Gateway-ят** я ползва за маршрутизатора на плейъра.
-- **Колоната** може да изведе от нея днешния `sound_stereo_route_t` в `spk_link.c` (CHANNEL L → LEFT, HALF_LR → MONO, NONE → MUTE). Поведението не се променя. Препоръка: да се добави във Фаза 1 с unit тест, който сравнява със сегашния `switch` за всички роли.
-
----
-
-## 3. esp_audio_codec и ALAC енкодерът
-
-- **Версия:** в двата `dependencies.lock` е **2.6.2** (манифестът е `^2.5.0`), т.е. последната. 2.6.x изисква P4 rev ≥ 3.0 (засяга P4 картата; на S3 няма значение). Препоръка: манифестът `~2.6.2`, за да не дойде 2.7 без тест.
-- **API:** `esp_alac_enc_config_t`:
-  - `sample_rate` от 1 до 384 kHz;
-  - `channel` от 1 до 8 (**моно се поддържа**);
-  - `bits_per_sample` 16, 24 или 32;
-  - `fast_mode`;
-  - `frame_samples` (0 значи 4096; радиото и тестът дават 352).
-  
-  Cookie-то идва от `esp_alac_enc_get_info().codec_spec_info`. README-то на Espressif **няма числа за ALAC** (CPU, памет), така че трябва мерене.
-- **Входен формат:** 16 бита = int16 LE; 24 бита = 3 байта LE, плътно.
-- **Какво мери `gw_bench.c`** (резултатите в 9.1):
-
-| Въпрос | Как |
-|---|---|
-| CPU за кадър, % от ядро | 44.1/16, 48/16, 48/24 × fast/нормален × музика/шум, ядро 0, приоритет 3 |
-| 8 моно енкодера при 48/24 | един след друг, сума на кадрите за един период от 352 семпъла |
-| размер, Mbit/s | payload и „на жицата“ (+38 B на кадър) |
-| cookie (pb/mb/kb, maxRun, maxFrameBytes, avgBitRate) | `get_info` |
-| bytesShifted | битове 20–21 в заглавката на всеки кадър; хистограма 0/1/2 |
-| escape (некомпресиран кадър) | бит 22 |
-| дали колоната го декодира бит по бит | `esp_alac_dec` с cookie-то на енкодера **и** с днешното 40/10/14 на колоната, сравнение байт по байт |
-| 24 бита като радиото (долен байт 0) | отделен тест `music16<<8` |
-
-Тестовите сигнали са синтетични (тонове + оцветен шум + шумов под при −100 dBFS). Истинската музика се компресира по-зле от синтетичната, а белият шум дава горната граница. Истинска музика ще се мери във Фаза 3 (HTTP източник).
-
----
-
-## 4. Разопаковане: esp_extractor или собствени парсъри
-
-### 4.1 `espressif/esp_extractor` 1.0.7 (от регистъра)
-
-| Контейнер | Кодеци |
-|---|---|
-| MP4 / M4A | AAC, ALAC, MP3, PCM |
-| CAF | AAC, ALAC, PCM, G711 |
-| WAV | PCM, ADPCM, G711 |
-| OGG | FLAC, Vorbis, Opus |
-| AudioES (суров .flac/.aac/.mp3) | FLAC, AAC, MP3, AMR |
-| **AIFF** | **не се поддържа** |
-
-- **Плюсове:**
-  - seek по ms (своя стратегия за всеки контейнер, по избор пълно или динамично индексиране);
-  - собствен вход през read/seek callback-и, което пасва на `player_source_t` (USB файл, HTTP Range);
-  - без зависимости;
-  - лицензът е „Custom“ (вероятно като на esp_audio_codec — да се провери LICENSE файлът).
-- **Неизвестни (документацията мълчи):**
-  - многоканалност и редът на каналите;
-  - channel mask на `WAVE_FORMAT_EXTENSIBLE`;
-  - FLAC 24 бита;
-  - дали дава ALAC cookie и FLAC STREAMINFO;
-  - moov след mdat;
-  - памет за индекса при дълги файлове.
-- Ограничение: файлове < 4 GB (FatFs).
-- Архивът е 1.63 MB; колко добавя към фърмуера не е мерено.
-
-### 4.2 Собствени парсъри
-
-| Формат | Обем | Бележка |
-|---|---|---|
-| WAV / AIFF(-C) | ~200 реда | channel mask е задължителен заради реда на каналите; AIFF го няма в esp_extractor |
-| FLAC (native) | ~250 реда | STREAMINFO, SEEKTABLE, sync на кадрите (14 бита + CRC-8), seek по SEEKTABLE + търсене напред; редът на каналите е фиксиран от спецификацията |
-| M4A `stbl` | ~400 реда | moov където и да е, stsd (alac/mp4a + cookie/esds), stts, stsc, stsz, stco/co64; най-трудният |
-
-### 4.3 Препоръка
-
-- **Собствени парсъри за WAV/AIFF и FLAC.** Те са малки, контролираме реда на каналите и seek-а, а AIFF го няма в extractor-а.
-- **За M4A/MP4 (ALAC, AAC) и CAF — esp_extractor**, ако мине кратка проба на хардуера: 7.1 ALAC M4A, M4A с moov след mdat, seek, cookie-то. Ако не мине — собствен `stbl` парсър.
-
-Пробата иска да се свали компонентът и няколко тестови файла (раздел 9.3). Simple decoder-ът на esp_audio_codec не става: няма seek, а M4A трябва да е с moov преди mdat.
-
----
-
-## 5. USB host MSC, FatFs и общата инициализация с UMIK-1
-
-### 5.1 Какво дава IDF 6.1
-
-- От IDF 6.0 USB host-ът е **само managed component**: `espressif/usb` **1.6.1**.
-- MSC: `espressif/usb_host_msc` **1.3.0**:
-  - BOT + SCSI;
-  - на IDF ≥ 6.0.4 дава `esp_blockdev`, а FatFs на IDF чете през него;
-  - `msc_host_vfs_register(dev, "/usb", …)` монтира диска, после работи стандартното `fopen`/`fread`.
-- **Хъб:** `CONFIG_USB_HOST_HUBS_SUPPORTED` (по подразбиране `n`) и `CONFIG_USB_HOST_HUB_MULTI_LEVEL`. Тестовото приложение ги включва и се компилира с IDF 6.1.
-- **UMIK-1:** `espressif/usb_host_uac` е клас драйвер **върху същата** `usb_host` библиотека.
-- **Обща инициализация:** един модул (`gw_usb.c`) инсталира `usb_host_install` веднъж и върти задачата `usb_host_lib_handle_events`. MSC и UAC са отделни клиенти, всеки със свой callback при включване и изваждане. По желание: филтър при enumeration. Сега USB код в репото няма (Room EQ има само калибрационния файл на UMIK-1; USB входът за UMIK-1 е за по-късно).
-
-### 5.2 Три находки, които засягат картата
-
-1. **exFAT не може да се включи с настройка.** В `components/fatfs/src/ffconf.h` на IDF 6.1 е `#define FF_FS_EXFAT 0`, без Kconfig. FAT32 работи. За exFAT трябва копие на компонента `fatfs` в `components/` на проекта (IDF позволява подмяна по име) с `FF_FS_EXFAT 1`, тоест собствена поддръжка на чужд компонент. **Отворен въпрос 8.1.**
-2. **На S3 USB OTG и USB-Serial/JTAG ползват един и същ PHY (GPIO19/20).** Gateway-ят днес е с `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y` (`sdkconfig.defaults.gateway`, заради backtrace при panic). Щом USB host работи, конзолата и флашването през този порт изчезват: логовете минават на UART0 (GPIO43/44, UART порта на DevKitC), а флашването — през UART порта или OTA. Засяга и бъдещия UMIK-1 по USB. **Отворен въпрос 8.2.**
-3. **Захранване:** флашката (и дискът още повече) иска 5 V на VBUS на родния USB порт. Най-лесно е USB хъб със собствено захранване, който е нужен и за UMIK-1 + флашка едновременно. Иначе платката трябва да подава своите 5 V към порта (на много DevKitC платки това е спойка на мостче; виж схемата).
-
-### 5.3 Скорост
-
-- S3 е full-speed (12 Mbit/s сурово). **Измерено: ~1.05 MB/s = 8.4 Mbit/s последователно**, почти независимо от размера на четенето (4–256 KiB). Произволно четене на 4 KiB (seek + read): **23 ms ср., 51 ms макс.** (9.2).
-
-| Файл | Mbit/s | при 8.4 Mbit/s |
-|---|---|---|
-| FLAC стерео 44.1/16 | ~0.9 | ✔ |
-| FLAC стерео 96/24 | ~2.5–3.5 | ✔ |
-| FLAC 5.1 48/24 | ~3.5–4.5 | ✔ (~2×) |
-| FLAC 7.1 48/24 | ~5–6 | ✔ (~1.5×, без много резерв) |
-| WAV 7.1 48/24 | 9.2 | ✘ |
-| WAV 5.1 48/24 | 6.9 | на ръба (~1.2×) |
-| FLAC 5.1/7.1 96/24 | ~8–12 | ✘ / на ръба |
-
-Предупреждението от Фаза 4.3 да сравнява битрейта на файла с ~8 Mbit/s минус резерв. Препоръка: предупреждение над 6 Mbit/s, отказ над 8. Плейърът трябва да чете напред (буфер от няколко секунди компресиран файл в PSRAM), за да покрие паузите на USB-то.
-
-**Seek е скъп:** 23 ms за произволно място. Причината е, че FatFs върви по веригата от клъстери във FAT. Това няма значение за последователното свирене, но има за:
-- M4A, където парсърът скача между `moov` и `mdat`, а при interleave и между части;
-- превъртане.
-
-Препоръка: `CONFIG_FATFS_USE_FASTSEEK=y` (таблица на клъстерите в паметта, само за четене) да се включи с плейъра и да се измери във Фаза 4. M4A парсърът да чете таблиците (`stsz`/`stco`) веднъж в паметта.
-
----
-
-## 6. Буферите на колоните и `MAX_LEAD`
-
-- **Колоната:**
-  - `ap2_buffered_fifo` е **6 MiB = 50.3 Mbit** в PSRAM, заделени веднъж при старта (`sound_engine.c:4129`), независимо от формата;
-  - PCM FIFO-то след декодера е ~850 ms;
-  - друг лимит на PSRAM за компресираното няма.
-- **Gateway-ят:**
-  - relay пръстенът е 4 MiB, а индексът — 65536 кадъра;
-  - при 8 lanes × 136 кадъра/s индексът стига за ~60 s;
-  - пръстенът пази само неизпратеното към най-бавната колона. Ако е пълен, подателят чака (TCP backpressure), без загуба.
-
-| Поток към една колона | Mbit/s (на жицата) | 6 MiB стигат за |
-|---|---|---|
-| моно 44.1/16, музика | 0.50 | ~100 s |
-| моно 48/16, музика | 0.54 | ~93 s |
-| моно 48/24, музика | 0.93 | ~54 s |
-| моно 48/24, най-лошо (escape) | 1.20 | 42 s |
-| днешно радио, стерео 48/24 | ~1.6 | ~31 s |
-
-**Колоната не ограничава `MAX_LEAD`.** Ограничава го Wi-Fi-ят на Gateway-я (~8–9 Mbit/s общо):
-
-- При старт или seek колоните догонват lead-а с pacing `F×`. Изблик с lead `L` трае `L/(F−1)` s при `F×` трафик.
-- **Стерео + субуфер** (3 lanes, ~2 Mbit/s): 2× = ~4 Mbit/s за 20 s. ОК, като радиото днес.
-- **7.1 48/24** (8 lanes, **измерено 7.4 Mbit/s в реално време**): дори 1× е близо до капацитета, а 2× = ~15 Mbit/s е далеч над него. Точно това разваляше PTP Sync-а при Apple (затова има pacing).
-
-**Препоръка:**
-
-- `PLAYER_START_DELAY` 2 s и `PLAYER_MIN_LEAD` 250 ms, като радиото.
-- `PLAYER_MAX_LEAD` = **20 s** до 4 Mbit/s общо за всички lanes (стерео, стерео + суб, 5.1 при 44.1/16).
-- Над 4 Mbit/s: **8 s** (5.1/7.1 при 48/24).
-- Във Фаза 2 pacing-ът в lane режим да се ограничава по **общ битрейт** (напр. ≤ 6 Mbit/s сумарно), а не само с `2×`. Числото да се избере по `RELAY tx` лога.
-
----
-
-## 7. Бележки към Фаза 2 (lanes)
-
-- Идеята от картата е добра: един relay, под-кадри с еднакви seq/rtp и lane id, колоната получава само своя lane. По-добра алтернатива не виждам. Отделни relay инстанции на lane биха изяли PSRAM (8 × 4 MiB) и биха разделили FLUSH/pacing.
-- Lane id-то трябва да влезе в индекса (`frame_ix_t`), за да прескача walker-ът чуждите кадри евтино.
-- От плейъра към relay-я е най-чисто да има отделна loopback връзка/порт с рамка `[lane 1 B][len 2 B]…`. Към колоната форматът остава същият.
-- **Nonce:** един общ 8-байтов брояч през всички lanes (радиото вече праща nonce-а в опашката на пакета, колоната не предполага нищо). Алтернатива с ключ на lane изисква `SET_ENCRYPTION` до отделна колона, а броячът — не.
-- Stall логиката работи по позиция в общия поток. При lanes „друга колона е напреднала“ трябва да се сравнява в кадри (seq), не в байтове.
-
----
-
-## 8. Отворени въпроси (с препоръка)
-
-1. **exFAT.** FatFs на IDF 6.1 е без exFAT (5.2).
-   - **Препоръка:** засега само FAT32. macOS форматира FAT32 („MS-DOS (FAT)“) до 2 TB, а файловете са < 4 GB.
-   - exFAT по-късно с копие на `fatfs` в проекта, ако наистина потрябва.
-2. **Конзолата на Gateway-я при USB host (S3).** Щом `CONFIG_GATEWAY_USB_PLAYER=y` (или UMIK-1), конзолата минава на UART0 и логовете се гледат през UART порта.
-   - **Препоръка:** `sdkconfig.defaults.gateway` да не се пипа. С включен плейър Kconfig-ът да изисква UART конзола (`depends on` / проверка при build). На P4 конфликтът го няма (отделен HS порт).
-3. **Роля MIX (-1) при 5.1/7.1 файл.** Днес тя получава средното на всички не-LFE канали. Картата (решение 5) казва „при 5.1/7.1 смес няма“.
-   - **Препоръка:** да се пази днешното — Gateway-ят смята `Σ(не-LFE)/N` като ALAC 24. Иначе колоната ще мълчи, а днес свири.
-4. **Моно файлове.** Не са в картата.
-   - **Препоръка:** M към L и R бит по бит, а субуферът и MIX получават M (`0.5(M+M) = M`, също бит по бит, в дълбочината на файла).
-5. **Други подредби** (3.0, 4.0, 6.1, 7.1 wide, WAV с необичаен channel mask).
-   - **Препоръка:** засега „не се поддържа“ + прескачане. Само 1, 2, 6 (5.1) и 8 (7.1) канала.
-6. **Нови формати към колоните.**
-   - Таблицата `airplay_audio_formats` (обща с RTSP/Apple) има само ALAC 44.1/16/2 и 48/24/2, а колоната избира формата по SSRC. Решение 4 иска и 44.1/24 (напр. 88.2 → 44.1), и 48/16, и моно.
-   - **Препоръка за Фаза 1:** отделна таблица на плейъра в `common/surround/` с нови SSRC стойности. Моно 44.1/16, 44.1/24, 48/16, 48/24 — всички с 352 семпъла.
-   - Колоната да търси в нея само когато SSRC-то не е в таблицата на Apple.
-   - Таблицата на Apple и маската, която се обявява на Apple (`AIRPLAY_SUPPORTED_BUFFER_STREAM`), остават непокътнати.
-   - Това е единственото място, където се пипа buffered processor-ът на колоната: едно допълнително търсене при непознат SSRC.
-7. **Маршрутът в колоната при моно lane на плейъра.**
-   - Блок, който не е `multichannel`, минава през маршрута: роля C/Ls/Rs/Lrs/Rrs → MUTE. Тогава C от 5.1 файл ще бъде заглушен.
-   - **Препоръка:** „информацията за източника“ от Фаза 1.3 да маркира lane-а като multichannel. Така маршрутът се прескача и LFE gain се прилага, както при AAC 5.1. При стерео файл lane-ът не е multichannel, а моно сигналът в двата слота дава еднакъв резултат при LEFT/RIGHT/MONO.
-8. **Съобщенията до избрани колони.** `SET_FORMAT`, `START_BUFFERED`, `SET_ANCHOR` и другите днес отиват до всички.
-   - За решение 8 плейърът трябва да праща само до участващите колони (нов `gw_speakers_send_to(mask, …)`). Apple и радиото продължават с broadcast.
-9. **Предаване и часовник.** Proxy-то вика `gw_radio_yield()`, а TIME взима `gw_radio_clock_line()`.
-   - **Препоръка:** нов малък модул „локален подател“ (`gw_local_src`), който радиото и плейърът ползват общо (owns, clock line, yield). В `gw_proxy.c` и `gw_speakers.c` се сменя само името на извикването.
-   - Ако не искаш да се пипа proxy-то изобщо: `gw_radio_yield()` вика и `gw_player_yield()` под Kconfig.
-10. **Pacing и `MAX_LEAD` при много lanes:** виж раздел 6. Числото за общия битрейт — във Фаза 2.
-11. **CPU и Wi-Fi при 5.1/7.1 (най-важният въпрос от мерването, 9.1).** Един моно енкодер струва 12–15 % от ядро, а 8 lanes при 48/24 — **121 % от ядро** и 7.4 Mbit/s. Варианти:
-    - **А.** Енкодерите в две задачи (ядро 0 и ядро 1), както е. Стерео + суб и 5.1 се събират (5.1 48/24 ≈ 90 % от едно ядро общо). 7.1 при 44.1/16 и 48/16 е ~95–100 %, на ръба. **7.1 при 48/24 не е за S3**: ~120 % CPU + декодер, и 7.4 Mbit/s без място за догонване. Отказ със съобщение или до S31/P4.
-    - **Б.** Собствен лек ALAC енкодер (фиксиран ред на предиктора, без търсене на режим). Форматът е същият и колоната го декодира без промяна. Очаквам 3–5× по-малко CPU (не е мерено) при малко по-голям размер. Решава CPU, но не и Wi-Fi-я при 7.1 48/24. Може да се мери като Фаза 0b (тестов код зад Kconfig, ~300 реда).
-    - **В.** Некомпресирани ALAC кадри (escape) за многоканалното. CPU ≈ 0 и колоната го декодира днес (проверено в теста с шум), но трафикът е +30–50 %: 5.1 48/24 = 7.2 Mbit/s, 7.1 48/24 = 9.6 Mbit/s. **Не става**, освен за 5.1 при 44.1/16 (4.5 Mbit/s).
-    - ~~Препоръка: А~~. **Б е мерен (9.4):** ред 4 е 2.1× по-бърз при същия размер и колоната го декодира бит по бит. 8 lanes при 48/24 = 57 % от ядро вместо 121 %.
-    - **Нова препоръка:** плейърът ползва лекия енкодер с ред 4, а esp_alac_enc не се ползва. Тогава:
-      - стерео + суб ≈ 20 % от ядро;
-      - 5.1 48/24 ≈ 43 %;
-      - 7.1 48/24 ≈ 57 %, плюс декодера.
-    - 7.1 при 48/24 остава ограничен от Wi-Fi-я (7.4 Mbit/s в реално време, почти без място за догонване). Препоръка: „експериментално“, с малък lead (~4 s) и pacing ~1.1×. Да се мери във Фаза 3 с истински колони (`RELAY tx`); ако не върви, отказ със съобщение.
-12. **Субуфер от 16-битов файл: ALAC 24 или 16?** Решение 4 дава 24 бита за изчислените сигнали. Долният байт обаче винаги се записва некомпресиран (bytesShifted = 1), така че lane-ът на субуфера струва ~0.85 вместо ~0.50 Mbit/s. Закръглено до 16 бита, `0.5(L+R)` губи ≤ ½ LSB (−102 dBFS) на сигнал, който минава и през LR4 филтър. **Препоръка:** да остане 24 (картата), трафикът е малък. Само ако Wi-Fi-ят стане тесен — 16.
-
----
-
-## 9. Мерене на хардуера
-
-### 9.1 ALAC енкодер (Gateway-ят или която и да е S3 платка)
-
-Компилира се с `CONFIG_GATEWAY_PLAYER_BENCH=y`. Около 20 s след старта се появяват редове `BENCH`; Gateway-ят работи нормално.
-
-**Първо пускане (2026-11-17, Gateway, 240 MHz, ядро 0, без поток):**
-
-| Мерене | 48/24 моно, музика | 48/24 моно, шум |
-|---|---|---|
-| CPU на кадър от 352 (7.33 ms) | 1128 µs ср., 1710 µs макс. = **15.4 % от ядро** | 473 µs = 6.5 % |
-| payload / на жицата | 0.885 / **0.927 Mbit/s** (77 % от PCM) | 1.156 / 1.198 (escape на всеки кадър) |
-| bytesShifted | **1 на всеки кадър** | 0 (escape) |
-| памет на енкодер | 168 B вътрешна + 17 KB PSRAM | същото |
-| декодиране бит по бит | 0 грешки с cookie-то на енкодера **и** с днешното 40/10/14 на колоната | същото |
-
-- **Cookie:** 48 B = атом `frma`/`alac` (12 B) + заглавка на атома `alac` (12 B) + 24-байтовото ALACSpecificConfig. Конфигурацията е frameLength 352, bitDepth 16 или 24, **pb/mb/kb 40/10/14**, maxRun 255, maxFrameBytes 0, avgBitRate 0. Последните 24 B съвпадат с `make_cookie()` на колоната. Колоната може да декодира моно потока на плейъра и без ново съобщение за cookie. `SET_ALAC_CONFIG` от Фаза 1.2 остава по желание, като застраховка за друг енкодер.
-- **`fast_mode` не променя нищо при моно:** еднакъв размер и време. Вероятно засяга само стерео (търсенето на mid/side).
-- **bytesShifted = 1 при 24 бита винаги**, като в референтния енкодер на Apple. Долният байт се записва некомпресиран (384 kbit/s при 48 kHz), а компресира се само горните 16 бита. Странична находка: днешното радио праща 48/24, като слага 16-битовия семпъл 8 бита нагоре, тоест праща по 2 × 384 kbit/s нули. Не се пипа сега (златното правило); бележка за по-късно.
-**Второ пускане (по-бърз генератор, всички формати; „музика“ е синтетична):**
-
-| Формат, моно | CPU (ср. / макс. на кадър) | % от ядро | На жицата | от PCM |
-|---|---|---|---|---|
-| 44.1/16 музика | 942 / 1455 µs | **11.8 %** | **0.50 Mbit/s** | 66 % |
-| 48/16 музика | 939 / 1648 µs | **12.8 %** | **0.54** | 65 % |
-| 48/24 музика | 1088 / 1690 µs | **14.8 %** | **0.93** | 77 % |
-| 48/24 `music16<<8` (като радиото) | 1092 µs | 14.9 % | 0.93 | 77 % (нулевият байт се плаща) |
-| 44.1/16 шум (escape) | 390 µs | 4.9 % | 0.75 | 101 % |
-| 48/16 шум (escape) | 391 µs | 5.3 % | 0.81 | 101 % |
-| 48/24 шум (escape) | 476 µs | 6.5 % | 1.20 | 100 % |
-| **8 lanes 48/24 музика** | **8864 / 10659 µs на период от 7333 µs** | **121 %** | **7.39 Mbit/s общо** | |
-
-- `fast_mode` 0 и 1 дават еднакви числа и при трите формата.
-- Всички конфигурации се декодират бит по бит, с cookie-то на колоната.
-- При 8 lanes максимумът е 10.7 ms на период от 7.3 ms. Не стига дори цяло ядро.
-
-**Оценка по подредби** (енкодери + трафик, без декодера на файла и без ÷2 филтъра):
-
-| Подредба | CPU на енкодерите | Трафик |
-|---|---|---|
-| стерео + суб, файл 44.1/16 (L, R по 16 бита, суб 24) | ~37 % от ядро | ~1.9 Mbit/s |
-| стерео + суб, 48/24 | ~45 % | ~2.8 Mbit/s |
-| 5.1, 44.1/16 | ~71 % | ~3.0 Mbit/s |
-| 5.1, 48/24 | ~89 % | ~5.6 Mbit/s |
-| 7.1, 44.1/16 | ~94 % | ~4.0 Mbit/s |
-| 7.1, 48/24 | **121 % (мерено)** | **7.4 Mbit/s (мерено)** |
-
-Декодерът на файла е отгоре: FLAC стерео 44.1 е ~8 % по данните на Espressif, а многоканалният е повече. Отворен въпрос 8.11.
-
-### 9.2 Скорост на четене от USB (резервна S3 платка)
-
-`tools/bench_usb_msc/`, виж README-то там.
-
-**Първо пускане (2026-11-17, N16R8):** USB host стартира (`USB host ready`), но флашката не се разпозна. Няма събитие за свързване и няма лог от enumeration. Най-вероятната причина е, че на родния порт няма 5 V (VBUS).
-
-**Второ пускане:** флашката се разпознава — SanDisk 0781:5151, 8.1 GB, USB 2.0, bulk 64 B (full-speed). FAT32 се монтира, а дългите имена с UTF-8 и апостроф се четат. Логът спира на четенето на FLAC файл от 32 MB, вероятно преди първия резултат (тогава тестът четеше по 32 MiB за всеки размер). Тестът всъщност е стигнал до края:
-
-| Четене | Резултат |
-|---|---|
-| последователно, 4 KiB | 1038 KB/s = 8.30 Mbit/s |
-| последователно, 16 KiB | 1056 KB/s = 8.45 Mbit/s |
-| последователно, 64 KiB | 1065 KB/s = 8.52 Mbit/s |
-| последователно, 256 KiB | 1061 KB/s = 8.49 Mbit/s |
-| произволно 4 KiB (seek + read), 200 пъти | 23.3 ms ср., 51.3 ms макс. |
-
-Файл: FLAC 32 MB, четен целият. След това тестът е скъсен на 8 MiB на размер, за да трае под минута. Не е записано дали флашката е била през хъб. UMIK-1 и флашка заедно през хъб още не са пробвани.
-
-### 9.4 Фаза 0b: лек собствен ALAC енкодер (решение от 2026-11-17)
-
-Файлове: `main/gw_bench_alac_lite.{h,c}`, около 250 реда. Компилира се само с `CONFIG_GATEWAY_PLAYER_BENCH`.
-
-- Моно, 16/24 бита, стандартен ALAC поток. Колоната не се променя.
-- Предикторът е с фиксиран ред (4 или 8), минава веднъж през кадъра и не търси режим.
-- Коефициентите на адаптивния предиктор се пренасят от кадър в кадър, а заглавката на кадъра ги носи.
-- 24 бита се кодират като в референтния енкодер: долният байт некомпресиран, предиктор на горните 16 бита.
-- Алгоритъмът следва референтния декодер на Apple (`unpc_block`, `dyn_decomp`, Apache 2.0). Енкодерът прави същата адаптация, каквато ще направи декодерът.
-
-**Проверка на Mac-а (`afconvert`, декодерът на Apple), 2026-11-17:**
-
-| Сигнал | Ред | Размер | Декодирано |
+| L / R | L / R, bit for bit, ALAC at the file's depth | L / R | L / R |
+| C | not started | C | C |
+| LFE | `0.5(L+R)`, ALAC 24 | LFE, with the LFE gain | same |
+| Ls / Rs | not started | Ls / Rs (BL/BR in a 5.1 FLAC) | Ls / Rs (SL/SR) |
+| Lrs / Rrs | not started | not started | Lrs / Rrs (BL/BR) |
+| Mono mix | `0.5(L+R)`, ALAC 24 | mean of the non-LFE channels, ALAC 24 | same |
+
+- A mono file: M to L and R, and M to the subwoofer and the mono mix
+  (`0.5(M+M) = M`), all bit for bit.
+- Only 1, 2, 6 (5.1) and 8 (7.1) channels; other layouts are skipped with a
+  message.
+- `0.5(L+R)` is exact in 24 bits for a 16-bit file; for a 24-bit file half
+  of the lowest bit is rounded (−144 dBFS). The subwoofer stays 24-bit:
+  rounded to 16 it would save about 0.35 Mbit/s and lose at most ½ LSB.
+
+### Lane formats and the speaker
+
+The speaker picks the format of every packet by its SSRC. The player's
+formats are a table of their own (`common/surround/surround_player_formats.h`),
+never announced to Apple: ALAC 44.1/16, 44.1/24, 48/16 and 48/24, one
+channel, 352 samples a frame. SSRC `0x50ssrrbb`: `0x50` ('P'), the source
+(`01` a stereo or mono file, `81` a 5.1/7.1 file), the rate in kHz, the
+bits. The speaker looks in it only when the SSRC is not Apple's, and decodes
+the one channel into both outputs.
+
+A lane of a 5.1/7.1 file (`0x81`) is handled like a 5.1/7.1 AAC block: no
+stereo route by role (C and the surrounds play) and the LFE gain on the
+subwoofer. It is decided per block, so a file change cannot play one block
+with the other file's flag.
+
+`SURROUND_MSG_SET_ALAC_CONFIG` carries the encoder's 24-byte
+ALACSpecificConfig; the speaker uses it only for a one-channel decoder whose
+frame length, depth, channels and rate match, and otherwise its own
+`make_cookie()` (pb/mb/kb 40/10/14, maxRun 255), which already matches the
+player's encoder.
+
+Protocol 13 comes with `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS`: a speaker
+that cannot play the lanes does not join a Gateway that sends them, and
+gets the Gateway's firmware through FW_UPDATE.
+
+### Lanes in the relay
+
+- **One relay, one buffer, one index.** The player writes one sub-frame per
+  lane for every RTP frame, all with the same seq and rtp. FLUSH, pacing,
+  hold, joining midway and the stall drop are the relay's usual ones.
+- **The lane is in the RTP header**: the CC field (byte 0, low 4 bits) =
+  role + 2 (mono mix 1, L 2, R 3, C 4, LFE 5, Ls 6, Rs 7, Lrs 8, Rrs 9;
+  0 = to all). The speaker reads only the 23-bit seq of that word and the
+  cipher authenticates bytes 4..11, so the frame reaches the speaker
+  unchanged, with no copy and no new format.
+- **Lane mode is only for the Gateway's own sender** (`gw_relay_set_lanes`,
+  fixed at accept, cleared by `gw_relay_stop`). Apple's connection is
+  never in lane mode.
+- A speaker gets its frames gathered with `sendmsg`; other lanes' frames are
+  skipped at once (`lane_skip`), so a speaker without a lane neither holds
+  the buffer's tail nor counts as late.
+- **Nonce:** one key and one 8-byte counter across all lanes, so every
+  sub-frame has a unique nonce.
+- The speaker's role comes from `gw_audio_target_t.channel`; a role change
+  moves the relay to the new lane at once. The speaker would still play the
+  old lane up to the lead (up to 20 s), so the player waits 1 s for more
+  speakers and then seeks to where the speakers play
+  (`PL_RESEEK_DELAY_US`).
+
+### Senders
+
+`main/gw_local_src.h` keeps `yield`, `clock_line` and `stop` of the radio
+and the player in one place; `gw_proxy.c`, `gw_speakers.c` and
+`gw_calib.c` call it. Each local sender stops the other before it takes the
+speakers, and any Apple sender takes them from either.
+
+## The encoder: a light ALAC of our own
+
+`esp_alac_enc` (esp_audio_codec 2.6.2) costs 12–15 % of a core per mono
+lane, 121 % for eight lanes at 48/24. The player uses its own light encoder
+instead (`main/gw_bench_alac_lite.c`): a standard ALAC stream with a fixed
+predictor order (4), one pass, the adaptive coefficients carried from frame
+to frame, 24 bits coded as Apple's reference encoder does (the low byte
+uncompressed, the predictor on the top 16 bits). It follows Apple's
+reference decoder (`unpc_block`, `dyn_decomp`, Apache 2.0).
+
+Measured on the S3 Gateway (240 MHz, `-O2`), mono, music:
+
+| | esp_alac_enc | light, order 4 | Size (both) |
 |---|---|---|---|
-| синтетичен, 48/16 | 4 / 8 | 65.2 / 65.5 % от PCM | бит по бит |
-| синтетичен, 48/24 | 4 / 8 | 76.8 / 77.0 % | бит по бит |
-| бял шум, 16 и 24 бита (escape) | 8 | 100.5 % | бит по бит |
-| 48/24 като радиото (16 << 8) | 8 | 77.0 % | бит по бит |
-| **песен (FLAC 44.1/16, 4:09), L** | 4 / 8 | **0.584 / 0.590 Mbit/s** на жицата (77–78 %) | бит по бит |
-| песен, R | 8 | 0.594 Mbit/s | бит по бит |
-| **песен, субуфер `(L+R)·128` като 24 бита** | 4 / 8 | **0.927 / 0.934 Mbit/s** (84 %) | бит по бит |
+| 44.1/16 | 944 µs = 11.8 % | **495 µs = 6.2 %** | 0.50 Mbit/s |
+| 48/16 | 937 µs = 12.8 % | **498 µs = 6.8 %** | 0.54 |
+| 48/24 | 1092 µs = 14.9 % | **525 µs = 7.2 %** | 0.93 |
+| 8 lanes 48/24 | **121 %** of a core | **57 %** | 7.39 |
 
-**Срещу енкодера на Apple** (`afconvert -d alac`, моно, кадри по 4096): L 0.526 Mbit/s срещу 0.545 при лекия (+3.6 %); субуфер 0.869 срещу 0.889 (+2.3 %). Лекият е почти толкова добър, при това с кадри по 352. Ред 4 е малко по-добър от 8 на тези сигнали.
+Every frame decodes bit for bit with `esp_alac_dec` and the speaker's
+cookie, and with Apple's decoder (`afconvert`) on a Mac, a real song
+included. Against `afconvert -d alac` (4096-sample frames) the light one is
+2–4 % larger, with 352-sample frames.
 
-**На S3 (Gateway, 240 MHz, `-O2`, третото пускане, 2026-11-17):** всички `LITE` кадри се декодират бит по бит от `esp_alac_dec` с cookie-то на колоната (40/10/14). Нула грешки.
+With the light encoder 7.1 at 48/24 fits the CPU (about 57 % for the
+encoders, plus the file's decoder); the limit is the Wi-Fi: **7.4 Mbit/s in
+real time**, with little room to catch up.
 
-| Моно, музика | esp_alac_enc | лек, ред 4 | лек, ред 8 | Размер (и при трите) |
-|---|---|---|---|---|
-| 44.1/16 | 944 µs = 11.8 % | **495 µs = 6.2 %** | 634 µs = 7.9 % | 0.50 Mbit/s |
-| 48/16 | 937 µs = 12.8 % | **498 µs = 6.8 %** | 633 µs = 8.6 % | 0.54 |
-| 48/24 | 1092 µs = 14.9 % | **525 µs = 7.2 %** | 661 µs = 9.0 % | 0.93 |
-| 48/24, бял шум (escape) | 476 µs = 6.5 % | 637 µs = 8.7 % | 870 µs = 11.9 % | 1.20 |
+## Reading files
 
-| 8 lanes | CPU (ср. / макс. на период) | Трафик |
-|---|---|---|
-| esp_alac_enc, 48/24 | 8898 / 10667 µs = **121 %** | 7.39 Mbit/s |
-| **лек, ред 4, 48/24** | 4181 / 4772 µs = **57 %** | 7.39 |
-| лек, ред 8, 48/24 | 5270 / 6038 µs = 72 % | 7.41 |
-| лек, ред 8, 44.1/16 | 5087 / 5744 µs = 64 % | 4.00 |
+**Containers.** Own parsers, no `esp_extractor`:
 
-- **Лекият, ред 4, е 2.1× по-бърз** при същия размер. Очаквах 3–5×, излезе 2×.
-- При шум лекият е по-бавен: кодира целия кадър и чак тогава минава на escape. Ранен изход по оценка на размера би го оправил.
-- Още ускорение е възможно: без деление на семпъл (`m = 2^k − 1`), разгънат ред 4, IRAM. Не е мерено, затова не го обещавам.
-- **7.1 при 48/24: CPU-то вече се събира.** Енкодерите струват ~57 % от ядро (макс. 65 %), плюс декодера на файла. **Wi-Fi-ят остава пределът:** 7.4 Mbit/s в реално време.
+- **WAV**: PCM and WAVE_FORMAT_EXTENSIBLE, 16/24 bits (also 24 in 32),
+  44.1/48 kHz and higher; the channel mask sets the order (5.1 `0x3F` or
+  `0x60F`, 7.1 `0x63F`).
+- **FLAC**: STREAMINFO for the layout, ID3v2 skipped. The player cuts the
+  frames itself (a frame ends where the next valid header starts and the
+  CRC-16 before it is right) and feeds `esp_audio_dec` one frame at a time:
+  the simple decoder's parser lost very small frames (digital silence,
+  14 bytes each). Channel order as the FLAC spec: 6 = FL FR FC LFE BL BR,
+  8 = FL FR FC LFE BL BR SL SR.
+- **M4A** (`gw_player_m4a.c`): its own index from `moov` wherever it is (up
+  to 4 MiB): stsd (the ALAC cookie, AAC's AudioSpecificConfig from esds,
+  MP3), stts, stsc, stsz, stco/co64, mdhd. Each sample goes straight to
+  `esp_audio_dec`; AAC gets an ADTS header from the player. ALAC 5.1 is
+  C L R Ls Rs LFE; 8 channels are C Lc Rc L R Ls Rs LFE, with Lc/Rc to
+  Lrs/Rrs (Apple's `afconvert` drops the rear channels of a 7.1 ALAC, so
+  7.1 ALAC is experimental).
+- **MP3 and AAC (ADTS)**: the simple decoder. MP3's Xing/Info tag gives the
+  exact length and the seek TOC. 5.1/7.1 AAC is refused: the channel order
+  of `esp_aac_dec` is not checked.
+- Recognised by the first bytes after ID3v2: `fLaC`, `ftyp`, ADTS sync,
+  MPEG sync, else WAV.
 
-### 9.3 Проба на esp_extractor (по избор, след решение)
+**Seeking.** WAV to the frame; FLAC by SEEKTABLE and an interpolating search
+checked by `flac_frame_at` (sync, header CRC-8, channels and depth), landing
+up to 0.5 s early and dropping the rest; M4A to the sample (stts, then
+stsc/stco/stsz); MP3 by TOC or bitrate and AAC by bitrate, approximate. A
+seek flushes the speakers as Apple's FLUSHBUFFERED does and anchors again;
+RTP time and seq go on.
 
-7.1 ALAC M4A, M4A с moov след mdat, seek, cookie. Иска да се свали `espressif/esp_extractor` и тестови файлове.
+**Gapless.** The next track with the same rate, depth and channels goes on
+in the frame being filled, in the same stream and anchor, with no empty
+sample. AAC's encoder delay and padding come from iTunSMPB or the edit list;
+`esp_mp3_dec` removes MP3's itself. A track of another format waits for the
+speakers to play out, then a new stream starts.
 
----
+**Hi-res.** 88.2/96 kHz ÷2 and 176.4/192 kHz ÷4 (two stages) to 44.1/48 kHz
+(`gw_player_decim.c`): half-band Kaiser filters (β 11.2), 87 taps for
+96→48, 155 for 88.2→44.1, 35 for the first ÷4 stage; flat within
+0.0001 dB to 20 kHz, aliasing into 0–20 kHz below −109.7 dB. The result is
+calculated, so its lanes are ALAC 24. 44.1/48 kHz files pass untouched.
 
-## 10. Резюме
+**Tags and covers** (`gw_player_tags.c`): FLAC Vorbis comments and PICTURE,
+ID3v2.3/2.4 (text from Latin-1, UTF-16 and UTF-8; not v2.2 or
+unsynchronisation), M4A `ilst`. Without an embedded cover, `cover.jpg`,
+`folder.jpg` or `front.jpg` (also upper case and `.png`) from the folder.
+Covers over 2 MB are not shown.
 
-- Пътят на Apple, радиото, relay-ят и колоната са описани (раздел 1). Плейърът пасва на тях, както предвижда картата. Lane = роля, защото вътрешният ред `L R C LFE Ls Rs Lrs Rrs` съвпада с `aac_speaker_t`.
-- **Колоната не ограничава lead-а** (6 MiB ≈ 60 s моно 48/24). Ограничава Wi-Fi-ят на Gateway-я при 5.1/7.1 48/24: ~7 Mbit/s в реално време. Препоръка: `MAX_LEAD` 20 s / 8 s и pacing по общ битрейт.
-- **Три неща, които картата не казва:**
-  - exFAT не е достъпен в IDF 6.1;
-  - USB host на S3 взима порта на конзолата;
-  - колоната днес има само стерео ALAC 44.1/16 и 48/24, избира формата по SSRC и заглушава роли C/съраунд при не-multichannel блокове.
-  
-  Трите влизат в Фаза 1/4 като отворени въпроси 8.1, 8.2, 8.6 и 8.7.
-- Разопаковане: собствени WAV/AIFF и FLAC парсъри; M4A/CAF през esp_extractor след кратка проба.
-- USB FS чете ~8.4 Mbit/s: стига за FLAC до 7.1 48/24, но не и за WAV 7.1 48/24 или многоканален 96 kHz. Seek струва ~23 ms.
-- ALAC енкодерът (esp_audio_codec 2.6.2) прави моно, 16/24 бита, а колоната го декодира **бит по бит с днешното си cookie**. Струва 12–15 % от ядро на lane; 8 lanes при 48/24 = 121 %.
-- **Фаза 0b: лекият собствен ALAC енкодер (ред 4)** е 2.1× по-бърз (6–7 % от ядро на lane) при същия размер. Декодират го бит по бит и `esp_alac_dec` на S3, и декодерът на Apple на Mac-а, включително истинска песен. 8 lanes при 48/24 = 57 % от ядро. Препоръка: плейърът да ползва него. 7.1 при 48/24 тогава е ограничен само от Wi-Fi-я (7.4 Mbit/s), като експериментално (въпрос 8.11).
-- **За решение преди Фаза 1:** въпроси 8.1–8.12 и дали да се прави проба на esp_extractor (9.3).
+**Playlists.** `.m3u` and `.m3u8`, read as UTF-8: `#` lines skipped,
+relative entries from the playlist's folder, `/path` from the drive's root,
+`\` to `/`, `file://` removed; missing files on the drive are left out.
+Up to 64 entries in the queue.
 
----
+## Tasks and memory
 
-## 11. Решения (Кристиан, 2026-11-18)
+- **Core 0, `gw_player_dec`:** reading, M4A/FLAC frames, decoding, encoder
+  delay and seek trimming; the hi-res filters for FLAC, WAV, MP3 and AAC.
+- **Core 1, the player** (next to lwIP and the relay): the channels to
+  lanes, the hi-res filters for ALAC, the encoders, sending. The decoder on
+  core 1 next to Wi-Fi was slower (7.1 ALAC 0.95× real time), hence the
+  swap.
+- Between them a 512 KB FreeRTOS message buffer in PSRAM, in pieces of up
+  to 8 KB. Sub-frames go to the relay in 8 KB chunks: one `send()` per
+  600-byte sub-frame with `TCP_NODELAY` woke the relay for every segment and
+  held the player at 1.27× real time.
+- The USB file source reads up to 1 MB ahead in its own task (512 KB when
+  PSRAM is short).
+- Both busy tasks rest one tick a second, so the idle tasks run and the
+  task watchdog stays quiet. FreeRTOS runs at 100 Hz on the Gateway, so a
+  short wait is at least one tick (`pdMS_TO_TICKS(<10)` is 0).
+- ESP-IDF 6.1's `vStreamBufferDeleteWithCaps` frees the buffer twice, so the
+  reader's stream buffer is static (`xStreamBufferCreateStatic`).
 
-Всички препоръки от раздел 8, 4.3 и 6 са приети.
+## Lead and Wi-Fi
 
-| # | Решение |
+The speaker holds 6 MiB of compressed audio (`ap2_buffered_fifo`), about
+54 s of a mono 48/24 lane, so the speaker does not limit the lead; the
+Gateway's Wi-Fi does (about 8–9 Mbit/s in all). Start-up and a seek fill
+the lead at up to 2× real time.
+
+| | |
 |---|---|
-| 8.1 | Само FAT32; exFAT по-късно, ако потрябва (копие на `fatfs` в проекта) |
-| 8.2 | С включен плейър конзолата на Gateway-я е на UART0; `sdkconfig.defaults.gateway` не се пипа, Kconfig-ът го изисква |
-| 8.3 | Роля MIX при 5.1/7.1: средното на не-LFE каналите, ALAC 24 (като днес) |
-| 8.4 | Моно файл: M към L и R, а субуферът и MIX също получават M, бит по бит |
-| 8.5 | Само 1, 2, 6 (5.1) и 8 (7.1) канала; другите — съобщение и прескачане |
-| 8.6 | Отделна таблица с формати на плейъра в `common/surround/` с нови SSRC (моно 44.1/16, 44.1/24, 48/16, 48/24, по 352 семпъла); колоната я търси само при непознат SSRC; таблицата и маската на Apple не се пипат |
-| 8.7 | Флагът „multichannel“ от информацията за източника прескача маршрута в колоната и включва LFE gain |
-| 8.8 | Нов `gw_speakers_send_to(mask, …)` за плейъра; Apple и радиото — broadcast, както днес |
-| 8.9 | Общ модул `gw_local_src` (owns, clock line, yield) за радиото и плейъра |
-| 8.10 | Pacing в lane режим по общ битрейт; `MAX_LEAD` 20 s до 4 Mbit/s, 8 s над това |
-| 8.11 | Лекият ALAC енкодер с ред 4 за плейъра (esp_alac_enc не се ползва); 7.1 при 48/24 — експериментално (~4 s lead, pacing ~1.1×), мери се във Фаза 3 |
-| 8.12 | Субуферът остава ALAC 24 |
-| 4.3 | Собствени парсъри за WAV/AIFF и FLAC; M4A/CAF през esp_extractor след проба (преди Фаза 3, иска сваляне на компонента и тестови файлове) |
+| Start | 1 s on the P4, 2 s on the S3 (`PL_START_DELAY_NS`) |
+| Lead | up to 20 s (`PL_MAX_LEAD_NS`); 8 s when the lanes carry over 4 Mbit/s in all (`PL_MAX_LEAD_BUSY_NS`) |
+| Too little lead | under 250 ms: pause and anchor again, as the radio |
+| Resume after a pause | 1 s ahead |
 
-**Какво променя това във Фаза 1** спрямо картата:
-
-- **1.1:** моно ALAC в двата слота, плюс таблицата с формати от 8.6.
-- **1.2:** `SET_ALAC_CONFIG` е по желание. Cookie-то на двата енкодера съвпада с `make_cookie()` на колоната (40/10/14). Препоръка: да се добави като застраховка, без колоната да зависи от него.
-- **1.3:** информацията за източника носи и флага от 8.7 (маршрутът се прескача), не само LFE gain.
-- **Енкодерът:** `gw_bench_alac_lite.c` става основа на `gw_player_alac.c` във Фаза 3. Преди това: ранен escape при шум и унит тест срещу декодера.
-
----
-
-## 12. Фаза 1.1 — колоната приема един канал (в работа, 2026-11-18)
-
-Всичко е зад `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS` (по подразбиране `n`).
-
-- `common/surround/surround_player_formats.h` — таблицата на плейъра:
-  - ALAC 44.1/16, 44.1/24, 48/16 и 48/24, по един канал и 352 семпъла;
-  - SSRC `0x5001rrbb` (напр. `0x50014824`);
-  - отделна от таблицата на Apple, нищо от нея не се обявява на Apple.
-- `speaker/main/audio/alac_decoder.c` — `alac_decoder_decode_float` приема 1 канал и го записва в двата слота. При 2 канала кодът е същият.
-- `speaker/main/audio/sound_engine.c`:
-  - търсенето по SSRC пробва таблицата на плейъра само ако SSRC-то не е на Apple;
-  - `sound_engine_start_buffered` приема формат на плейъра само ако проверката на Apple го е отхвърлила.
-- **Тест:** `CONFIG_GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL` (само Gateway).
-  - Радиото праща `0.5(L+R)` като един канал до всички колони: 44.1 → lane 16 бита, 48 → lane 24 бита.
-  - Сесията остава стерео форматът на радиото, а кадрите носят SSRC-то на lane-а.
-  - Компилации: `build_player` със `sdkconfig.player` в корена и в `speaker/`.
-
-**Тест на хардуера (2026-11-18):** Gateway с тестовия режим, двете колони (FL и R) с `AIRPLAY_SURROUND_PLAYER_STREAMS=y`.
-
-- **Радиото:** 6 станции на 44.1 kHz (MP3 и AAC). И на двете колони:
-  - `AUDIO FORMAT … -> ALAC 44100 Hz / 16-bit / one channel; SSRC … -> 0x50014416`;
-  - `PLAYING buffered … (player lane, both slots)`;
-  - нула `decode failed`;
-  - sync в ±0.01 ms, PCM ~850 ms;
-  - трафикът към колона ~550 kbit/s (стерео ~1 Mbit/s).
-- **Apple след това** (на същите колони): AAC 48 стерео, realtime ALAC, смяна на подателя и AAC 7.1 от Apple TV (L и R по ролята, MC CPU ~33 %). Всичко е както преди.
-  - Единичното `unrecognised SSRC 0x00000000 skipped` в началото на 7.1 не е ново: SSRC 0 не е в нито една таблица и така е и без промяната.
-- **Не е тествано:** lane при 48 kHz / 24 бита (нямаше 48 kHz станция). Ще се провери във Фаза 2/3.
-
----
-
-## 13. Фаза 1.2 и 1.3 (в работа, 2026-11-18)
-
-Решение на Кристиан за 1.3: **флагът „от 5.1/7.1 файл“ е в SSRC-то на всеки кадър** (вариант А), а не в отделно съобщение.
-
-- **1.3:** в таблицата на плейъра има още 4 lane-а с SSRC `0x5081rrbb` („един канал от 5.1/7.1 файл“). Блок с такъв SSRC колоната обработва като днешния AAC 5.1/7.1 блок: без маршрут по роля (C и съраунд свирят) и с LFE gain на субуфера. Решава се за всеки блок, така че смяна на файл не може да пусне блок с флага на другия.
-- **1.2:** `SURROUND_MSG_SET_ALAC_CONFIG = 0x22` носи 24-байтовото ALACSpecificConfig.
-  - Колоната го ползва само за декодер с един канал, когато frameLength, bitDepth, channels и sampleRate съвпадат.
-  - Иначе ползва днешното `make_cookie()`. Стерео и Apple потоците не го ползват никога.
-- **Версия на протокола:** 13 **само** с `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS=y`; без опцията остава 12. Gateway-ят приема само колони със същата версия. Затова:
-  - Gateway и колони с опцията вървят заедно;
-  - обикновеният Gateway отказва колоните с опцията и обратно (и предлага FW_UPDATE с фърмуера в хранилището си).
-- **Тест:** `CONFIG_GATEWAY_PLAYER_TEST_RADIO_MULTICHANNEL` (зависи от теста с един канал) праща lane-а на радиото с флага. Радиото в тестовия режим праща и `SET_ALAC_CONFIG` с cookie-то на енкодера.
-  - Компилации: `build_player` (без флага) и `build_player_mc` (с флага) в корена; `speaker/build_player`.
-- **Стандартната компилация не се променя:** колоната без опцията е `0x1c2d10`, като `main`. Gateway-ят без опцията е с 16 байта повече само заради втори низ `__DATE__` от инкременталната компилация. Всички библиотеки и `.text`/`.data` на обектите са еднакви с базова компилация от `main` (map файлът е сравнен).
-
----
-
-## 14. Фаза 2 — relay с lane за всяка роля (в работа, 2026-11-18)
-
-**Непроверено от 1.2/1.3** (ще се провери в този тест): роля C свири с флага 5.1/7.1 и мълчи без него; регресия на Apple с компилациите с версия 13.
-
-**Дизайн** (идеята от картата, с тези решения):
-
-- **Един relay, един буфер, един индекс.** Плейърът пише за всеки RTP кадър по един под-кадър на lane с еднакви seq/rtp. FLUSH, pacing, hold, влизане по средата и stall са общите, както за Apple.
-- **Номерът на lane-а е в RTP заглавката:** полето CC (байт 0, младшите 4 бита) = роля + 2 (mono mix 1, L 2, R 3, C 4, LFE 5, Ls 6, Rs 7, Lrs 8, Rrs 9; 0 = до всички).
-  - Колоната чете от тази дума само 23-битовия seq, а шифърът удостоверява байтове 4..11. Затова кадърът отива до колоната без промяна, без копиране и без нов формат.
-  - Relay-ят чете lane-а от буфера (байт `off + 2`), без да пипа индекса.
-- **Lane режимът е само за собствения подател** (`gw_relay_set_lanes(true)` преди свързването, фиксира се при `accept`, нулира се при `gw_relay_stop`). Връзка от Apple никога не е в lane режим и минава по днешните функции.
-- **Изпращане:** колоната получава своите кадри, събрани с `sendmsg` (до 16 iovec). Позицията ѝ е винаги в свой кадър или в началото на следващия.
-- **Чуждите кадри се прескачат веднага** (`lane_skip`, само освободени кадри, на граница). Така:
-  - колона, чийто lane липсва, не задържа опашката на буфера;
-  - тя не се брои за забавена: „нищо за пращане“, както при пауза на Apple.
-- **Nonce:** един ключ и един 8-байтов брояч през всички lanes, затова всеки под-кадър има уникален nonce.
-- **Ролята на колоната** идва от `gw_audio_target_t.channel` (CONFIG или HELLO). Смяна на ролята вдига поколението на целите и relay-ят минава на новия lane веднага.
-- **Pacing:** остава 2× реално време по RTP за общия поток. Трафикът по Wi-Fi е сумата на lanes, не N копия.
-  - При плейъра часовникът е TSF (`TIME` не зависи от закъснението на съобщението), така че риска с PTP Sync на Apple го няма.
-  - Таван по общ битрейт (8.10) ще се добави, ако тестът с много lanes покаже нужда.
-- **Колона без lane не се стартира** (8.8, `gw_speakers_send_to`): отлага се за Фаза 3.
-  - Днес `gw_speakers_send` има запис и повторение за късно влезли колони и филтърът трябва да се впише в него.
-  - Relay-ят вече не я чака.
-- **Тест 2.5** (`CONFIG_GATEWAY_PLAYER_TEST_RADIO_LANES`): радиото праща 4 lane-а:
-  - L → L и R → R, бит по бит (16 бита при 44.1, като радиото);
-  - LFE и mono mix: `0.5(L+R)` като ALAC 24.
-  - Компилация: `build_lanes` със `sdkconfig.lanes`. Колоните не се променят спрямо 1.2/1.3.
-
-**Първи тест на хардуера (2026-11-18), Gateway `build_lanes`, колони от 1.2/1.3:**
-
-- **Relay-ят в lane режим работи:**
-  - `sender is the Gateway's player: lane mode`;
-  - всяка колона получава само своя lane (~280 KiB за 5 s), а входът е 4 lane-а (~2.4 Mbit/s).
-- **Смяна на ролята по време на свирене** (FL), без нито едно `has not taken audio` или `dropped`:
-  - C → 0 KiB: няма lane, другата колона не е засегната;
-  - LFE → ~425 KiB за 5 s (lane 24 бита);
-  - L → обратно ~280 KiB.
-- **Apple след това:** нормален (AAC 48 стерео, без lane режим).
-- **Проблем: подателят изостава.** RTP-то расте с ~36 600 семпъла/s (83 % от реалното време) и на всеки ~9 s има `The station is late: buffering`, а FIFO и PCM в колоната се изпразват.
-  - Причина: 4 esp_alac_enc lane-а на ядро 0 (~50 % по Фаза 0) плюс MP3, Wi-Fi и lwIP; задачата на радиото е с приоритет 3.
-  - **Поправка:** тестът минава на лекия енкодер (ред 4, ~6–7 % на lane).
-- **Извод за Фаза 3:** енкодерите на плейъра не бива да се борят с Wi-Fi/lwIP на ядро 0. Препоръка: лекият енкодер и задача на ядро 1 (или разделени по ядра). Да се мери с `RADIO`/`RELAY` логовете.
-
-**Втори тест (2026-11-18), lanes с лекия енкодер:**
-
-- **Подателят е в реално време:** RTP-то расте с ~44 100 семпъла/s (след началния изблик ~54 000). Нито едно `The station is late`. Lead-ът се качва до ~6 s и стои там: толкова дава станцията, както и при обикновеното радио.
-- **FL с роля L:** FIFO ~340 KiB, PCM ~850 ms, sync ±0.01 ms, без грешки.
-- **Смяна на ролята на FL**, без нито едно `has not taken audio` или `dropped`, другата колона не е засегната:
-  - C → FL мълчи (0 KiB, FIFO и PCM се изпразват);
-  - LFE → `SSRC 0x50014416 -> 0x50014424`, свири lane-а с 24 бита (~110 KB/s);
-  - Mono mix → същият формат (24 бита), без смяна на SSRC и без грешки;
-  - L → `0x50014424 -> 0x50014416`, обратно на 16 бита.
-- **Находка: новата роля се чува чак след lead-а** (~5–6 s тук; при плейъра с 20 s lead — 20 s). Колоната вече има в буфера кадри от стария lane до lead-а, а новият lane идва от края на освободеното. От C към друга роля това е тишина за времето на lead-а. При Apple смяната е почти веднага, защото колоната има всички канали.
-  - **Препоръка за Фаза 3:** смяна на роля по време на свирене на плейъра = превъртане до текущото място (FLUSH и нов anchor, кратко прекъсване като при seek). Файлът може да се прочете пак, а при радиото това е само тест.
-- **Непроверено във Фаза 2:** FLUSH в lane режим (радиото няма FLUSH), повторно свързване на колона по време на lane поток, `gw_speakers_send_to` (отложено). Първите две ще ги покрие плейърът във Фаза 3 (seek, пауза, следваща песен).
-
----
-
-## 15. Фаза 3a — скелет на плейъра (в работа, 2026-11-18)
-
-`CONFIG_GATEWAY_USB_PLAYER` (по подразбиране `n`, зависи от `AIRPLAY_SURROUND_PLAYER_STREAMS`). Стандартният Gateway е непроменен: обектите на `main` са сравнени с `e72bdeb`.
-
-- **`main/gw_local_src.h`** (решение 8.9): `yield`, `clock_line` и `stop` за радиото и плейъра на едно място.
-  - `gw_proxy.c`, `gw_speakers.c` и `gw_calib.c` викат него. Без опцията той е inline към `gw_radio_*`.
-  - Всеки от двата локални податели спира другия, преди да поеме колоните (радиото с `gw_player_stop()` в `gw_radio_start`). Така никой не чака в yield задачата на другия.
-- **`common/surround/surround_route.h`:** таблицата роля → сигнал (2.2, 8.3, 8.4) като една функция. Колоната не я ползва.
-- **`main/gw_player_src.c`:** HTTP източник (обикновен GET) и WAV парсър.
-  - Поддържа PCM и WAVE_FORMAT_EXTENSIBLE, 16/24 бита (и 24 в 32-битов контейнер), 44.1/48 kHz.
-  - Подредби: моно, стерео, 5.1 (маска 0x3F или 0x60F) и 7.1 (0x63F), разпределени по вътрешния ред `L R C LFE Ls Rs Lrs Rrs`.
-- **`main/gw_player.c`:** задача на ядро 1 (стек в PSRAM).
-  - Поемането на колоните, часовникът (своя линия „PL“), anchor-ът и запечатването са като при радиото.
-  - Lane-ове само за ролите на свързаните колони, с лекия енкодер (ред 4). `MAX_LEAD` е 20 s, а 8 s при над 4 Mbit/s общо.
-  - В края на файла изчаква колоните да изсвирят буфера си и спира.
-  - API: `GET /api/player` и `POST /api/player` (`play`/`stop`/`volume`).
-- **Още не:** seek, пауза, следваща песен, gapless, FLAC/M4A/MP3, ÷2/÷4, смяна на роля с превъртане (3b–3e). Смяна на роля по време на свирене се чува чак след lead-а (до 20 s).
-- **Тестови файлове** (`testfiles/`, извън git):
-  - песента като WAV 44.1/16, 48/24 и моно 44.1/16;
-  - тестове на каналите: стерео 44.1/16, 5.1 и 7.1 48/24 (канал n бипва n пъти, LFE е 60 Hz).
-
-**Тест на хардуера (2026-11-18):**
-
-- Свирят всички тестови файлове с правилния формат и lane-ове:
-  - стерео 44.1/16 (L, R по 16 бита) и 48/24 (L, R по 24 бита);
-  - моно (M към L и R);
-  - тест на каналите в стерео и 5.1 48/24 (само L и R, защото колоните са две).
-- **Находка и поправка:** отначало плейърът подаваше само ~1.27× реалното време. Разбивката на времето (вече я има в `PLAYER` и в `/api/player` → `perf_10s`) показа 60 % в `send()` към relay-я.
-  - Причината: всеки под-кадър от ~600 B с отделен `send()` и `TCP_NODELAY` будеше цикъла на relay-я за всеки малък сегмент.
-  - **Поправката е само в плейъра:** под-кадрите се пращат на порции по 8 KB (първата секунда веднага).
-  - Резултат: при стерео 44.1/16 пълни с ~2.7× (капацитет ~3.5×), lead 20 s за ~12 s. При 48/24 е 1.8×, при 5.1 48/24 WAV 1.3× (WAV-ът е 6.9 Mbit/s за четене).
-- **Предаване:** плейър → радио и радио → плейър работят в двете посоки без блокиране. Apple Music от iPhone, докато плейърът свири: Apple поема, плейърът спира чисто.
-- **Находка и поправка:** с двата адреса на плейъра уеб сървърът стигаше тавана от 40 handler-а. Адресите на ролята се регистрират първи, затова `/ws/logs` (логовете в браузъра) оставаше без регистрация.
-  - С `CONFIG_GATEWAY_USB_PLAYER` таванът е 48; без опцията е 40, както преди (стандартният Gateway ползва 38).
-
----
-
-## 16. Фаза 3b — FLAC (2026-11-18)
-
-- **`flac_parse`** (`gw_player_src.c`): `fLaC` + STREAMINFO (честота, канали, дълбочина, общ брой семпли), прескачане на ID3v2 етикет.
-  - Редът на каналите е този от спецификацията на FLAC: 6 = FL FR FC LFE BL BR (BL/BR → Ls/Rs), 8 = FL FR FC LFE BL BR SL SR (SL/SR → Ls/Rs, BL/BR → Lrs/Rrs).
-  - Поддържани са 16/24 бита, 44.1/48 kHz, 1/2/6/8 канала.
-- **Декодиране:** `esp_audio_simple_dec` за FLAC (целият файл от началото, `eos` в края). Изходът е пакетиран LE с дълбочината на файла (24 бита в 3 байта).
-  - Отначало плейърът отгатваше подредбата по данните. При файлове, които започват с тишина, отгатването беше грешно (5.1/7.1 ставаха 4 байта). Сега подредбата идва от STREAMINFO, а размерът на блока се проверява.
-- **Проверка бит по бит:** плейърът смята CRC-32 на декодирания PCM за първите 10 s (int32 LE, каналите в реда на файла) и го показва в лога и в `/api/player` → `pcm_crc10`.
-  - На Mac-а същото се смята от декодера на Apple (`afconvert`).
-  - **Всички 8 файла съвпадат:** FLAC 44.1/16 и 48/24 стерео, FLAC моно, FLAC 5.1 и 7.1 48/24, както и WAV 5.1, 7.1 и 48/24.
-- **Скорост при пълнене:** FLAC 44.1/16 стерео 2.2×, 48/24 стерео 1.5×. Декодирането на FLAC взима около половината време на задачата. 7.1 48/24 с осем колони остава на ръба (както 8.11).
-- **Остава:** seek (SEEKTABLE) идва с 3d.
-
----
-
-## 17. Фаза 3c — MP3, AAC и M4A (2026-11-18)
-
-- **Без esp_extractor.** Решението от 4.3 беше „M4A/CAF през esp_extractor след проба“. Simple decoder-ът, който вече ползваме, отваря M4A с ALAC, AAC и MP3 вътре, стига индексът (moov) да е преди аудиото (mdat). Затова не се тегли нов компонент. CAF остава за по-късно.
-- **Разпознаване по първите байтове** (след ID3v2): `fLaC` → FLAC, `ftyp` → M4A, ADTS sync → AAC, MPEG sync → MP3, иначе WAV.
-- **`m4a_probe`** (`gw_player_src.c`) обхожда кутиите от началото:
-  - mdat преди moov → отказ с ясна причина (свири след превъртането в 3d; ffmpeg по подразбиране слага moov в края, iTunes и afconvert го слагат в началото);
-  - кодекът идва от stsd на звуковата пътека (`alac`, `mp4a`, `.mp3`), а дължината от mdhd.
-- **Проба на декодера:** MP3, AAC и M4A казват формата си едва с първия декодиран блок. Плейърът декодира до него, преди да отвори потока; блокът изчаква и тръгва пръв.
-- **Канали:**
-  - MP3 и AAC: моно и стерео. 5.1/7.1 AAC засега се отказва, защото редът на каналите на esp_aac_dec не е проверен.
-  - ALAC: декодерът дава реда на ALAC. 5.1 = C L R Ls Rs LFE. 8 канала = C Lc Rc L R Ls Rs LFE, като Lc/Rc отиват към Lrs/Rrs.
-  - **7.1 ALAC е експериментален:** afconvert на Apple изобщо изпуска задните канали на 7.1 при ALAC. Тестовият файл е направен с ffmpeg (7.1 wide, задните в Lc/Rc).
-- **Дълбочина:** MP3/AAC дават 16 бита → ленти ALAC 16. ALAC дава дълбочината на файла (24 бита в 3 байта).
-- **Дължина:** M4A от mdhd. MP3/AAC се изчислява в движение (байтове/семпли досега, точно при CBR); `/api/player` → `duration_estimated`.
-- **Задачата на плейъра е на Core 0** (както радиото). На Core 1 са WiFi, lwIP и relay-ят с по-висок приоритет; там 7.1 ALAC не стигаше реалното време.
-
-**Тест на хардуера (2026-11-18), CRC на първите 10 s:**
-
-| Файл | CRC | Скорост (Core 0) |
-|---|---|---|
-| ALAC 44.1/16 стерео | c70df1b3 = WAV ✓ | 2.2× |
-| ALAC 48/24 стерео | 6dfb7e00 = WAV ✓ | 1.5× |
-| ALAC моно | 6e77674a = WAV ✓ | 2.4× (Core 1) |
-| ALAC 5.1 48/24 | 3a5040cb = WAV в реда на ALAC ✓ | 1.35× |
-| ALAC 7.1 48/24 | a03355e9 = WAV в реда на ALAC ✓ | 1.08× (Core 1: 0.95×, буферираше) |
-| FLAC 7.1 48/24 | 06762ed9 ✓ | 1.9× |
-| MP3 320k, 128k моно, 48 kHz 256k | (със загуби) | 2.0–2.7× |
-| AAC ADTS и AAC в M4A (afconvert, 256k) | еднакви: a2e4591c | 2.1× |
-| AAC M4A с moov в края | отказ с причина ✓ | — |
-
-- При 7.1 ALAC декодерът сам взима ~5.3 s от 10 s. Ако трябва повече резерв: декодерът в отделна задача (конвейер), за FLAC 7.1 също.
-- **Остава:** 5.1 AAC; HE-AAC не е тестван (опцията е включена); M4A с moov в края и превъртане идват с 3d.
-
----
-
-## 18. Фаза 3d.1 — пауза, превъртане, смяна на роля (2026-11-18)
-
-3d е разделена на три стъпки: **3d.1** пауза/продължи, превъртане за WAV и FLAC, превъртане при смяна на роля; **3d.2** превъртане за MP3, AAC и M4A, M4A с moov в края; **3d.3** опашка, следваща/предишна, gapless.
-
-- **Пауза** като при Apple (SETRATEANCHORTIME с rate 0): колоните пазят каквото държат. Продължаването закотвя отново същото RTP време 1 s напред (`PL_RESUME_DELAY_NS`).
-- **Превъртане:**
-  - Колоните и relay-ят изхвърлят несвиреното: `sound_engine_pause` + `sound_engine_set_immediate_flush(следващ seq)`, както FLUSHBUFFERED на Apple.
-  - Файлът продължава от новото място, потокът тръгва под ново закотвяне. RTP времето и seq продължават, както са.
-  - Ако мястото не се намери или сървърът не поддържа Range, нищо не се променя.
-  - Превъртане по време на пауза продължава свиренето.
-- **Източник:** `seek` (GET с Range) и `read_at` (отделна заявка за малки парчета) в `player_source_t`. Ако връзката падне (например сървърът затвори при дълга пауза), четенето я отваря отново от същия байт: до 16 опита през 0.5 s.
-- **WAV:** точно до кадър: data + кадър × размер.
-- **FLAC:**
-  - STREAMINFO, SEEKTABLE и началото на кадрите се взимат от вече прочетеното начало на файла; останалото с `read_at` при първото превъртане.
-  - SEEKTABLE (ако го има) дава рамка, после интерполационно търсене по байтовете. Всеки кандидат се проверява с `flac_frame_at`: sync, CRC-8 на заглавката, канали и дълбочина като на потока. Номерът на кадъра или семпъла казва точното място.
-  - Кацането е до 0.5 s преди целта; декодираните семпли до целта се изхвърлят (`skip_frames`).
-  - Нов декодер се захранва с `fLaC` + STREAMINFO преди кадрите.
-- **Смяна на роля:** плейърът помни ролите по име на колоната. При смяна или нова лента изчаква 1 s (още колони) и превърта до мястото, което колоните свирят. Иначе колоната би свирила стария канал до края на резерва (до 20 s).
-- **Команди:** `{"cmd":"pause"}`, `{"cmd":"resume"}`, `{"cmd":"seek","pos":95.5}`; състояние `paused`.
-
-**Тест на хардуера (2026-11-18):**
-
-- **Пауза** при 15.7 s и продължаване от 15.7 s, чисто на слух.
-- **FLAC с SEEKTABLE** (250 точки): кадърът се намира с 0 търсения, 0.06–0.09 s за изхвърляне, превъртане за 43–50 ms.
-- **FLAC без SEEKTABLE** (48/24): 2 търсения, 0.13 s за изхвърляне.
-- **WAV:** 25–35 ms.
-- На слух превъртанията напред и назад са чисти.
-- **Първото превъртане** отначало отнемаше ~1 s: всяко малко `read_at` чакаше ~200 ms. Причината беше в тестовия сървър (Python пращаше заглавката и тялото поотделно; Nagle плюс delayed ACK на ESP-то). С TCP_NODELAY на сървъра то е 202 ms. За USB не важи.
-- **Смяна на роля L → R** (лентата R вече я има) и обратно: превъртане за 25–35 ms, новият канал се чува за ~3 s.
-- **Рестарт на HTTP сървъра** по време на свирене: плейърът отваря отново от същия байт и продължава без прекъсване (резервът е 20 s).
-- **Остава за 3d.2/3d.3:** превъртане за MP3, AAC и M4A; опашка и gapless.
-
----
-
-## 19. Фаза 3d.2 — превъртане за M4A, MP3 и AAC; M4A с moov в края (2026-11-18)
-
-- **M4A има собствен индекс** (`gw_player_m4a.c`), вече без simple decoder-а:
-  - Индексът (moov) се намира по кутиите отгоре и се чете с `read_at`, където и да е във файла (до 4 MiB).
-  - От първата звукова пътека се взимат stsd (ALAC cookie; AAC AudioSpecificConfig от esds; MP3), stts, stsc, stsz, stco/co64 и mdhd.
-  - Всеки семпъл отива директно в `esp_audio_dec`: ALAC с неговия 24-байтов cookie; AAC с ADTS заглавка, която плейърът слага сам (профил, честота и канали от ASC; HE-AAC чрез `aac_plus_enable`); MP3 както е.
-  - Семпъл на друго място във файла (друга пътека между тях) се чете с превъртане.
-  - Буферът е колкото най-големия семпъл (7.1 ALAC: ~37 KB).
-  - **Отпада** ограничението от 3c „moov преди mdat“; esp_extractor пак не трябва.
-- **Превъртане в M4A — точно до семпъл:** stts дава семпъла, stsc/stco/stsz дават байта му. AAC и MP3 започват един семпъл по-рано (кадрите им се застъпват); излишното се изхвърля.
-- **MP3:** първият кадър дава Xing/Info тага (lame го пише и при CBR): брой кадри (точна дължина от началото), байтове, TOC.
-  - Превъртането е по TOC, иначе по дължината, по битрейта досега или по битрейта на заглавката.
-  - Декодерът (simple decoder, отворен наново) сам намира следващия кадър.
-  - **Мястото е приблизително** (до кадър около целта при CBR, ~1/100 от файла при TOC).
-- **AAC (ADTS):** по битрейта досега; приблизително.
-- **Проверка на превъртането бит по бит:** след всяко превъртане плейърът смята CRC на 10-те секунди от новото място (`PCM CRC-32 of 10 s from X s`); на Mac-а `crc10.py` смята същото от WAV-а.
-
-**Тест на хардуера (2026-11-18):**
-
-- **Всички M4A през новия път** дават CRC-тата от 3c:
-  - ALAC 44.1/16 c70df1b3 (и с moov в края), 48/24 6dfb7e00, моно 6e77674a, 5.1 3a5040cb, 7.1 a03355e9;
-  - AAC M4A a2e4591c;
-  - AAC M4A с moov в края свири.
-- **Скорост:** ALAC 44.1/16 2.2×, 48/24 1.6×, 5.1 1.4×, 7.1 1.0×; AAC M4A 2.4×.
-- **13 превъртания бит по бит:** WAV, FLAC и ALAC (и с moov в края), стерео 44.1/16 и 48/24, 5.1 и 7.1, на 13.5, 21, 61.5, 120 и 200.25 s. CRC след превъртането = CRC на Mac-а.
-- **MP3 CBR и VBR** (TOC), **AAC ADTS** и **AAC M4A**: превъртане за 21–114 ms, мястото е на 0.5 s от целта, чисто на слух. Дължината на MP3 е точна от Xing (249.3 s).
-- **Остава за 3d.3:** опашка, следваща/предишна, gapless (закъснението на енкодера при AAC/MP3, edit list, LAME tag).
-
----
-
-## 20. Фаза 3d.3 — опашка, следваща/предишна, gapless (2026-11-18)
-
-- **Опашка** до 64 адреса (PSRAM, под mutex):
-  - `{"cmd":"play","urls":[...],"index":0}`; `{"cmd":"add","url":...}` (и докато свири);
-  - `next`, `prev` (до 3 s в началото: предишната, иначе началото на същата), `{"cmd":"jump","index":k}`;
-  - статусът дава `queue` и `index`.
-- **Входът е отделен от потока.** `track_close` пуска файла и декодера, а буферите и сесията към колоните остават.
-- **Gapless:**
-  - Ако следващата песен е със същия формат (честота, дълбочина, канали), семплите ѝ продължават в кадъра, който се пълни, в същия поток и със същото закотвяне, без нито един празен семпъл.
-  - Статусът сменя песента, когато колоните стигнат до нея (граница по RTP време), а не когато плейърът я отвори (до 20 s по-рано).
-- **Друг формат:** колоните доизсвирват каквото държат, после тръгва нов поток (кратка пауза). Докато чакат, next/prev/seek/pause важат за песента, която още се чува.
-- **next/prev/jump:** като превъртане — колоните изхвърлят несвиреното, новата песен тръгва веднага.
-- **Тишината на енкодера:**
-  - AAC в M4A: iTunSMPB (afconvert, iTunes), иначе edit list (ffmpeg). Плейърът маха забавянето в началото и допълването в края. Превъртането отчита забавянето.
-  - MP3: **esp_mp3_dec сам** маха кадъра с тага, забавянето и допълването, когато чете файла отначало (на хардуера: точно семплите на музиката). Дължината от LAME тага само спира песента навреме след превъртане, когато декодерът не вижда тага.
-- **Находка и поправка — FLAC губеше кадри:**
-  - Парсерът на simple decoder-а губеше съвсем малки FLAC кадри (цифрова тишина, по 14 байта): 16 от 68 в тестов файл, около 1.7 s.
-  - Проверките дотук не го хващаха (бяха върху музика в първите 10 s). Тишина в началото, в края и между песни щеше да се губи.
-  - **Сега плейърът сам реже FLAC на кадри:** кадърът свършва там, където започва следващата валидна заглавка и CRC-16 преди нея е вярно. Декодерът (`esp_audio_dec`) получава точно по един кадър, а преди тях `fLaC` + STREAMINFO.
-  - Същият C код на Mac-а намира всички кадри на тестовите файлове.
-
-**Тест на хардуера (2026-11-18):**
-
-- **FLAC през новия път, бит по бит:**
-  - краят на файла: 313110 от 313110 семпъла;
-  - началото: c70df1b3, 6dfb7e00, 6e77674a, 3948270b, 06762ed9;
-  - превъртанията: 9f324ae1, a6f6e2aa, 3b0351ac, aeeef79e.
-- **Gapless бит по бит:** song_44k16, разрязана на точно 100.0 s на FLAC (A) + ALAC M4A (B). Опашка [A, B], превъртане до 95 s: CRC на 10-те секунди през границата = a39dfedb = CRC на целия файл от 95 s.
-- **Gapless на слух:** тон 440 Hz, разрязан на 10.0 s, като AAC M4A (afconvert) и като MP3 (lame). Всяка половина дава точно 441000 семпъла; на границата няма шев.
-- **Смяна на формата** (44.1 стерео WAV → 48 kHz 5.1 FLAC → 44.1 стерео FLAC): колоните доизсвирват, после нов поток.
-- **Опашка:** next, prev (до 3 s → предишната), add, jump, и next по време на доизсвирването преди нов формат.
-
----
-
-## 21. Фаза 3e — hi-res ÷2/÷4 и декодер на отделно ядро (2026-11-18)
-
-**Сваляне на честотата** (`gw_player_decim.c`, точка 3 от пътната карта):
-
-- 88.2/96 kHz → ÷2 → 44.1/48 kHz; 176.4/192 kHz → ÷4 (две стъпала). Резултатът е изчислен: ленти ALAC 24. 44.1/48 kHz минават непипнати, бит по бит, както досега.
-- **Филтри:** half-band с Kaiser прозорец (β 11.2), проектирани и проверени със scipy на Mac-а:
-  - 96→48: 87 точки; 88.2→44.1: 155 точки; първото стъпало на ÷4: 35 точки;
-  - до 20 kHz: равно в рамките на 0.0001 dB;
-  - всичко, което би паднало в 0–20 kHz, е под −109.7 dB.
-- **Изпълнение:** float, на блокове по 256 кадъра, канал по канал; буферите са във вътрешната RAM. Същият C код на Mac-а съвпада с numpy до 1–2 LSB от 24 бита, и при неравни блокове.
-- Превъртането и gapless броят кадрите на файла. Филтрите остават същите при gapless и започват празни при превъртане/друга песен.
-- Статусът: „FLAC 96000 Hz / 24 bit / stereo, /2 to 48000“.
-
-**Декодерът в отделна задача** (на S3 едно ядро не стигаше за hi-res и 7.1):
-
-- **Core 0, `gw_player_dec`:** четене, M4A/FLAC кадри, декодиране, махане на тишината на енкодера и излишното след превъртане, CRC проверката. При FLAC, WAV, MP3 и AAC и филтрите за hi-res, защото там декодерът е лек.
-- **Core 1, плейърът** (до lwIP и relay-я): разпределя по канали, при ALAC hi-res филтрите, кодира лентите, праща.
-- **Между тях:** FreeRTOS message buffer от 512 KB в PSRAM, на парчета до 8 KB; плейърът ги приема във вътрешната RAM. Не трябва нов компонент.
-- **Превъртане, друга песен, next/prev/jump и следващата песен в края:** плейърът първо „паркира“ декодера между две извиквания и изхвърля декодираното напред. Целият код от 3d остава същият и работи, докато декодерът е спрял. В края на файла декодерът праща маркер; плейърът отваря следващата песен, след като е изсвирил всичко преди маркера.
-- **Находки по пътя** (мерено с лог на изчакването в опашката):
-  - Декодерът на Core 1 до WiFi и lwIP беше по-бавен (7.1 ALAC 0.95×), затова ядрата са разменени.
-  - Разпакетирането на семплите от PSRAM в PSRAM струваше повече от филтъра; сега отива направо във float буферите във вътрешната RAM.
-  - Приоритетът на декодера (2 или 4) не променяше нищо.
-
-**Тест на хардуера (2026-11-18):**
-
-| Файл | Скорост (първите 10 s с CRC → после) |
+| Stream to one speaker | Mbit/s on the wire |
 |---|---|
-| FLAC 96/24 стерео | 1.50× → 1.37× |
-| FLAC 88.2/24 стерео | 1.58× → 1.43× |
-| FLAC 192/24 стерео | 1.01× → 1.07× (на ръба: Core 0 е пълно) |
-| ALAC 96/24 стерео | 1.32× → 1.24× |
-| FLAC 96/24 5.1 | 1.02× → 1.27× |
-| ALAC 48/24 7.1 | 1.02× → 1.16× (беше 1.08× на едно ядро) |
+| mono 44.1/16, music | 0.50 |
+| mono 48/24, music | 0.93 |
+| mono 48/24, worst case (uncompressed frames) | 1.20 |
 
-- **CRC на декодирания вход, бит по бит:** 96k b1077ddd (FLAC и ALAC), 88.2k 9d15e079, 192k 059a6a62, 5.1 96k 084f3e4e; превъртане на 100 s в 96k FLAC и ALAC: 7532e732.
-- **Без регресии в двуядрения път:**
-  - 6 превъртания бит по бит (WAV, FLAC, ALAC с moov в края, 48/24, 5.1, 7.1);
-  - краят на FLAC (313110 от 313110);
-  - gapless FLAC → ALAC през границата (a39dfedb);
-  - AAC и MP3 по точно 441000 семпъла на песен;
-  - next, пауза/продължи, prev.
-- **Остава:** 192 kHz е на ръба на S3 (Core 0 пълно с декодер + филтри). Ако трябва повече: пропускане на CRC извън проверка или ESP32-S31 (точка 10 от пътната карта).
+## The USB drive
 
----
+- `espressif/usb` and `usb_host_msc`, fetched only with
+  `CONFIG_GATEWAY_USB_PLAYER_USB`. `gw_usb.c` installs the USB host once,
+  with MSC as its client; a FAT32 drive mounts on `/usb` when plugged in and
+  is released when pulled, without a restart (the player stops first if it
+  plays from it).
+- **FAT32 only.** ESP-IDF 6.1's FatFs has `FF_FS_EXFAT 0` with no Kconfig;
+  exFAT would need a copy of the `fatfs` component.
+- File names are UTF-8 (`CONFIG_FATFS_API_ENCODING_UTF_8`); hubs are
+  enabled (`CONFIG_USB_HOST_HUBS_SUPPORTED`, not tried).
+- **S3:** USB OTG and USB-Serial/JTAG share one PHY (GPIO 19/20), so with the
+  drive the console is on UART0 and flashing goes over the UART port or OTA.
+  The P4 has a separate high-speed port.
+- **Speed on the S3** (full speed): about **1.05 MB/s = 8.4 Mbit/s**
+  sequential, whatever the read size; a random 4 KiB read 23 ms on average,
+  51 ms at most. Enough for FLAC up to 7.1 48/24, not for a 7.1 48/24 WAV
+  (9.2 Mbit/s). The player warns about a file over 6 Mbit/s and says it
+  will stop to buffer over 8 Mbit/s; it plays it anyway.
 
-## 22. Фаза 4a — USB диск (2026-11-18)
+## The web page
 
-- **`CONFIG_GATEWAY_USB_PLAYER_USB`** (изключено по подразбиране), зависи от плейъра и от конзола, която не е на USB-Serial/JTAG.
-  - Компонентите `espressif/usb` 1.6.1 и `usb_host_msc` 1.3.0 се теглят само с нея. В `main/idf_component.yml` има правила по `GATEWAY_USB_PLAYER_USB_COMPONENTS`.
-  - Тази помощна опция е видима, защото компонентният мениджър чете само опции, които винаги са в sdkconfig. Опцията за USB диска я избира със `select`.
-  - `dependencies.lock` в git е този на основния Gateway. Build-ът на плейъра го пренаписва локално (добавя USB компонентите) и това не се commit-ва.
-- **sdkconfig на плейъра:** конзолата е на UART0 (`CONFIG_ESP_CONSOLE_UART_DEFAULT`), имената на файловете са UTF-8 (`CONFIG_FATFS_API_ENCODING_UTF_8`), хъбове `CONFIG_USB_HOST_HUBS_SUPPORTED`. `sdkconfig.defaults.gateway` не е пипан.
-- **`gw_usb.c`:** USB host-ът е на едно място (готов за UMIK-1 като втори клиент), с MSC клиент.
-  - Включен FAT32 диск се монтира на `/usb`, изваден се освобождава, без рестарт.
-  - Ако в този момент свири песен от диска, плейърът спира първо.
-  - Диск, който не е FAT32: „exFAT, NTFS, APFS and ext4 are not read“.
-  - Статусът е в `/api/player` → `usb` (state, size, free).
-- **Плейърът свири `usb:/папка/файл`.**
-  - Файловият източник има отделна задача на Core 1, която чете до 1 MB напред (512 KB, ако PSRAM е малко). Така USB трансферите вървят успоредно с декодера; 7.1 ALAC от USB мина от 0.89× на 1.09×.
-  - `read_at` има собствен дескриптор.
-  - При превъртане задачата за четене изхвърля прочетеното и продължава от новото място, с ръкостискане (gen/ack/drained).
-- **`GET /api/player/files?path=/Music`** (точка 4.4): папките първи, по име; размер, тип и `play` за файловете, които плейърът свири; до 400 записа (`more`). Имената са UTF-8; скрити и `._` файлове се пропускат.
-- **Флашване и логове:** с USB host-а родният порт е зает. Флашва се през UART порта (`-p /dev/cu.wchusbserial…`) или с OTA, а логовете са на UART-а и в `/ws/logs`. Ако приложението не тръгва, BOOT + reset дава download режим на родния порт.
+`web/player.js`, served by `gw_player.c` at `/player.js` and included by
+`speakers.html` next to `radio.js` (404, and the page as before, without the
+player). `GET /api/player` gives the state, the track, tags, cover id, queue
+and per-lane traffic; `POST /api/player` takes `play` (a URL, a list or a
+playlist), `add`, `next`, `prev`, `jump`, `pause`, `resume`, `seek`, `stop`
+and `volume`; `GET /api/player/files?path=…` lists a folder (up to 400
+entries, folders first, hidden and `._` files left out);
+`GET /api/player/cover?id=N` gives the cover. With a 5.1/7.1 file
+`/api/speakers` adds each speaker's channel and label
+(`gw_player_lane_status`), since a lane's format says only "one channel".
 
-**Находки и поправки по пътя:**
+## Measuring
 
-- **Грешка в ESP-IDF 6.1:** `vStreamBufferDeleteWithCaps` трие stream buffer като опашка (`vSemaphoreDelete`), а после освобождава паметта му пак: двойно освобождаване и рестарт при всяко затваряне на файл. Буферът сега се прави статично (`xStreamBufferCreateStatic` на собствена памет). Message buffer-ите не са засегнати.
-- **FreeRTOS на Gateway-я е на 100 Hz:** `pdMS_TO_TICKS(<10)` е 0, а изчакването става празен цикъл. Всички кратки изчаквания са поне един тик.
-- **Task watchdog:** при 7.1 декодерът (Core 0), а при пълнене на резерва плейърът с lwIP (Core 1) не оставяха idle задачите да тръгнат 5 s. И двете задачи почиват по един тик на секунда (~1 %).
-- **Стекове:** задачата за четене е 8 KB, а задачата на диска 6 KB, заради VFS, FatFs и USB под тях.
-
-**Тест на хардуера (2026-11-18), SanDisk 0781:5151 8 GB FAT32, на родния порт, захранван от платката:**
-
-- Монтира се при включване: 8.1 GB, 7.0 GB свободни. Чете ~1 MB/s, колкото във фаза 0.
-- **CRC от USB, бит по бит:** FLAC 44.1/16 c70df1b3, 96/24 b1077ddd, 192/24 059a6a62; ALAC c70df1b3 и 96/24 b1077ddd; 7.1 ALAC a03355e9; MP3 490becfd (като по HTTP).
-- **Превъртане от USB, бит по бит:** FLAC 48/24 a6f6e2aa, ALAC 5.1 7b4ace22, WAV 47df6f47. Gapless FLAC → ALAC: a39dfedb.
-- **Скорост от USB:** FLAC 44.1/16 пълни с ~2.7×; 96/24 1.46 → 1.20×; 192/24 1.05–1.13×; ALAC 96/24 1.10–1.22×; 7.1 ALAC 1.09×.
-- **Включване и изваждане:** извадена по време на песен, плейърът спира за 300 ms без рестарт; пъхната обратно, монтира се за ~8 s (няколко „medium not present“ при събуждане, после готова).
-- **Имена:** интервали и апостроф в корена свирят; файл на кирилица не е пробван (нямаше на флашката).
-- Основният Gateway е непроменен: 1855456 байта, без USB компоненти.
-- **Остава за фаза 4:** предупреждение при битрейт над скоростта на USB (4.3), UMIK-1 като втори USB клиент (с Room EQ), проба с име на кирилица и с хъб.
-
----
-
-## 23. Фаза 5 — плейърът в уеб страницата (2026-11-18)
-
-- **Мястото:** на страницата Speakers, като радиото (решение на Кристиан). `web/player.js` се сервира от `gw_player.c` на `/player.js` и се вгражда само с `CONFIG_GATEWAY_USB_PLAYER`. В `speakers.html` е добавен един ред (`<script src='/player.js'>`, до `radio.js`). Без плейъра скриптът е 404, а страницата е същата.
-- **Стилът:** класовете и панелът на радиото (`r-…` от `radio.js`), плюс малко нови (`p-…`).
-- **Бутон „Music“** в заглавието, докато плейърът не свири; червена точка след неуспешен файл.
-- **Лента над стаята, докато свири:**
-  - име на файла, „k of n · папка“;
-  - чипове: формат („FLAC 96/24 → 48/24“), подредба (Stereo/5.1/7.1/Mono), „bit for bit“ (само FLAC/WAV/ALAC) или „down ÷2/÷4“, състояние (Paused, Buffering…, Ending…);
-  - лента за превъртане с времето (с „~“ при приблизителна дължина);
-  - ⏮ (до 3 s: предишната, иначе началото), ⏯, ⏭, сила на звука, Library, Stop;
-  - **какво получава всяка колона:** роля, име на колоната (от `/api/speakers`), ALAC битове и kbit/s от трафика на лентата.
-- **Панел „Library“** (отстрани на широк екран, отдолу на телефон):
-  - **USB:** пътят с бутони, папките първи. Натиснат файл пуска папката от него нататък (до 64 в опашката), „+“ добавя в Up next, неподдържаните са сиви, „Play folder (n)“. Без флашка или с флашка, която не е FAT32: съобщение.
-  - **Up next:** опашката с пълните имена; текущата е отбелязана, натисната песен скача на нея.
-- **Силата на звука** е на Gateway-я: статусът дава тази, с която свири или ще свири следващият файл, а страницата не праща сила при пускане. Отначало първият файл след рестарт тръгна на 0 dB, защото празният статус казваше 0.
-
-**Тест в браузъра (2026-11-18)** на компютър и на телефон (375 px):
-
-- Music → Library: коренът и папката Music с имената и размерите.
-- Файл → свири с папката като опашка; пауза/продължи, next („2 of 34“), Up next (скок), hi-res с „down ÷2“ и 1.14 Mbit/s на лента.
-- Кристиан свири от корена от телефона (FLAC с апостроф в името).
-- **Остава:** UMIK-1 и предупреждението за битрейт (фаза 4), тагове, обложки и плейлисти (фаза 6).
-
----
-
-## 24. Остатъкът от фаза 4 и по-удобна Library (2026-11-18)
-
-- **UMIK-1 като втори USB клиент:** отпада по решение на Кристиан (микрофонът е нужен само при настройка). `gw_usb.c` остава готов, ако потрябва.
-- **Предупреждение за битрейт (точка 4.3):** за файлове от USB плейърът сравнява битрейта (размер × 8 / дължина) с ~8 Mbit/s, които чете портът.
-  - над 6 Mbit/s: „close to what the USB port reads“;
-  - над 8 Mbit/s: „more than the USB port reads, it will stop to buffer“.
-  - Файлът свири все пак. `/api/player` → `warning`; на страницата е чип „Heavy for USB“, а текстът е под името.
-- **Library:**
-  - редовете са по-високи (62 px), иконите 40 px; папките имат икона на папка и › отдясно;
-  - горе голям бутон „‹ Back“ (едно ниво нагоре), а пътят е от по-големи бутони, с текущата папка в сиво;
-  - „+“ е 38 px.
-
-**Тест (2026-11-18):**
-
-- **Име на кирилица:** „тестТон.flac“ (копие на gap_a.flac) се вижда в Library и свири бит по бит: c70df1b3.
-- **Предупреждение:** tones_71_48k24.wav от USB: „9.2 Mbit/s: more than the USB port reads (about 8)“, чипът се вижда.
-- Library: Back от /Music към корена, иконите на папките, по-големите бутони, видяно в браузъра.
-- **Хъб:** не е пробван (няма хъб на Gateway-я); поддръжката му е включена (`CONFIG_USB_HOST_HUBS_SUPPORTED`).
-
----
-
-## 25. Фаза 6a — тагове и обложки (2026-11-18)
-
-Фаза 6 е разделена: **6a** тагове и обложки, **6b** m3u плейлисти, **6c** продължаване от мястото след рестарт, **6d** физическите бутони. Индексът на библиотеката е за накрая, ако потрябва (папките стигат).
-
-- **`gw_player_tags.c`:**
-  - **FLAC:** VORBIS_COMMENT (TITLE, ARTIST, ALBUM, TRACKNUMBER, DATE) и PICTURE (предната обложка, тип 3, има предимство);
-  - **ID3v2.3/2.4** (MP3 и всеки файл с ID3 отпред): TIT2, TPE1, TALB, TRCK, TYER/TDRC, APIC. Текстът е в UTF-8 от Latin-1, UTF-16 (с BOM или BE) и UTF-8. ID3v2.2 и unsynchronisation не се четат.
-  - **M4A:** `moov/udta/meta/ilst` (`©nam`, `©ART`/`aART`, `©alb`, `trkn`, `©day`, `covr`) в `gw_player_m4a.c`, заедно с индекса.
-  - Всичко минава през `read_at`, а за обложката се пази само мястото ѝ във файла.
-- **Обложка от папката:** ако файлът няма вградена обложка, плейърът търси `cover.jpg`, `folder.jpg`, `front.jpg` (и главни букви, и `.png`) в папката му на флашката. Обложки над 2 MB не се показват.
-- **`/api/player`:** `title`, `artist`, `album`, `track`, `year` и `cover` (`/api/player/cover?id=N`; номерът се сменя с всяка песен, а браузърът я пази един ден).
-- **`/api/player/cover`:** обложката направо от файла. От USB се чете с отделен дескриптор; от HTTP идва с една Range заявка (отначало по заявка на 8 KB, 15 s за 375 KB).
-- **Лентата:** обложката (64 px) вместо името на кодека, заглавието от тага (иначе името на файла), под него „изпълнител — албум“ (иначе папката).
-
-**Тест (2026-11-18):** парсърите — първо на Mac-а със същия C код, после на Gateway-я:
-
-| Файл | Тагове | Обложка |
-|---|---|---|
-| Boney M. - Rasputin.flac (USB) | Rasputin · Boney M. · Nightflight to Venus · 2/12 · 2007-03-30 | 169 KB, вижда се в лентата |
-| Bonnie Tyler - Total Eclipse… (USB) | Total Eclipse of the Heart · Bonnie Tyler · Faster Than the Speed of Night | 164 KB |
-| song_44k16.flac (USB) | Livin' On A Prayer · Bon Jovi · Slippery When Wet · 3/10 | 375 KB |
-| tag_test.mp3 (HTTP, ID3v2.3, UTF-16) | Ливин он е прейър · Бон Джоуви | 375 KB за 1.05 s |
-| tag_test.m4a (HTTP, ilst/covr) | Livin On A Prayer · Bon Jovi | 375 KB за 2.2 s |
-
-- Докато плейърът пълни резерва в началото на песен, уеб сървърът отговаря бавно (до няколко секунди); обложката идва след това.
-
-## 26. Фаза 6b — m3u плейлисти (2026-11-18)
-
-- **`gw_player_play_playlist(url, vol)`** и командата `{"cmd":"play","playlist":"usb:/Music/x.m3u8"}` (или `http://…/x.m3u`). Файлът се чита цял (до 64 KB) и записите стават опашката (първите 64), а после всичко върви като „Play folder“: next/prev, Up next, gapless между песните.
-- **Правила за редовете:**
-  - празните редове и тези с `#` (`#EXTM3U`, `#EXTINF`) се прескачат; UTF-8 BOM отпред се маха; `.m3u` и `.m3u8` се четат еднакво, като UTF-8;
-  - относителен запис е от папката на плейлиста, `/път` е от корена на флашката (за HTTP — от корена на сървъра), `http://…` е както е;
-  - `\` на Windows става `/`, `file://` отпред се маха, `./` и `..` се оправят (`path_tidy`);
-  - на флашката записите, които ги няма, се изпускат (с ред в лога); при HTTP остават, защото не се проверяват предварително — такава песен дава грешка и плейърът минава на следващата.
-- **Library:** `.m3u`/`.m3u8` са с етикет **LIST** и надпис „playlist“; клик пуска плейлиста. „Play folder“ не ги включва.
-
-**Тест (2026-11-18):**
-
-| Плейлист | Резултат |
-|---|---|
-| usb:/Music/test.m3u8 (`#EXTINF`, `..\` с обратни наклонени черти, кирилица, един липсващ файл) | опашка от 5: Boney M. - Rasputin (през `..\`), тестТон, song_44k16, tone_a, tone_b; липсващият кирилски файл е изпуснат |
-| http://…/test_http.m3u | 5 записа; липсващият остава в опашката |
-| test.m3u8 с клик от Library | лентата: Rasputin, „1 of 5 · Boney M. — Nightflight to Venus“, FLAC 44.1/16, bit for bit |
-
-## 27. Фаза 6d — физическите бутони (2026-11-18)
-
-6c (продължаване от мястото след рестарт) отпадна по решение на Кристиан: беше направено и махнато изцяло.
-
-- `playback_buttons.c` (`CONFIG_AIRPLAY_HARDWARE_BUTTONS`) пита първо плейъра: `gw_player_button(command)`. Докато плейърът държи колоните, Play/Pause, Next, Previous и Volume −/+ са негови; иначе бутонът отива към AirPlay както преди. Куката е под `#if CONFIG_GATEWAY_USB_PLAYER`, така че обикновеният Gateway е същият.
-- Play/Pause: пауза или продължава. Previous: началото на песента след 3 s, иначе предишната (както в уеб страницата). Volume −/+: по 2 dB (около стъпка на плъзгача на Apple), от −60 до 0 dB; страницата показва новата сила при следващото питане.
-- В `sdkconfig.usbplayer` бутоните са изключени (всички GPIO = −1): на Gateway-я още няма бутони. Свободни пинове за тях: 1, 2, 40, 41, 42 (заети са 4–6 за I2S, 38 за LED, 19/20 за USB флашката, 43/44 за конзолата, 26–37 за flash/PSRAM; 0, 3, 45, 46 са strapping).
-
-**Тест (2026-11-18):** сглобява се без предупреждения и с изключени бутони, и с включени (GPIO 1, 2, 42, 41, 40, отделна пробна сглобка). Обикновеният Gateway: 1855488 B, както преди 6d. На хардуера не е пробвано: няма свързани бутони.
-
-## 28. Крайни тестове и сглобки (2026-11-18)
-
-**Сглобки** (без предупреждения):
-
-| Флаш | Плейър | Размер | |
-|---|---|---|---|
-| 8 MB | изключен | 1855488 B | без USB и плейър код |
-| 8 MB | включен | 2111088 B | |
-| 16 MB (`partitions_16mb.csv`) | изключен | 1855472 B | без USB и плейър код; storage 3 MB, userdata 7 MB |
-| 16 MB | включен | 2111088 B | |
-
-**Приемане на плейъра:**
-
-| Тест | Резултат |
-|---|---|
-| FLAC 44.1/16 и 48/24 стерео: бит по бит | CRC съвпада, и след превъртане (раздели 17–21) |
-| WAV, ALAC, MP3, AAC | да; AAC и MP3 с точния брой кадри (441000 за 10 s) |
-| 5.1 тонове (FLAC 48/24) | всеки канал на своята колона (Кристиан на слух): L 1 бип, R 2, C 3, Side L 5; LFE и Side R без колона |
-| 7.1 тонове (FLAC 48/24) | същото; Side L получава седмия канал (SL), не задния (BL) |
-| 96 и 192 kHz → 48 | да (раздел 21) |
-| Gapless | CRC през шева съвпада (раздел 19) |
-| Превъртане, пауза, следваща | да |
-| Неподдържан файл | опашка tone_a → случайни байтове (.flac) → текст (.ogg) → 404 → tone_b: трите лоши се прескачат с ред в лога („Not a WAV, FLAC, MP3, AAC or M4A file“, „The file is not reachable“), tone_b продължава gapless; само лош файл: `failed` със съобщението; без срив |
-| Трафик (`RELAY tx`, 7.1 тонове, 4 lanes по 24 бита) | при пълнене на резерва: 350–400 KiB на lane за 5 s, общо 2.4–2.6 Mbit/s от плейъра към relay-а; 5.1: 150–240 KiB на lane за 5 s, общо 1.0–1.5 Mbit/s |
-
-Регресионният тест (Apple, Apple TV, радио, предаване между подателите, колона и Wi-Fi, Room EQ, FW_UPDATE) е на хардуера с образа на плейъра — от Кристиан.
-
-**Индикаторите при 5.1/7.1 от плейъра** (от регресията на Кристиан): Room и плочките светеха само за L и R. Lane-ът на всяка колона е обявен като 2-канален ALAC, така че колоната не знае кой канал на 5.1 носи (при Apple 5.1 колоната декодира сама и казва). Сега `/api/speakers` при плейър с над 2 канала добавя за всяка колона `channels` на файла, `output_channel` и `label` с имената на колоната („Centre (C)“, „silent“ без lane) — `gw_player_lane_status`, под `#if CONFIG_GATEWAY_USB_PLAYER` в `web_gateway.c`. Проверено с 5.1 и 7.1 WAV от USB: L, R, C, Ls светят, „Now playing“ показва 5.1/7.1. Обикновеният Gateway: 1855488 B.
+- `CONFIG_GATEWAY_PLAYER_BENCH` (`main/gw_bench.c`, off by default): about
+  20 s after boot one task times the ALAC encoders and prints `BENCH` lines.
+- `tools/bench_usb_msc/`: a small separate app for a USB drive's read
+  speed.
+- The player logs a CRC-32 of the first 10 s of decoded PCM, and of 10 s
+  after every seek (`pcm_crc10` in `/api/player`). The same CRC from Apple's
+  decoder on a Mac proves a file plays bit for bit: WAV, FLAC, ALAC, from
+  HTTP and from USB, after seeks and across a gapless join.

@@ -1,4 +1,4 @@
-/* The Gateway's own player, phase 3a. See gw_player.h.
+/* The Gateway's own player. See gw_player.h.
  *
  * One task (Core 1, away from Wi-Fi and lwIP on Core 0) does it all, as the
  * web radio does: it hands the speakers over from AirPlay, reads the file,
@@ -129,8 +129,8 @@ typedef struct {
   char message[96];
   char url[256];
   char format[64];  /* "WAV 48000 Hz / 24 bit / 5.1" */
-  char warning[96]; /* a file heavier than the USB port reads (phase 4.3) */
-  /* tags and the cover (phase 6a) */
+  char warning[96]; /* a file heavier than the USB port reads */
+  /* tags and the cover */
   char title[96], artist[96], album[96], track[12], year[12];
   cover_ref_t cover;
   uint32_t track_id;
@@ -159,7 +159,7 @@ static atomic_bool s_owns;
 static apple_clock_line_t s_line;
 static int64_t s_owns_since_us;
 static uint16_t s_epoch = 0x5000;
-/* the queue (phase 3d.3): URLs in PSRAM under s_qlock */
+/* the queue: URLs in PSRAM under s_qlock */
 #define PL_QUEUE_MAX 64
 #define PL_URL_MAX 256
 static char (*s_queue)[PL_URL_MAX];
@@ -345,7 +345,7 @@ typedef struct {
   uint64_t total_frames;
   char m4a_codec[5];  /* M4A: "alac", "mp4a", ".mp3" */
   double m4a_duration_s;
-  /* M4A (phase 3d.2): its own index; each sample to esp_audio_dec */
+  /* M4A: its own index; each sample to esp_audio_dec */
   m4a_track_t m4a;
   m4a_iter_t m4a_it;
   esp_audio_dec_handle_t adec;
@@ -410,7 +410,7 @@ typedef struct {
   /* MP3 / AAC length, estimated from what the decoder took so far */
   uint64_t dec_bytes, dec_frames;
   size_t id3_bytes;
-  /* the queue and gapless (phase 3d.3) */
+  /* the queue and gapless */
   int in_ix, play_ix;     /* the track being read; the one the speakers play */
   track_info_t ti;        /* the input's */
   boundary_t bnd[PL_BOUNDARIES];
@@ -421,11 +421,11 @@ typedef struct {
   uint64_t trim_start, trim_total; /* encoder delay to drop; music frames (0 = all) */
   uint64_t track_frames;  /* frames of the input that went out (the log: gapless) */
   bool src_usb;           /* the input is on the USB drive */
-  /* hi-res (phase 3e): 88.2/96 kHz by 2, 176.4/192 by 4; pcm[] then holds
+  /* hi-res: 88.2/96 kHz by 2, 176.4/192 by 4; pcm[] then holds
    * the filters' 24-bit output at the stream's rate */
   decim_t hr;
   int hr_in_rate, hr_bits;
-  /* the decoder task (phase 3e): input, decoders and push_pcm run there;
+  /* the decoder task: input, decoders and push_pcm run there;
    * the queue rb carries their PCM to this task */
   MessageBufferHandle_t rb;
   uint8_t *w_msg, *r_msg;  /* a record to send (decoder task), one received (player) */
@@ -440,7 +440,7 @@ typedef struct {
   int pcm_bits;           /* the depth of what pcm[] holds: the lanes' */
   bool hr_worker;         /* the filters run in the decoder task (not for ALAC: its decoder is heavy) */
   int32_t *w_pack;        /* the decoder task's filtered block, packed by slot */
-  /* pause and seek (phase 3d) */
+  /* pause and seek */
   bool paused, finishing;
   uint32_t paused_rtp;
   uint32_t burst_rtp;     /* the first second from here goes out at once */
@@ -941,7 +941,7 @@ static bool open_input(player_t *p) {
       if (!p->pcm_bytes) goto done;
     }
   }
-  /* gapless (phase 3d.3): the encoder's delay at the start and its padding
+  /* gapless: the encoder's delay at the start and its padding
    * at the end are not music */
   p->out_left = UINT64_MAX;
   p->trim_start = p->trim_total = 0;
@@ -1008,7 +1008,7 @@ static bool open_input(player_t *p) {
   ti->channels = p->wav.channels;
   ti->layout = p->wav.layout;
   ti->duration_s = dur;
-  /* phase 4.3: the S3's full-speed USB port reads about 8 Mbit/s (measured
+  /* the S3's full-speed USB port reads about 8 Mbit/s (measured
    * 8.4); a heavier file has to stop and buffer now and then */
   ti->warning[0] = '\0';
 #if !CONFIG_IDF_TARGET_ESP32P4
@@ -1051,7 +1051,7 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *b, size_t n) {
 /* n frames of interleaved PCM, bytes per sample 2/3/4 little-endian, a
  * 4-byte sample shifted right by shift (8 = left-justified 24 bit): into
  * the internal slots; every full 352-sample frame goes out. */
-/* ---- the decoder task's side (phase 3e: the decoder runs on core 1) ----
+/* ---- the decoder task's side (the decoder runs on core 1) ----
  * The decoders give their PCM to push_pcm, which drops what a seek or the
  * encoder's delay says, and puts the rest in the queue to the player task
  * (pcm_out). A park request (a seek, another track) drops it instead: the
@@ -1716,7 +1716,7 @@ static bool decode_any(player_t *p) {
                                                                      : decode_stream(p);
 }
 
-/* ---- the decoder task (phase 3e) ----
+/* ---- the decoder task ----
  * On core 1, below the relay and lwIP: it reads the file and decodes it,
  * the player task (core 0) filters, encodes and sends. The player parks it
  * at a safe point (between two decoder calls) before it touches the input
@@ -1856,7 +1856,7 @@ static void pipe_resume(player_t *p) {
   if (atomic_load(&p->w_parked)) xSemaphoreGive(p->w_resume);
 }
 
-/* ---- pause and seek (phase 3d) ---- */
+/* ---- pause and seek ---- */
 
 /* The RTP time the speakers play now (the next frame to send while the
  * stream is not anchored). */
@@ -2197,7 +2197,7 @@ static void do_seek(player_t *p, double to_s, const char *why) {
   pipe_resume(p);
 }
 
-/* ---- the queue and gapless (phase 3d.3) ---- */
+/* ---- the queue and gapless ---- */
 
 static int queue_len(void) {
   xSemaphoreTake(s_qlock, portMAX_DELAY);
@@ -2216,7 +2216,7 @@ static bool queue_url(int k, char *out, size_t len) {
 
 /* What the speakers play now, for the status. */
 static void publish_track(const track_info_t *ti);
-/* ---- tags and the cover (phase 6a) ---- */
+/* ---- tags and the cover ---- */
 
 /* Metadata can finish after the user switches tracks or pulls the drive. */
 static bool metadata_interrupted(void *arg) {
@@ -3038,7 +3038,7 @@ esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int vo
   return ESP_OK;
 }
 
-/* ---- playlists (phase 6b) ----
+/* ---- playlists ----
  * An .m3u/.m3u8 file on the drive or over HTTP: one entry a line, # lines
  * (#EXTM3U, #EXTINF) skipped; a relative entry is from the playlist's
  * folder, a /path from the drive's root (or the server's), an http:// one
@@ -3484,7 +3484,7 @@ static esp_err_t control_handler(httpd_req_t *req) {
 }
 
 #if CONFIG_GATEWAY_USB_PLAYER_USB
-/* ---- the drive's folders (phase 4) ----
+/* ---- the drive's folders ----
  * GET /api/player/files?path=/Music: the folders and files there, folders
  * first, by name; "play" is a file the player takes (by its extension). */
 
@@ -3602,7 +3602,7 @@ static esp_err_t files_handler(httpd_req_t *req) {
 }
 #endif
 
-/* The Speakers page's player controls (web/player.js, phase 5). */
+/* The Speakers page's player controls (web/player.js). */
 extern const uint8_t web_player_js_start[] asm("_binary_web_player_js_start");
 extern const uint8_t web_player_js_end[] asm("_binary_web_player_js_end");
 

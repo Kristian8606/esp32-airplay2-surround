@@ -9,12 +9,12 @@
 
 #define CFG_TUD_AUDIO 1
 
-/* One rate, as docs/usb-audio-design.md decides (decision 4). */
+/* One rate (docs/usb-audio-design.md, Formats). */
 #define GW_UAC_RATE_HZ 48000
 
-/* The microphone as the card's input (for REW over USB): off (Kristian,
- * 2026-11-29). On the P4, with the input on, about 5 of the output's 8000
- * packets a second were lost (a jump in a sine from the Mac, a crackle):
+/* The microphone as the card's input (for REW over USB): off. On the
+ * P4, with the input on, about 5 of the output's 8000 packets a second
+ * were lost (a jump in a sine from the Mac, a crackle):
  * every microframe also carried the input's packet. The card plays only. */
 #define GW_UAC_MIC 0
 

@@ -127,7 +127,7 @@ static void button_worker(void *arg) {
       if (b->command >= RTSP_REMOTE_VOLUME_DOWN &&
           gw_local_volume_step(b->command == RTSP_REMOTE_VOLUME_UP)) continue;
 #if CONFIG_GATEWAY_USB_PLAYER
-      if (gw_player_button(b->command)) continue; /* the player has the speakers (phase 6d) */
+      if (gw_player_button(b->command)) continue; /* the player has the speakers */
 #endif
       uint32_t id = 0;
       esp_err_t err = rtsp_remote_enqueue(b->command, &id);

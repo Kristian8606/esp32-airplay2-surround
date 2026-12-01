@@ -1,319 +1,133 @@
-# USB звукова карта — Фаза 0: проучване
+# USB sound card: design notes
 
-Решенията за USB звуковата карта. Тук няма код: отговорите на въпросите от
-Фаза 0, с препоръка за всеки, решенията на Кристиан и находките от тестовете.
+How the Gateway's USB sound card works and why, for whoever changes
+`main/gw_uac.c`, `main/gw_uac_src.c` and `main/usb_audio/gw_tusb_config.h`.
+How to use it with REW is in [calibration.md](calibration.md#set-up-with-rew).
 
-Решено вече (2026-11-26): USB портът се превключва между „флашка“ (по
-подразбиране) и „звукова карта“. Това важи и за S3, и за P4. Протоколът не
-се променя.
+The card is experimental: tested on an ESP32-P4 with macOS. Windows, Linux
+and the S3 Gateway are untested.
 
-## 1. Компонентите за ESP-IDF v6.1
+## The USB port: drive or sound card
 
-**`espressif/usb_device_uac`** 1.3.2 (Apache 2.0, S2/S3/P4, на TinyUSB):
-- API: `uac_device_init(&cfg)` с `output_cb`, `input_cb`, `set_mute_cb` и
-  `set_volume_cb`. Има и `skip_tinyusb_init` за проект със собствен TinyUSB.
-- Feedback endpoint по броя в FIFO-то (`AUDIO_FEEDBACK_METHOD_FIFO_COUNT`).
-- Битове 16, 24 или 32 (от 1.3.0). До 8 канала за изход и 4 за вход.
+The port is either the USB player's drive (the default) or a sound card,
+never both. The mode is kept in NVS and the Gateway **restarts into it**
+(about 5 s); at start it runs either the drive's stack (`usb_host`, MSC) or
+TinyUSB. Switching live would need TinyUSB to stop cleanly, which is not
+reliable; a restart is simple and frees the drive's memory in sound-card
+mode. The restart ends an AirPlay session, and the page says so before it
+switches. The speakers' protocol does not change.
 
-Ограниченията му са сериозни за нас:
-- **Една честота**, фиксирана при компилиране (`UAC_SAMPLE_RATE`). Ако
-  компютърът поиска друга, отказва („For now, we only support one sample
-  rate“). Не може да има и 44.1, и 48 kHz.
-- **Няма deinit.** Веднъж пуснат, не може да се спре.
-- Ръководството му пише: „Cannot be compatible with both Windows and Linux
-  simultaneously“. За macOS иска `UAC_SUPPORT_MACOS`, с който „may make the
-  device unrecognizable by Windows“. Причината не е описана; вероятно е
-  форматът на feedback-а при full speed (10.14 срещу 16.16).
-- Силата на звука е 0–100, от −50 до 0 dB.
+## TinyUSB with our own descriptor
 
-**TinyUSB направо** (`espressif/esp_tinyusb` + `espressif/tinyusb` 0.21,
-audio class UAC2), с наш дескриптор, както в примера на TinyUSB
-`uac2_speaker_fb`:
-- Този пример има 44.1 и 48 kHz при full speed (и 88.2/96 kHz при high
-  speed).
-- Има явен асинхронен feedback endpoint по броя в FIFO-то.
-- Работи с `aplay`/`speaker-test` на Linux.
+The card is TinyUSB's UAC2 audio class (`espressif/esp_tinyusb`, which
+carries TinyUSB 0.21) with our own descriptor, after TinyUSB's
+`uac2_speaker_fb` example. `main/usb_audio/gw_tusb_config.h` switches the
+audio class on through `CFG_TUSB_CONFIG_FILE`.
 
-**Препоръка: TinyUSB направо, с наш дескриптор.**
-- Така имаме 44.1 и 48 kHz (компютърът избира) и един образ за Windows,
-  Linux и macOS.
-- Изход стерео и вход (микрофонът), с volume и mute.
-- Кодът на `usb_device_uac` е добър образец за callback-ите и за FIFO-то,
-  но самият компонент не ни трябва.
-- Проверка във Фаза 1: картата да се разпознава и на трите ОС от един и
-  същ образ. При S3 (full speed) рискът е форматът на feedback-а за
-  macOS. TinyUSB има корекция за това (`CFG_TUD_AUDIO_ENABLE_FEEDBACK_FORMAT_CORRECTION`).
-  Ако не стигне, macOS не е задължителен: целта са Windows и Linux.
+Espressif's ready `usb_device_uac` component is not used: it has one rate
+fixed at build time, no deinit, and its guide says one build cannot serve
+both Windows and Linux.
 
-Версиите (точните за v6.1) се фиксират във Фаза 1 с проба на build. Тогава
-се проверява и че TinyUSB не се бие с `espressif/usb` (стека на флашката).
-В режим „звукова карта“ стекът на флашката изобщо не се пуска (т. 2).
+The feedback endpoint: TinyUSB 0.21 sends UAC2 feedback as 16.16 in 4 bytes
+also at full speed (`audiod_fb_send`). Windows wants exactly that for every
+USB 2.0 device and Linux takes both formats, so no per-OS correction is
+needed on the S3 either. (The 10.14 format is only UAC1's.)
 
-## 2. Превключването
+## Formats
 
-Сега `gw_usb_start()` пуска `usb_host_install`, после `msc_host_install` и
-задачите на флашката.
+- **48 kHz only**, stereo, 24 bits (the default) and 16 bits as two
+  alternate settings of the interface. One rate means one session to the
+  speakers, never reopened for a rate change, and REW measures at 48 kHz.
+  44.1 kHz music is resampled by the computer (Core Audio and PipeWire do
+  that well; Windows in shared mode resamples in its mixer anyway).
+- **16 bits** stay for REW's Java drivers, which send 16 bits, and for
+  Linux programs writing straight to an ALSA `hw:` device, where the format
+  must match one offered.
+- **To the speakers** always ALAC 48 kHz / 24-bit, as a 48 kHz radio
+  stream.
+- 96 kHz is not offered: at full speed it is at the limit, and it would
+  only add Wi-Fi traffic.
 
-- Обратният път в движение е възможен на теория: `msc_host_uninstall`,
-  после `usb_host_uninstall`, после TinyUSB. Обратно към флашката обаче
-  TinyUSB трябва да се спре чисто, а за `usb_device_uac` това е
-  невъзможно (няма deinit).
-- **Препоръка: режимът се пази в NVS и Gateway се рестартира в него** (около
-  5 s). При старт се пуска или стекът на флашката, или TinyUSB, никога и
-  двете. Това е просто и надеждно. В режим „звукова карта“ паметта на
-  стека на флашката е свободна.
-- Рестартът прекъсва AirPlay сесия, ако има такава. Страницата предупреждава
-  преди превключването.
+**The S3's USB FIFO.** The S3's controller has 256 words of FIFO RAM for
+every endpoint (`dcd_dwc2.c`). 24-bit stereo out (a 178-word RX FIFO) and a
+stereo microphone in (74 words) do not fit together; without the
+microphone, and on the P4 (1024 words), the output offers 24 and 16 bits.
 
-**Важно за хардуера (S3).** На S3 флашката получава 5 V на VBUS от платката
-(README: „needs 5 V from the board“). Ако компютърът се включи в същия порт,
-докато платката подава 5 V на VBUS, две захранвания се свързват едно срещу
-друго. Във Фаза 1:
-- провери на DevKitC как е подаден 5 V към VBUS (джъмпер или мост за
-  USB-OTG);
-- в режим „звукова карта“ подаването трябва да е прекъснато, или платката
-  да се захранва само от този порт;
-- документацията трябва да го казва ясно.
+## Clock
 
-Същото се проверява на схемата на FireBeetle P4 за бързия порт: дали VBUS
-се подава винаги и дали има ключ.
+**The Gateway is the master.** The speakers already play by the Gateway's
+clock line when a local source plays (`gw_local_src_clock_line`), and the
+Gateway sends at the nominal rate by its crystal. The UAC2 asynchronous
+feedback endpoint (TinyUSB's FIFO-count method, the FIFO kept at half)
+tells the computer the exact rate, so there is no resampling and no sample
+is dropped or repeated.
 
-## 3. Часовникът
+## Delay: the 2 s lead
 
-**Gateway е господарят.** Колоните вече свирят по часовника на Gateway (TIME
-носи неговата линия, когато свири местен източник, `gw_local_src_clock_line`).
-Gateway изпраща към колоните с номиналната честота по своя кварц. FIFO-то
-между USB и релето показва дали компютърът праща повече или по-малко.
-Feedback endpoint-ът казва на компютъра точната честота:
-- UAC2 asynchronous;
-- методът по броя в FIFO-то на TinyUSB.
+USB audio arrives in real time, so the lead to the speakers is set at the
+start and is the card's delay: **2 s** (`UAC_LEAD_NS`), as long as AirPlay
+keeps for real-time audio. Under 0.5 s (`UAC_MIN_LEAD_NS`) the Gateway
+pauses and anchors again.
 
-Така няма пресемплиране и няма изпуснати или повторени семпли.
+Why not less: the Gateway's link to one speaker sometimes stalls for
+1.3–2.2 s on Wi-Fi while the other speakers keep getting audio. With a
+0.5 s lead a speaker ran dry (`pcm=0ms`) twice in two minutes; with 2 s one
+such stall left 51 ms to spare, and 1 s would not cover it. The relay also
+skips frames more than 0.5 s late (`GW_RELAY_LATE_SKIP_NS`), so a slow link
+catches up instead of crackling. The stall looks like lwIP's TCP resend
+timing, not the Gateway's sending; once it is fixed the lead can come down.
 
-Резервен вариант, ако feedback-ът не върви на някоя ОС: адаптивно
-пресемплиране по нивото на FIFO-то (±0.1 %). Не е нужен по подразбиране.
+- **Music:** the delay does not matter.
+- **Video:** the picture runs ahead; players such as VLC and mpv have an
+  audio delay setting.
+- **REW:** the delay stays the same for the whole measurement, and REW
+  finds the sweep without a timing reference, as through AirPlay.
 
-Микрофонът (входът) е на същия кварц, I2S на 48 kHz. Затова в REW записът и
-пускането са на един часовник.
+## No microphone input
 
-## 4. Форматите
+The card plays only (`GW_UAC_MIC 0`). With the Gateway's microphone as the
+card's input, the P4 lost about 5 of the output's 8000 packets a second
+(one packet's jump in a sine, a crackle), because every microframe also
+carried the input's packet. Moving TinyUSB to another core did not help,
+and DWC2 PTI (`TINYUSB_DWC2_PTI_ENABLE`) stopped the output after about
+2.6 s. So REW over USB measures with the computer's own microphone, and a
+digital loopback for REW (a second input channel returning the output at
+the moment the speaker plays it, which would give REW the absolute delay)
+waits for a working input.
 
-- **Предлагат се** 44.1 и 48 kHz, 16 и 24 бита, стерео. Компютърът избира.
-- **По подразбиране:**
-  - Windows 10/11 ползва вградения UAC2 драйвер (usbaudio2.sys) и формата,
-    избран в Sound settings. Обикновено най-високия предложен, тоест 48 kHz.
-  - Linux (PipeWire или PulseAudio) обикновено е на 48 kHz.
-  - macOS: Audio MIDI Setup.
-- **Към колоните** е както при радиото: 48 kHz като ALAC 24 бита, 44.1 kHz
-  като ALAC 16 бита (`gw_radio.c`). При смяна на честотата от компютъра
-  сесията към колоните се отваря наново, както радиото прави.
-- **96 kHz не си струва сега.** Full speed на S3 го позволява само на
-  границата (576 B/ms при 1023 B на пакет). Колоните и Wi-Fi-ят носят
-  повече трафик, а за REW и за слушане от компютър 48 kHz стига. Може да се
-  добави по-късно само за P4.
+## Power: a USB power blocker
 
-## 5. Микрофонът като вход
+On both Gateways the computer's VBUS would meet the board's own 5 V:
 
-- `gw_mic` сега записва в един блок в PSRAM за калибровката, 16 бита, 48 kHz.
-- **Промяна:** режим „поток“ с малък кръгов буфер, около 100 ms. Оттам
-  TinyUSB взима пакетите за IN endpoint-а.
-- INMP441 дава 24 бита в 32-битов слот. За USB входа пазим 24-те бита.
-  Записът за калибровката остава на 16 бита, както е сега.
-- **Вход моно или стерео:** стерео, с еднакъв сигнал в двата канала.
-  Java драйверите на REW под Windows дават само стерео връзки. Вторият
-  канал може да служи и за loopback (т. 8).
-- **Изключване:** докато компютърът чете входа, Room EQ, Calibrate и Check
-  levels не тръгват, и обратно. Пише се ясно съобщение.
+- **ESP32-S3 DevKitC:** the pad that gives the drive 5 V on VBUS is
+  soldered, so the board's 5 V and the port's VBUS are joined.
+- **FireBeetle 2 ESP32-P4** (schematic DFR1172 V1.0, page 3 "USB"): VBUS of
+  the high-speed USB-C (U8, USB0) goes straight to VCC_5V; the flashing
+  USB-C's VBUS (U5, USB1) goes to VCC_5V through a 1.5 A PTC fuse, no diode.
+  U8's CC pins have 5.1 kΩ to ground, so a USB-C computer sees a device and
+  gives 5 V.
+- **Waveshare ESP32-P4-NANO:** the USB-A port always gives 5 V.
 
-## 6. Памет и процесор (S3)
+So the computer is connected through a **USB power blocker** (a cable or
+adapter without VBUS): the Gateway keeps its own supply and the computer
+sees only the data. TinyUSB does not need VBUS to enumerate. A Gateway
+powered only from the computer also works. An external USB PHY on GPIOs
+(a separate connector) is not used: it needs soldering and is S3-only.
 
-- В режим „звукова карта“ стекът на флашката и MSC не са пуснати.
-  Освобождава се повече памет, отколкото взема TinyUSB device с два
-  endpoint-а и FIFO-та от няколко KB.
-- ALAC енкодерът и релето са същите като при радиото, което вече върви на
-  S3. Декодер няма (PCM идва наготово), така че натоварването е по-малко
-  от радиото.
-- Задачи: TinyUSB (около 4 KB стек), USB → FIFO → реле, микрофон → FIFO.
-  Точните числа идват от build-а във Фаза 1 и от `web_log_memory`.
+## REW drivers
 
-## 7. Забавянето
+From REW's help: on Windows the Java drivers give stereo 16-bit at
+44.1–192 kHz, WASAPI exclusive inputs show as "EXCL:" when the device
+allows exclusive control, ASIO goes through FlexASIO; on Linux, Java with
+ALSA. The timing reference can be a loopback, acoustic, or none; without
+one REW still measures the frequency response correctly.
 
-- Радиото и плейърът трупат преднина до 20 s (`RADIO_MAX_LEAD_NS`), защото
-  четат по-бързо от реалното време.
-- **USB звукът идва точно в реално време.** Преднината към колоните е
-  фиксирана при старта и е равна на забавянето. Предложение: да се започне
-  с около 0.5 s и да се мери във Фаза 2. Под 250 ms радиото вече спира
-  (`RADIO_MIN_LEAD_NS`), защото Wi-Fi-ят трябва да има време за
-  повторения.
-- **Музика:** 0.5 s не се усеща.
-- **Видео:** не става без закъснение на картината. Плейъри като VLC и mpv
-  имат настройка за audio delay.
-- **REW:** забавянето е постоянно през цялото мерене, а REW намира импулса
-  и без timing reference. Така мерихме и през AirPlay.
+## Sources
 
-## 8. REW на Windows и Linux
-
-От помощта на REW:
-- **Windows, Java драйвери:** стерео, 16 бита, 44.1/48/88.2/96/192 kHz.
-  Изход и вход от едно устройство е обичайното.
-- **Windows, WASAPI exclusive:** входовете с „EXCL:“ се виждат, ако в
-  свойствата на устройството е разрешено „Allow applications to take
-  exclusive control“.
-- **Windows, ASIO:** чрез FlexASIO. Едно ASIO устройство и за вход, и за
-  изход, и REW не управлява нивата.
-- **Linux:** Java с ALSA.
-- **Timing reference** може да е loopback (изход → вход на картата),
-  акустичен или никакъв.
-
-За нас:
-- **Без timing reference** REW мери честотната характеристика правилно.
-- **Loopback** може да се направи цифрово: вторият входен канал връща
-  сигнала от изхода точно в момента, в който колоната го пуска. Gateway
-  знае времето на всяко семпле по линията TIME. Тогава REW вижда и
-  абсолютното време до всяка колона, тоест подравняването между колоните,
-  както Calibrate. Това е извън Фаза 5 като задължение: по избор.
-
-## Въпроси към Кристиан
-
-1. **Превключването:** с рестарт в избрания режим (препоръка), или в
-   движение (повече работа и риск)?
-2. **Компонентът:** TinyUSB с наш дескриптор, с 44.1 и 48 kHz и един образ
-   за всички ОС (препоръка), или готовият `usb_device_uac` (една честота,
-   Windows или Linux при компилиране)?
-3. **Забавянето:** започваме с около 0.5 s и мерим във Фаза 2 (препоръка),
-   или по-голямо за повече сигурност при слаб Wi-Fi?
-4. **Форматите:** 44.1 и 48 kHz, 16 и 24 бита, на двата чипа (препоръка).
-   96 kHz по-късно, само за P4.
-5. **Loopback за REW** (вторият входен канал като timing reference): да
-   влезе ли във Фаза 5?
-6. **Захранването на S3:** как е подаден 5 V към VBUS на твоя DevKitC за
-   флашката (мост, джъмпер, отделен кабел)? Това решава какво пише в
-   документацията и дали трябва нещо за превключване.
-
-## Решения (2026-11-26)
-
-1. **Превключване с рестарт.** Режимът е в NVS и Gateway се рестартира в
-   него (т. 2).
-2. **TinyUSB с наш дескриптор.** `usb_device_uac` не се ползва (т. 1).
-3. **Преднина 0.5 s** в началото, мери се във Фаза 2 (т. 7).
-   **Промяна (Кристиан, 2026-11-27): 2 s.** Тестът във Фаза 2 се направи
-   на по-натоварен Wi-Fi канал (канал 1 след рестарт на роутера). Там
-   релето праща към колоните на тласъци, понякога само 32 KiB за 5 s, а
-   изоставането стигаше 4.7 MB. При 0.5 s колоните изхвърляха закъснелите
-   кадри: пращене на всеки няколко секунди. Затова и релето вече пропуска
-   кадрите, които закъсняват с повече от 0.5 s (`GW_RELAY_LATE_SKIP_NS`),
-   и за USB източника. Досега правеше това само за изпращачи на
-   часовника на Apple.
-   **Пробвано пак 0.5 s (2026-11-29), без микрофона: остава 2 s.** Колоната
-   два пъти за 2 минути остана без звук (`pcm=0ms`): кадрите от Gateway-я
-   към нея спират понякога за 1.5–2 s по Wi-Fi. При 2 s едно такова спиране
-   остави 51 ms. 1 s също не стига. 2 s е и колкото AirPlay държи за звук в
-   реално време. Защо спира Wi-Fi-ят, още не е ясно (логът на Gateway-я:
-   `RELAY tx`); ако се махне, преднината може да падне.
-4. **Само 48 kHz**, с 16 и 24 бита като два alternate setting-а на
-   интерфейса. Кристиан пита дали само 48/24 не е по-добре; да, с тази
-   уговорка:
-   - **Защо само 48 kHz:** една сесия към колоните (ALAC 48/24, както
-     48 kHz радио), без отваряне наново при смяна на честотата; по-малко
-     за тестване; REW мери на 48 kHz.
-   - **Цената:** 44.1 kHz музика (CD, повечето стрийминг) се пресемплира
-     от компютъра. Windows в shared mode и без това пресемплира в своя
-     миксер. Пресемплерите на macOS (Core Audio) и на Linux (PipeWire) са
-     с високо качество.
-   - **Защо и 16 бита:** Java драйверите на REW пращат 16 бита. Под Linux
-     директно към ALSA устройство (`hw:`) форматът трябва да съвпада с
-     предложения. Затова 16 бита остава като втори alternate setting, а
-     24 е по подразбиране. Към колоните е винаги 24 бита.
-5. **Loopback за REW влиза във Фаза 5.** Вторият входен канал връща
-   изхода в момента, в който колоната го пуска (т. 8).
-6. **Захранването на S3:** падът на платката за 5 V към VBUS е запоен и
-   остава, за флашката. Така 5 V на платката и VBUS на порта са свързани.
-   **Решение: към компютъра се ползва USB power blocker** (адаптер или кабел,
-   който прекъсва VBUS):
-   - Gateway остава на своето захранване, а компютърът вижда само данните.
-     TinyUSB на S3 не иска VBUS, за да се разпознае.
-   - Страницата го казва при превключването, а документацията го казва
-     ясно.
-   - **FireBeetle P4 (схемата DFR1172 V1.0, стр. 3 „USB“):** VBUS на бързия
-     USB-C (U8, USB0) е свързан направо към VCC_5V. VBUS на USB-C-то за
-     флашване (U5, USB1) минава към VCC_5V само през предпазител (F1,
-     PTC 1.5 A), без диод. Значи и на P4 двете захранвания се свързват,
-     ако и двата кабела са включени. Същото решение важи: USB power
-     blocker на кабела към компютъра, или Gateway само от този порт. CC
-     пиновете на U8 имат 5.1 kΩ към маса (Rd), така че USB-C компютър вижда
-     устройство и подава 5 V.
-   - Отхвърлено засега: отделен конектор през външен USB PHY на GPIO
-     (`usb_phy_ext_io_conf_t`, например TUSB1106). Изисква запояване и е
-     само за S3; може да стане по-късна стъпка.
-   - Gateway без пада (захранван само от компютъра) също работи.
-
-7. **macOS също е задължителен,** не само Windows и Linux.
-   - **На P4** (high speed) форматът на feedback-а е 16.16 по стандарт и
-     няма разлика между ОС.
-   - **На S3** (full speed) стандартът е 10.14 (3 байта), а macOS чака
-     16.16. Това е причината за „или Windows, или Linux/macOS“ при
-     готовите компоненти.
-   - **Изискване към Фаза 1:** един образ на S3 да се разпознава и да
-     свири на трите ОС, с проба на всяка. Начинът:
-     - корекцията на TinyUSB (`CFG_TUD_AUDIO_ENABLE_FEEDBACK_FORMAT_CORRECTION`,
-       `tud_audio_feedback_format_correction_cb`), с разпознаване на ОС
-       по заявките при enumeration;
-     - ако това не е надеждно, резервът на S3 е endpoint без feedback
-       (adaptive/synchronous). Тогава Gateway пресемплира леко по нивото
-       на FIFO-то (±0.1 %, т. 3). Това работи еднакво навсякъде.
-
-## Находки от Фаза 1
-
-- **S3: изходът е само 16 бита.**
-  - Защо: USB контролерът на S3 има 256 думи FIFO памет за всички
-    endpoint-и (`dcd_dwc2.c`, `otg_dfifo_depth = 256`), от тях 14 за DMA.
-  - 24-битово стерео към колоните (пакет 294 B) иска RX FIFO от 178 думи.
-    Заедно със стерео микрофона (74 думи), EP0 (16) и feedback-а (1)
-    стават 269 думи, а място има за 242.
-  - С 16-битов изход (RX 128 думи) влизат и стерео микрофонът на 24 бита,
-    и loopback каналът.
-  - На P4 (1024 думи) изходът предлага 24 и 16 бита.
-  - REW с Java драйверите и без това праща 16 бита. Към колоните отиват
-    24 бита и на двата чипа.
-- **macOS на S3: проблем няма.** Това е TinyUSB 0.21 в esp_tinyusb 3.0.1:
-  при UAC2 feedback-ът е винаги 16.16 в 4 байта (`audiod_fb_send`), и при
-  full speed. Коментарът в `audio_device.h` казва, че Windows иска точно
-  това за всички USB 2.0 устройства, а Linux приема и двата формата.
-  10.14 остава само за UAC1. Корекцията по ОС не е нужна. Проверката на
-  трите ОС остава за хардуерния тест.
-- **esp_tinyusb 3.0.1** съдържа самия TinyUSB. Audio класът се компилира
-  винаги, но конфигурацията му го изключва. `main/usb_audio/gw_tusb_config.h`
-  го включва чрез `CFG_TUSB_CONFIG_FILE`.
-
-## Находки от Фаза 2
-
-- **Пращене от изгубени пакети на P4.** Със синус 1 kHz от Mac-а Gateway
-  виждаше скокове с размер на един пакет (6–7 семпъла). Губеха се около 5
-  от 8000 пакета в секунда, а Mac-ът ги наваксваше с по-големи пакети.
-  - На high speed изходът трябва да се отвори наново за 125 µs.
-  - Преместването на TinyUSB на ядро 1 (по подразбиране в esp_tinyusb) не
-    стигна.
-  - DWC2 PTI (`TINYUSB_DWC2_PTI_ENABLE`) влоши нещата: изходът спря след
-    около 2.6 s и не тръгна отново. Изключен е.
-- **Микрофонът е махнат от картата (Кристиан, 2026-11-29).** Картата
-  вече е само изход (`GW_UAC_MIC 0` в `main/usb_audio/gw_tusb_config.h`).
-  Без входа на S3 има място и за 24-битов изход. Фаза 4 (микрофонът като
-  вход) и loopback-ът за REW от Фаза 5 чакат. REW през USB ще мери с
-  микрофона на компютъра.
-
-## Източници
-
-- usb_device_uac 1.3.2: [readme](https://components.espressif.com/components/espressif/usb_device_uac/versions/1.3.2/readme),
-  [changelog](https://components.espressif.com/components/espressif/usb_device_uac/versions/1.3.1/changelog),
-  [dependencies](https://components.espressif.com/components/espressif/usb_device_uac/versions/1.3.2/dependencies),
-  [документация](https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_device/usb_device_uac.html),
-  [Kconfig](https://github.com/espressif/esp-iot-solution/blob/master/components/usb/usb_device_uac/Kconfig.uac),
-  [usb_device_uac.c](https://github.com/espressif/esp-iot-solution/blob/master/components/usb/usb_device_uac/usb_device_uac.c)
-- TinyUSB: [uac2_speaker_fb](https://github.com/hathach/tinyusb/tree/master/examples/device/uac2_speaker_fb);
-  Espressif [tinyusb guide](https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_overview/tinyusb_guide.html);
-  [esp_tinyusb](https://components.espressif.com/components/espressif/esp_tinyusb)
+- TinyUSB [uac2_speaker_fb](https://github.com/hathach/tinyusb/tree/master/examples/device/uac2_speaker_fb);
+  Espressif's [TinyUSB guide](https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_overview/tinyusb_guide.html);
+  [esp_tinyusb](https://components.espressif.com/components/espressif/esp_tinyusb).
+- [usb_device_uac](https://docs.espressif.com/projects/esp-iot-solution/en/latest/usb/usb_device/usb_device_uac.html)
+  (not used).
 - REW: [Soundcard preferences](https://www.roomeqwizard.com/help/help/html/soundcard.html),
-  [Getting set up for measuring](https://www.roomeqwizard.com/help/help/html/calsoundcard.html)
-- Нашият код: `main/gw_usb.c` (`gw_usb_start`), `main/gw_mic.c`,
-  `main/gw_radio.c` (`RADIO_MIN_LEAD_NS`, `RADIO_MAX_LEAD_NS`, форматите),
-  `main/gw_local_src.h`.
+  [Getting set up for measuring](https://www.roomeqwizard.com/help/help/html/calsoundcard.html).

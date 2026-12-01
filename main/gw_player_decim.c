@@ -1,4 +1,4 @@
-/* Hi-res down to 44.1 or 48 kHz (phase 3e). See gw_player_decim.h. The
+/* Hi-res down to 44.1 or 48 kHz. See gw_player_decim.h. The
  * filters are Kaiser-windowed half-bands (beta 11.2), made and checked with
  * scipy on the Mac (2026-11-18): 87 taps for 96 -> 48, 155 for 88.2 -> 44.1,
  * 35 for the first stage of a 4 (192 -> 96, 176.4 -> 88.2). */

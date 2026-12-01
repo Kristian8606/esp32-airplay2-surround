@@ -1,4 +1,4 @@
-/* M4A index for the Gateway's player (phase 3d.2). See gw_player_m4a.h. */
+/* M4A index for the Gateway's player. See gw_player_m4a.h. */
 
 #include "gw_player_m4a.h"
 

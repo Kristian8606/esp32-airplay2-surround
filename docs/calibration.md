@@ -229,9 +229,10 @@ speaker's level.
 ## Set up with REW
 
 **Set up with REW** on the speakers page (next to the room map and next to
-Room EQ) lets [REW](https://www.roomeqwizard.com) on a Mac measure the
-speakers the usual way, through AirPlay to the Gateway, with your own
-measurement microphone (a UMIK-1, for example). Only the speaker or driver
+Room EQ) lets [REW](https://www.roomeqwizard.com) measure the speakers the
+usual way, with your own measurement microphone (a UMIK-1, for example).
+REW plays to the Gateway through AirPlay from a Mac, or through the
+Gateway's USB sound card (experimental, below). Only the speaker or driver
 you click plays, and the filters REW makes for it go straight to that
 speaker.
 
@@ -260,17 +261,26 @@ The bar at the top stays while the mode is on, also with the window closed.*
   System Settings → Sound → Output), as for any AirPlay speaker. Keep the
   Mac's volume where it is during a measurement: it scales the level after
   the speaker's EQ.
+- **Or the USB sound card** (experimental, tested on an ESP32-P4 with
+  macOS): in the Gateway's Music library, **Use the port as a sound card**;
+  the Gateway restarts into it, and the computer sees a USB sound card,
+  stereo at 48 kHz. The sound reaches the speakers about **2 s** late, as
+  through AirPlay: the Gateway buffers 2 s against short Wi-Fi stalls to the
+  speakers, and a shorter buffer is being worked on. REW still finds the
+  sweep in its recording. While it is a sound card the port takes no USB
+  drive.
 - **REW → Preferences → Soundcard:** the output is the Gateway (or the
-  default output, now the Gateway); the input is your measurement
-  microphone, with its calibration file in **Preferences → Cal files**.
+  default output, now the Gateway; with the USB sound card, its USB device);
+  the input is your measurement microphone, with its calibration file in
+  **Preferences → Cal files**.
 - **Channel:** L or R. Every speaker plays the stereo source as L+R, not
   halved, so REW's L+R plays 6 dB louder than one channel and clips from
   about −6 dBFS in REW (the window's clipping warning shows it). Use L+R
   only at a lower level.
 - **Level:** REW's usual sweep level is fine. If the window warns about
   clipping, turn the level down in REW or on the Mac.
-- **Timing reference:** none needed. AirPlay delays the sound as it does
-  with any AirPlay speaker, and REW finds the sweep in its recording.
+- **Timing reference:** none needed. AirPlay (or the USB sound card's 2 s
+  buffer) delays the sound, and REW finds the sweep in its recording.
 - **EQ in REW:** **Equaliser: Generic**, peaking filters and shelves at
   their default slope, at most 24 for an output. Then **Export filter
   settings as text** and paste it in the window.

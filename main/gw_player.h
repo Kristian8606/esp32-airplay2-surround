@@ -6,10 +6,10 @@
  * speaker role through the relay's lane mode: each speaker gets only its
  * own channel as one-channel ALAC (common/surround/surround_route.h).
  *
- * Phase 3a-3c: one file over HTTP, play and stop. WAV and FLAC (16 or 24
- * bit, 44.1 or 48 kHz; mono, stereo, 5.1 or 7.1), ALAC in M4A (the same),
- * MP3, AAC (ADTS) and AAC in M4A (mono or stereo). M4A needs its index
- * (moov) before the audio. AirPlay wins as with the radio: a
+ * Files from the USB drive or over HTTP: WAV and FLAC (16 or 24 bit,
+ * 44.1 to 192 kHz; mono, stereo, 5.1 or 7.1), ALAC in M4A (the same),
+ * MP3, AAC (ADTS) and AAC in M4A (mono or stereo). AirPlay wins as with
+ * the radio: a
  * sender's first sound_engine call stops the player (gw_local_src.h). */
 
 #include <stdbool.h>
@@ -27,13 +27,13 @@ esp_err_t gw_player_play(const char *url, int volume_db);
 /* url: http://... or, with CONFIG_GATEWAY_USB_PLAYER_USB, usb:/folder/file
  * (the drive mounted at /usb). */
 
-/* Phase 3d.3: a queue of up to 64 URLs from index start; same-format
+/* A queue of up to 64 URLs from index start; same-format
  * tracks follow each other gapless. add puts one more at the end (also
  * while it plays); next and prev (to the start of the track after 3 s)
  * and jump go to another track at once. */
 esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int volume_db);
 esp_err_t gw_player_add(const char *url);
-/* Phase 6b: an .m3u/.m3u8 (usb: or http://) as the queue. */
+/* An .m3u/.m3u8 (usb: or http://) as the queue. */
 esp_err_t gw_player_play_playlist(const char *url, int volume_db);
 esp_err_t gw_player_next(void);
 esp_err_t gw_player_prev(void);
@@ -43,7 +43,7 @@ esp_err_t gw_player_jump(int index);
  * it does not play. Not from the player's own task. */
 void gw_player_stop(void);
 
-/* Phase 3d: pause (true) or resume (false), and seek to a place in the
+/* Pause (true) or resume (false), and seek to a place in the
  * file (WAV and FLAC for now). ESP_ERR_INVALID_STATE when nothing plays. */
 esp_err_t gw_player_pause(bool pause);
 esp_err_t gw_player_seek(double position_s);
@@ -51,7 +51,7 @@ esp_err_t gw_player_seek(double position_s);
 /* The player holds the speakers. */
 bool gw_player_active(void);
 
-/* A hardware button (phase 6d; playback_buttons.c, rtsp_remote command
+/* A hardware button (playback_buttons.c, rtsp_remote command
  * numbers): play/pause, next and previous go to the player while it holds
  * the speakers. False when it does not handle the command. */
 bool gw_player_button(uint8_t command);
@@ -65,7 +65,7 @@ bool gw_player_button(uint8_t command);
 bool gw_player_lane_status(int role, int *channels, int *output_channel, char *label,
                            size_t label_len);
 
-/* The queue has a usb: file (phase 4: the drive is pulled out). */
+/* The queue has a usb: file (the drive is pulled out). */
 bool gw_player_plays_usb(void);
 
 /* See gw_local_src.h. */

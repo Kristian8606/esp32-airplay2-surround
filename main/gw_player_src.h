@@ -1,6 +1,6 @@
 #pragma once
 
-/* USB player sources and containers (phase 3a: HTTP and WAV). */
+/* USB player sources and containers (HTTP and WAV). */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,7 +20,7 @@ struct player_source {
    * see interrupted) */
   int (*read)(player_source_t *s, uint8_t *buf, size_t len);
   void (*close)(player_source_t *s);
-  /* Phase 3d, NULL when the source cannot: read goes on from byte off of
+  /* NULL when the source cannot: read goes on from byte off of
    * the file (ESP_ERR_NOT_SUPPORTED when the server ignores Range) */
   esp_err_t (*seek)(player_source_t *s, int64_t off);
   /* len bytes from byte off, apart from read's place; bytes read or < 0 */
@@ -48,7 +48,7 @@ esp_err_t player_source_http_open(player_source_t *s, const char *url);
 esp_err_t player_http_span(const char *url, int64_t off, uint32_t len,
                            bool (*sink)(void *ctx, const uint8_t *b, size_t n), void *ctx);
 
-/* A file on a mounted file system (phase 4: the USB drive at /usb). The
+/* A file on a mounted file system (the USB drive at /usb). The
  * stream and read_at have a file descriptor each. */
 esp_err_t player_source_file_open(player_source_t *s, const char *path);
 
@@ -104,7 +104,7 @@ bool flac_frame_at(const uint8_t *b, size_t len, const flac_stream_t *st, int ch
  * there is none. */
 size_t id3v2_size(const uint8_t *buf, size_t len);
 
-/* ---- MP3 (phase 3d.2) ----
+/* ---- MP3 ----
  * The first frame at buf (after an ID3v2 tag): its format, and a Xing or
  * Info tag in it (frame count, byte count, TOC) when there is one. False
  * when buf does not start with an MPEG audio layer III frame. */
@@ -113,7 +113,7 @@ typedef struct {
   uint32_t xing_frames, xing_bytes; /* 0 = not known */
   bool has_toc;
   uint8_t toc[100];
-  /* the LAME tag (phase 3d.3, gapless): the encoder's delay and padding in
+  /* the LAME tag (gapless): the encoder's delay and padding in
    * samples; lame_ok when there is one */
   bool lame_ok;
   int enc_delay, enc_padding;

@@ -105,7 +105,7 @@ void app_main(void) {
   ESP_ERROR_CHECK(e);
 #ifdef CONFIG_ESP_HOSTED_HOST
   /* Does the C6 run the firmware this build carries? If not, it is
-   * installed, and the Gateway restarts with the C6 (phase 5). */
+   * installed, and the Gateway restarts with the C6. */
   (void)gw_c6_fw_start();
 #endif
   ESP_ERROR_CHECK(settings_init());
@@ -163,7 +163,7 @@ void app_main(void) {
     (void)gw_fw_init();
     /* Without the listener AirPlay still works; speakers just cannot join. */
 #if CONFIG_GATEWAY_PLAYER_BENCH
-    gw_bench_start(); /* phase 0 measurements, off by default */
+    gw_bench_start(); /* the player's measurements, off by default */
 #endif
 #if CONFIG_GATEWAY_USB_PLAYER_USB
 #if CONFIG_GATEWAY_USB_AUDIO

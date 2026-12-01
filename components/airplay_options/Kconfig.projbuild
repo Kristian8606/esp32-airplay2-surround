@@ -927,7 +927,7 @@ menu "USB Player (experimental)"
         depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS
         default n
         help
-            Phase 1 test only. Instead of stereo ALAC the web radio sends
+            Test only. Instead of stereo ALAC the web radio sends
             one channel, 0.5 * (L + R), in the player's lane format to
             every speaker (the format announced stays the radio's stereo
             one). Each speaker plays it in both slots: L, R and the
@@ -940,7 +940,7 @@ menu "USB Player (experimental)"
         depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS && !GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
         default n
         help
-            Phase 2 test only. The web radio goes out in the relay's lane
+            Test only. The web radio goes out in the relay's lane
             mode, as the player will send: four lanes with the same seq
             and RTP time, L to the left speaker and R to the right one bit
             for bit, 0.5 * (L + R) as 24 bit to the subwoofer and to a mono
@@ -952,7 +952,7 @@ menu "USB Player (experimental)"
         depends on GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
         default n
         help
-            Phase 1 test only. The radio's one channel goes out as a lane of
+            Test only. The radio's one channel goes out as a lane of
             a 5.1/7.1 file: the speakers skip their stereo route (centre and
             surrounds play it too) and the subwoofer applies its LFE gain,
             as with a 5.1/7.1 AAC stream. Leave off.
@@ -966,6 +966,6 @@ menu "USB Player (experimental)"
             on Core 0 times the ALAC encoder (mono, 44.1/16, 48/16, 48/24,
             fast_mode on and off, one and eight encoders), logs the encoder's
             cookie, bytesShifted and a bit-exact decode round trip, then the
-            same for a light mono ALAC encoder of the bench (phase 0b), all
+            same for a light mono ALAC encoder of the bench, all
             as "BENCH" log lines, and ends. Nothing else changes. Leave off.
 endmenu

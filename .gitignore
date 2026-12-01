@@ -17,3 +17,4 @@ docs/datasheets/
 
 # Roadmaps are working notes, kept locally (docs/ holds what readers need)
 ROADMAP_*.md
+.local-notes/

@@ -1,4 +1,4 @@
-/* USB player sources and containers (phase 3a). See gw_player_src.h. */
+/* USB player sources and containers. See gw_player_src.h. */
 
 #include "gw_player_src.h"
 

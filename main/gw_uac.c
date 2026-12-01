@@ -1,4 +1,4 @@
-/* The USB sound card (phase 1). See gw_uac.h and docs/usb-audio-design.md. */
+/* The USB sound card. See gw_uac.h and docs/usb-audio-design.md. */
 
 #include "gw_uac.h"
 
@@ -257,7 +257,7 @@ static volatile bool s_out_on, s_in_on;
 static volatile uint8_t s_out_bits, s_in_bits;
 static volatile int16_t s_volume = 0; /* 1/256 dB */
 static volatile int8_t s_mute;
-/* Phase 1 diagnostics of the output: packets as TinyUSB took them into its
+/* Diagnostics of the output: packets as TinyUSB took them into its
  * FIFO (tud_audio_rx_done_isr runs only after a packet went in). */
 static volatile uint32_t s_rx_packets;
 static volatile uint16_t s_rx_last, s_rx_min = 0xffff, s_rx_max;
@@ -425,7 +425,7 @@ bool tud_audio_set_req_entity_cb(uint8_t rhport, tusb_control_request_t const *r
 }
 
 /* ---- the Gateway's side ----
- * Phase 1: the output is taken at the Gateway's 48 kHz (esp_timer) and
+ * the output is taken at the Gateway's 48 kHz (esp_timer) and
  * dropped, so the feedback has a real consumer to follow; the input gets
  * silence, kept near half its FIFO. */
 

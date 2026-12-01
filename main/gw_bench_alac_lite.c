@@ -1,4 +1,4 @@
-/* USB player, phase 0b: a light mono ALAC encoder. See gw_bench_alac_lite.h.
+/* USB player: a light mono ALAC encoder. See gw_bench_alac_lite.h.
  *
  * The bitstream is standard ALAC as Apple's reference decoder reads it
  * (alac, Apache License 2.0: ALACDecoder.cpp, dp_dec.c unpc_block,

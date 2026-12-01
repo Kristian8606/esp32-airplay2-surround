@@ -1,6 +1,6 @@
 #pragma once
 
-/* USB player, phase 0b: a light mono ALAC encoder, measured against
+/* USB player: a light mono ALAC encoder, measured against
  * esp_alac_enc by gw_bench.c (CONFIG_GATEWAY_PLAYER_BENCH, off by default).
  * Not used by any feature. */
 

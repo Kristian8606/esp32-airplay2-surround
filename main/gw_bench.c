@@ -1,4 +1,4 @@
-/* USB player, phase 0: measurements only (CONFIG_GATEWAY_PLAYER_BENCH,
+/* USB player: measurements only (CONFIG_GATEWAY_PLAYER_BENCH,
  * off by default). Nothing here changes what the Gateway does: one task
  * runs once, some seconds after boot, logs its results with the tag
  * "BENCH" and ends. See docs/player-design.md.
@@ -356,7 +356,7 @@ static void unpack(const uint8_t *src, int bits, int32_t *dst) {
   }
 }
 
-/* The light encoder (phase 0b) over the same signal, checked by the same
+/* The light encoder over the same signal, checked by the same
  * decoder with the speakers' cookie. */
 static void run_lite(int rate, int bits, int order, sig_t s) {
   const uint32_t pcm_len = BENCH_FRAME * (uint32_t)(bits / 8);
@@ -467,12 +467,12 @@ done:
 static void bench_task(void *arg) {
   (void)arg;
   vTaskDelay(pdMS_TO_TICKS(BENCH_START_DELAY_MS));
-  ESP_LOGI(TAG, "phase 0b bench start: CPU %d MHz, core %d, priority %d, %u s per run",
+  ESP_LOGI(TAG, "bench start: CPU %d MHz, core %d, priority %d, %u s per run",
            CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, xPortGetCoreID(), BENCH_PRIORITY,
            (unsigned)BENCH_SECONDS);
   static const struct { int rate, bits; } fmts[] = {{48000, 24}, {44100, 16}, {48000, 16}};
   /* esp_alac_enc once per format (fast_mode made no difference), then the
-   * light encoder (phase 0b) with order 4 and 8 on the same signals. */
+   * light encoder with order 4 and 8 on the same signals. */
   for (size_t i = 0; i < sizeof(fmts) / sizeof(fmts[0]); ++i) {
     run_one(fmts[i].rate, fmts[i].bits, true, SIG_MUSIC);
     for (int order = 4; order <= 8; order += 4) {
@@ -485,7 +485,7 @@ static void bench_task(void *arg) {
   run_lanes_lite(48000, 24, 4);
   run_lanes_lite(48000, 24, 8);
   run_lanes_lite(44100, 16, 8);
-  ESP_LOGI(TAG, "phase 0b bench done");
+  ESP_LOGI(TAG, "bench done");
   vTaskDelete(NULL);
 }
 

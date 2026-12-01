@@ -60,7 +60,7 @@
 #include "web_server_internal.h"
 #include "airplay_audio_formats.h"
 #if CONFIG_GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
-/* Phase 1 test (off by default): one channel, 0.5 * (L + R), in the
+/* Test (off by default): one channel, 0.5 * (L + R), in the
  * player's lane format to every speaker. See Kconfig. */
 #include "gw_speakers.h"
 #include "surround_player_formats.h"
@@ -74,7 +74,7 @@
 #define RADIO_CH 2
 #endif
 #if CONFIG_GATEWAY_PLAYER_TEST_RADIO_LANES
-/* Phase 2 test (off by default): one lane per speaker role, as the player
+/* Test (off by default): one lane per speaker role, as the player
  * will send. See Kconfig. */
 #include "gw_bench_alac_lite.h"
 #include "gw_relay.h"
@@ -495,7 +495,7 @@ static void anchor_now(stream_t *o) {
 }
 
 #if CONFIG_GATEWAY_PLAYER_TEST_RADIO_LANES
-/* Phase 2 test: one sub-frame per lane, same seq and RTP time, a nonce of
+/* Test: one sub-frame per lane, same seq and RTP time, a nonce of
  * its own each (one counter over all lanes, one key). */
 static bool send_frame_lanes(stream_t *o) {
   if (o->need_anchor) anchor_now(o);
@@ -718,7 +718,7 @@ static bool session_open(stream_t *o, int src_rate) {
   sound_engine_set_encryption(&ciph);
   memset(&ciph, 0, sizeof(ciph));
 #if CONFIG_GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
-  /* Phase 1.2 test: the encoder's own cookie, as the player will send it. */
+  /* Test: the encoder's own cookie, as the player will send it. */
   if (ei.codec_spec_info && ei.spec_info_len >= 24) {
     surround_alac_config_t ac;
     memcpy(ac.config, ei.codec_spec_info + (ei.spec_info_len - 24), sizeof(ac.config));

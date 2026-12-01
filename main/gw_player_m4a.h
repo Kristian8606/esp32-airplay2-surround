@@ -1,6 +1,6 @@
 #pragma once
 
-/* M4A for the Gateway's player (phase 3d.2): the audio track's index from
+/* M4A for the Gateway's player: the audio track's index from
  * moov, wherever moov is in the file, read with the source's read_at. The
  * player feeds each sample (an ALAC, AAC or MP3 frame) to the decoder
  * itself, so it can start at any sample: exact seeking, and files with moov
@@ -44,10 +44,10 @@ typedef struct {
   uint32_t n_stsc;
   m4a_stts_t *stts;
   uint32_t n_stts;
-  /* gapless (phase 3d.3): the encoder's priming samples at the start and
+  /* gapless: the encoder's priming samples at the start and
    * the samples that are music (iTunSMPB, else the edit list); 0 = none */
   uint64_t priming_ts, valid_ts; /* in timescale units */
-  player_tags_t tags;         /* moov/udta/meta/ilst (phase 6a) */
+  player_tags_t tags;         /* moov/udta/meta/ilst */
   int64_t moov_off;           /* where moov is, for the log */
   bool moov_last;             /* moov after mdat */
 } m4a_track_t;
