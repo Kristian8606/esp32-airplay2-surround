@@ -100,7 +100,7 @@ flash size in menuconfig.
 | ESP32-S3 N8R8 (8 MB flash, 8 MB PSRAM), the smallest supported | `esp32s3`, the default | the default |
 | ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) | `esp32s3` | [16 MB flash](#16-mb-flash) |
 | DFRobot FireBeetle 2 ESP32-P4 with its ESP32-C6, Gateway only | `esp32p4` | set by the target: 16 MB, `partitions_esp32p4.csv` |
-| Waveshare ESP32-P4-NANO with its ESP32-C6, Gateway only (new, not yet tested on the board) | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
+| Waveshare ESP32-P4-NANO with its ESP32-C6, Gateway only | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
 
 ```bash
 idf.py set-target esp32p4
