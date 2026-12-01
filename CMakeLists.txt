@@ -25,19 +25,9 @@ endif()
 if(NOT DEFINED SDKCONFIG_DEFAULTS)
     set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;sdkconfig.defaults.gateway")
 endif()
-# An ESP32-P4 board's defaults (boards/), for a fresh configuration:
-#   idf.py -D AIRPLAY_BOARD=waveshare_p4_nano set-target esp32p4
-# They count only for settings sdkconfig does not have yet; the board can
-# also be chosen in menuconfig (Gateway board).
-if(DEFINED AIRPLAY_BOARD AND NOT AIRPLAY_BOARD STREQUAL "")
-    set(airplay_board_defaults "${CMAKE_SOURCE_DIR}/boards/sdkconfig.defaults.${AIRPLAY_BOARD}")
-    if(NOT EXISTS "${airplay_board_defaults}")
-        file(GLOB airplay_boards RELATIVE "${CMAKE_SOURCE_DIR}/boards" "${CMAKE_SOURCE_DIR}/boards/sdkconfig.defaults.*")
-        string(REPLACE "sdkconfig.defaults." "" airplay_boards "${airplay_boards}")
-        message(FATAL_ERROR "AIRPLAY_BOARD=${AIRPLAY_BOARD}: no boards/sdkconfig.defaults.${AIRPLAY_BOARD}. Boards: ${airplay_boards}")
-    endif()
-    list(APPEND SDKCONFIG_DEFAULTS "${airplay_board_defaults}")
-endif()
+# An ESP32-P4 Gateway: the board and chip revision chosen in menuconfig set
+# the ESP-IDF settings they need (console, chip revision, bootloader log).
+include("${CMAKE_SOURCE_DIR}/common/cmake/p4_board.cmake")
 
 # ESP-IDF stores PROJECT_VER in esp_app_desc_t::version.
 set(PROJECT_VER "${AIRPLAY_PROJECT_VERSION}")
@@ -57,9 +47,23 @@ project("airplay-gateway_${AIRPLAY_PROJECT_VERSION}")
 # 16 MB flash with the 8 MB partition table: a warning (see the file).
 include("${CMAKE_SOURCE_DIR}/common/cmake/flash_layout.cmake")
 
-# An ESP32-P4 Gateway: settings of ESP-IDF that a board needs but that keep
-# the value an earlier configuration gave them (menuconfig: Gateway board).
+# An ESP32-P4 Gateway: what common/cmake/p4_board.cmake set must have held;
+# a check, should a setting it does not know about get in the way. The board
+# is kept next to sdkconfig, so that the next run sees a change of board.
 if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)
+    foreach(airplay_board FIREBEETLE_P4 WAVESHARE_P4_NANO CUSTOM)
+        if(CONFIG_AIRPLAY_GW_BOARD_${airplay_board})
+            set(airplay_board_file "${SDKCONFIG}.board")
+            set(airplay_board_was "")
+            if(EXISTS "${airplay_board_file}")
+                file(READ "${airplay_board_file}" airplay_board_was)
+                string(STRIP "${airplay_board_was}" airplay_board_was)
+            endif()
+            if(NOT airplay_board_was STREQUAL airplay_board)
+                file(WRITE "${airplay_board_file}" "${airplay_board}\n")
+            endif()
+        endif()
+    endforeach()
     if(CONFIG_AIRPLAY_P4_REV_V3 AND CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
         message(FATAL_ERROR "ESP32-P4 chip revision is v3.x, but the build still targets v1.x: "
             "in menuconfig turn off Component config -> Hardware Settings -> Chip revision -> "
@@ -73,7 +77,6 @@ if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)
     if(CONFIG_AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO AND CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
         message(FATAL_ERROR "Waveshare ESP32-P4-NANO: its Type-C port is a UART, so with the console "
             "on USB-Serial/JTAG it shows nothing. In menuconfig set Component config -> ESP-STDIO -> "
-            "Channel for console output to Default: UART0 (secondary: USB_SERIAL_JTAG), or start "
-            "fresh with: idf.py -D AIRPLAY_BOARD=waveshare_p4_nano set-target esp32p4")
+            "Channel for console output to Default: UART0 (secondary: USB_SERIAL_JTAG).")
     endif()
 endif()

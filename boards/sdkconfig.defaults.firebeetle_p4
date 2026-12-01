@@ -1,7 +1,0 @@
-# DFRobot FireBeetle 2 ESP32-P4 (DFR1172) as the Gateway, for a fresh
-# configuration: idf.py -D AIRPLAY_BOARD=firebeetle_p4 set-target esp32p4
-# (it is also what an esp32p4 Gateway gets without AIRPLAY_BOARD).
-# Its P4 is v1.3; the console is its USB-C, the P4's USB-Serial/JTAG
-# (sdkconfig.defaults.gateway.esp32p4).
-CONFIG_AIRPLAY_GW_BOARD_FIREBEETLE_P4=y
-CONFIG_AIRPLAY_P4_REV_V1=y

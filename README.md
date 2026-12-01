@@ -302,9 +302,9 @@ Both run the same firmware, built for their chip. The **ESP32-P4 supports
 the most features**; the S3 does everything the speakers need, with the
 limits below.
 
-| | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2) |
+| | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
 |---|---|---|
-| CPU, memory | 2 cores at 240 MHz, 8 MB PSRAM | 2 cores at 360 MHz, 32 MB PSRAM |
+| CPU, memory | 2 cores at 240 MHz, 8 MB PSRAM | 2 cores at 360 MHz (chip v1.x) or 400 MHz (v3.x), 32 MB PSRAM |
 | Wi-Fi | its own, 2.4 GHz | the board's ESP32-C6, 2.4 GHz; the Gateway installs the C6's firmware itself |
 | Relay buffer (AirPlay music and films) | 4 MiB | 8 MiB |
 | USB port for the player | full speed, about **8.4 Mbit/s** measured: a **5.1 / 7.1 WAV** is too heavy and stops every few seconds to buffer; FLAC of the same file plays | **high speed** (USB 2.0), its own port: no bitrate warning |
@@ -312,8 +312,8 @@ limits below.
 | AirPlay artwork on the Now playing card | — (the picture would take up to 2 MB of the memory the relay needs; Apple Home still shows its own) | yes |
 | Covers of USB music | sent to the page as they are in the file | turned into small thumbnails by the P4's JPEG hardware and kept on the stick (folder `.airplay-covers-v1`), so the page shows them quickly |
 | Player start | 2 s | 1 s |
-| Calibration microphone | INMP441 | INMP441, or the PDM microphone on the board |
-| Console, flashing | its UART port (the native USB port is the player's) | the board's USB-C (USB-Serial/JTAG) |
+| Calibration microphone | INMP441 | INMP441, or the board's own: the FireBeetle 2's PDM microphone, the Waveshare P4-NANO's ES8311 codec |
+| Console, flashing | its UART port (the native USB port is the player's) | the board's USB-C: USB-Serial/JTAG on the FireBeetle 2, a UART on the Waveshare P4-NANO |
 | Flash | 8 MB, or 16 MB ([16 MB flash](docs/install.md#16-mb-flash)) | 16 MB, with 6 MB firmware slots |
 
 The heavy-file limits of the S3 are measured; the P4's high-speed port has
@@ -378,12 +378,15 @@ cd esp32-airplay2-surround
 **The Gateway: pick its chip, build, flash.** The firmware goes to
 `build/airplay-gateway_<version>.bin`.
 
-| | ESP32-S3 Gateway (N8R8) | ESP32-P4 Gateway (FireBeetle 2) |
-|---|---|---|
-| Pick the chip | nothing to do: the S3 is the default | `idf.py set-target esp32p4` (once) |
-| Connect | the **UART** port (`/dev/cu.usbserial-…` on a Mac) | the board's **USB-C** (`/dev/cu.usbmodem…`) |
-| Build and flash | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` |
-| First start | as usual | if the C6 does not run this project's firmware yet, the Gateway installs it over the C6's link and restarts once by itself |
+| | ESP32-S3 Gateway (N8R8) | ESP32-P4 Gateway (FireBeetle 2) | ESP32-P4 Gateway (Waveshare P4-NANO) |
+|---|---|---|---|
+| Pick the chip | nothing to do: the S3 is the default | `idf.py set-target esp32p4` (once) | `idf.py set-target esp32p4`, then in `idf.py menuconfig`: Gateway board (ESP32-P4) → Board: Waveshare ESP32-P4-NANO, and the Chip revision (once) |
+| Connect | the **UART** port (`/dev/cu.usbserial-…` on a Mac) | the board's **USB-C** (`/dev/cu.usbmodem…`) | the board's **Type-C**, a UART (`/dev/cu.usbserial-…` or `/dev/cu.wchusbserial…`) |
+| Build and flash | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` | `idf.py -p PORT build flash monitor` |
+| First start | as usual | if the C6 does not run this project's firmware yet, the Gateway installs it over the C6's link and restarts once by itself | as the FireBeetle 2 |
+
+The build then sets the console, chip revision and bootloader log that the
+board needs by itself ([P4 boards](docs/install.md#p4-boards)).
 
 For an **N16R8** (16 MB) S3, set the flash size and the partition table in
 `idf.py menuconfig` before the first build ([16 MB flash](docs/install.md#16-mb-flash)).
