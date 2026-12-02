@@ -90,7 +90,8 @@ The **USB** tab shows one folder at a time. A folder with subfolders, such
 as an artist's folder with an album folder each, has a switch:
 **Folders** shows the folder as it is, **All songs** shows the songs of the
 folder and of its subfolders, down to 4 levels, album folder by album
-folder. Tap a song and everything from it on plays; **Play all** plays all
+folder, each with its cover: `cover.jpg`, `folder.jpg` or `front.jpg` in the
+folder, or else the picture in its first FLAC or MP3 file. Tap a song and everything from it on plays; **Play all** plays all
 of them, **Add to playlist** adds all of them. In the Folders view, **Play
 folder** plays the songs of that folder alone and **Play all with
 subfolders** the songs under it. One view and the queue take up to 500
@@ -103,8 +104,10 @@ The **Playlists** tab lists your playlists with their number of songs;
 **+ New playlist** makes one. In a playlist: **Play**, **Shuffle**,
 **Rename** and **Delete** (the songs stay on the stick), tap a song to play
 from it, drag ⋮⋮ to move it, × to take it out. Every change is saved at
-once. To fill one, tap **+** on a song (**Add to Up next** or **Play now**,
-then your playlists and **+ New playlist…**), **Add to playlist** next to
+once. To fill one, tap **+** on a song (while something plays **Play
+next**, which puts it right after the song that plays, and **Add to Up
+next**, which puts it at the end; **Play now** while nothing plays; then
+your playlists and **+ New playlist…**), **Add to playlist** next to
 **Play folder** or **Play all**, or **Save as playlist** on the **Up next**
 tab.
 

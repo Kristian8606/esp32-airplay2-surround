@@ -54,9 +54,13 @@ const css = `
 .p-menu .new{color:var(--accent)}
 .p-hd{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);font-size:20px;line-height:1;padding:8px 4px;letter-spacing:-3px}
 .p-row.drag{opacity:.7;box-shadow:0 0 0 2px var(--accent,#8b5cff);border-color:transparent;cursor:grabbing}
-.p-grp{display:flex;align-items:baseline;gap:8px;margin:12px 4px 0;font-size:13px;font-weight:600;color:var(--text);min-width:0}
+.p-grp{display:flex;align-items:center;gap:12px;margin:14px 4px 2px;font-size:14px;font-weight:600;color:var(--text);min-width:0}
+.p-grp .cv{position:relative;flex:none;width:48px;height:48px;border-radius:8px;background:var(--panel2);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--accent-2,#c4b2ff)}
+.p-grp .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .2s}
+.p-grp .cv svg{width:22px;height:22px;fill:currentColor}
+.p-grp .t{min-width:0;display:flex;flex-direction:column}
 .p-grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.p-grp small{color:var(--muted);font-weight:400;white-space:nowrap}
+.p-grp small{color:var(--muted);font-weight:400;white-space:nowrap;font-size:11px}
 .p-seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
 .p-seg button{background:none;border:0;color:var(--muted);padding:9px 14px;font-family:inherit;font-size:13px;cursor:pointer}
 .p-seg button.on{background:var(--accent-soft,rgba(139,92,255,.16));color:var(--text)}
@@ -186,7 +190,15 @@ function drawDeep() {
   const playing = cur && cur.active ? cur.url : '';
   let k = 0;
   gs.forEach(g => {
-    const h = el('div', 'p-grp'); h.append(el('span', '', g.dir || 'This folder'), el('small', '', g.songs.length === 1 ? '1 song' : g.songs.length + ' songs'));
+    const h = el('div', 'p-grp'), cv = el('div', 'cv'), t = el('div', 't');
+    cv.innerHTML = FOLDER; /* until the cover comes, or when there is none */
+    /* in the page (lazy loading waits for that), shown once it is there */
+    const im = el('img'); im.alt = ''; im.loading = 'lazy';
+    im.onload = () => { im.style.opacity = 1; };
+    im.src = '/api/player/cover?folder=' + encodeURIComponent(g.dir ? join(dir, g.dir) : dir);
+    cv.appendChild(im);
+    t.append(el('span', '', g.dir ? g.dir.split('/').pop() : 'This folder'), el('small', '', (g.dir && g.dir.includes('/') ? g.dir.split('/').slice(0, -1).join(' › ') + ' · ' : '') + (g.songs.length === 1 ? '1 song' : g.songs.length + ' songs')));
+    h.append(cv, t);
     list.appendChild(h);
     g.songs.forEach(x => {
       const i = k++, url = 'usb:' + join(g.dir ? join(dir, g.dir) : dir, x.name);
@@ -361,7 +373,10 @@ async function addMenu(after, urls, what, one) {
   if (menuEl) { const was = menuEl.dataset.for === what; menuEl.remove(); menuEl = null; if (was) return; }
   const m = el('div', 'p-menu'); m.dataset.for = what; m.onclick = ev => ev.stopPropagation();
   const item = (t, fn, cls) => { const b = el('button', cls || '', t); b.type = 'button'; b.onclick = async () => { m.remove(); menuEl = null; await fn(); }; m.appendChild(b); };
-  if (one) item(cur && cur.active ? 'Add to Up next' : 'Play now', () => addOne(urls[0]));
+  if (one && cur && cur.active) {
+    item('Play next', async () => { try { render(await post({ cmd: 'add_next', url: urls[0] })); setMsg('Plays next: ' + baseName(urls[0])); } catch (e) { setMsg(String(e.message || e), true); } });
+    item('Add to Up next', () => addOne(urls[0]));
+  } else if (one) item('Play now', () => addOne(urls[0]));
   m.appendChild(el('div', 'lbl', 'Add to playlist'));
   menuEl = m;
   if (after.classList.contains('p-tools')) after.appendChild(m); else after.after(m);

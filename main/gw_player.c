@@ -179,6 +179,8 @@ static QueueHandle_t s_metadata_jobs;
 #define PL_GOTO_NEXT (-1)
 #define PL_GOTO_PREV (-2)
 static atomic_int s_goto = PL_GOTO_NONE; /* next, previous, or a queue index */
+/* the queue track the decoder reads (in_ix), for Play next */
+static atomic_int s_in_ix;
 static atomic_int s_pause_req;   /* 1 pause, 2 resume */
 static atomic_llong s_seek_ms = -1;
 
@@ -2372,7 +2374,21 @@ static bool cover_sink(void *ctx, const uint8_t *b, size_t n) {
   return httpd_resp_send_chunk((httpd_req_t *)ctx, (const char *)b, (ssize_t)n) == ESP_OK;
 }
 
+#if CONFIG_GATEWAY_USB_PLAYER_USB
+static esp_err_t folder_cover_get(httpd_req_t *req);
+#endif
+
 static esp_err_t cover_handler(httpd_req_t *req) {
+#if CONFIG_GATEWAY_USB_PLAYER_USB
+  if (httpd_req_get_url_query_len(req) > 0) { /* ?folder=/Artist/Album */
+    char fq[16];
+    char *q = heap_caps_malloc(PL_URL_MAX * 3 + 16, MALLOC_CAP_SPIRAM);
+    const bool folder = q && httpd_req_get_url_query_str(req, q, PL_URL_MAX * 3 + 16) == ESP_OK &&
+                        httpd_query_key_value(q, "folder", fq, sizeof(fq)) != ESP_ERR_NOT_FOUND;
+    free(q);
+    if (folder) return folder_cover_get(req);
+  }
+#endif
   char query[48], requested[16], current[16];
   taskENTER_CRITICAL(&s_mux);
   const cover_ref_t cover = s_st.cover;
@@ -2562,6 +2578,7 @@ static bool open_track(player_t *p, int *k) {
     }
     if (serr == ESP_OK && open_input(p)) {
       p->in_ix = *k;
+      atomic_store(&s_in_ix, *k);
       p->ti.ix = *k;
       p->in_done = false;
       strlcpy(p->ti.url, url, sizeof(p->ti.url));
@@ -3020,6 +3037,7 @@ esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int vo
   strlcpy(s_st.url, url, sizeof(s_st.url));
   s_st.index = start;
   s_queue_start = start;
+  atomic_store(&s_in_ix, start);
   taskEXIT_CRITICAL(&s_mux);
   atomic_store(&s_stop, false);
   atomic_store(&s_running, true);
@@ -3194,6 +3212,29 @@ esp_err_t gw_player_add(const char *url) {
   const bool room = s_queue_n < PL_QUEUE_MAX;
   if (room) {
     strlcpy(s_queue[s_queue_n++], url, PL_URL_MAX);
+    s_queue_gen++;
+  }
+  xSemaphoreGive(s_qlock);
+  return room ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+esp_err_t gw_player_add_next(const char *url) {
+  if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
+  if (!init_once()) return ESP_ERR_NO_MEM;
+  if (!atomic_load(&s_running)) return ESP_ERR_INVALID_STATE;
+  taskENTER_CRITICAL(&s_mux);
+  const int playing = s_st.index;
+  taskEXIT_CRITICAL(&s_mux);
+  const int in = atomic_load(&s_in_ix);
+  xSemaphoreTake(s_qlock, portMAX_DELAY);
+  const bool room = s_queue_n < PL_QUEUE_MAX;
+  if (room) {
+    int at = (in > playing ? in : playing) + 1;
+    if (at > s_queue_n) at = s_queue_n;
+    if (at < 0) at = 0;
+    memmove(s_queue[at + 1], s_queue[at], (size_t)(s_queue_n - at) * PL_URL_MAX);
+    strlcpy(s_queue[at], url, PL_URL_MAX);
+    s_queue_n++;
     s_queue_gen++;
   }
   xSemaphoreGive(s_qlock);
@@ -3442,6 +3483,8 @@ static esp_err_t control_handler(httpd_req_t *req) {
                                   cJSON_IsNumber(vol) ? vol->valueint : GW_LOCAL_VOLUME_KEEP_DB);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "add") == 0 && cJSON_IsString(url)) {
     err = gw_player_add(url->valuestring);
+  } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "add_next") == 0 && cJSON_IsString(url)) {
+    err = gw_player_add_next(url->valuestring);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "next") == 0) {
     err = gw_player_next();
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "prev") == 0) {
@@ -3612,6 +3655,149 @@ static void deep_walk(const char *full, const char *rel, int level, deep_t *d) {
     free(r2);
   }
   free(ents);
+}
+
+/* ---- a folder's cover, for the All songs groups ----
+ * GET /api/player/cover?folder=/Artist/Album: cover.jpg / folder.jpg ...
+ * in the folder, else the picture in its first FLAC or MP3 (by name); on
+ * the ESP32-P4 a large JPEG goes as the thumbnail it keeps on the stick. */
+
+static void folder_embedded_cover(const char *full, cover_ref_t *c) {
+  DIR *dir = opendir(full);
+  if (!dir) return;
+  char best[128] = "";
+  struct dirent *de;
+  while ((de = readdir(dir)) != NULL) {
+    if (de->d_name[0] == '.' || de->d_type == DT_DIR) continue;
+    const char *t = file_type(de->d_name);
+    if (!t || (strcmp(t, "flac") != 0 && strcmp(t, "mp3") != 0)) continue;
+    if ((!best[0] || strcasecmp(de->d_name, best) < 0) && strlen(de->d_name) < sizeof(best))
+      strlcpy(best, de->d_name, sizeof(best));
+  }
+  closedir(dir);
+  if (!best[0]) return;
+  char fp[PL_URL_MAX + 8 + 130];
+  if (snprintf(fp, sizeof(fp), "%s%s%s", full, full[strlen(full) - 1] == '/' ? "" : "/", best) >= (int)sizeof(fp)) return;
+  struct stat st;
+  if (stat(fp, &st) != 0) return;
+  player_source_t src;
+  if (player_source_metadata_open(&src, "", fp, (int64_t)st.st_size) != ESP_OK) return;
+  player_tags_t *t = heap_caps_calloc(1, sizeof(*t), MALLOC_CAP_SPIRAM);
+  uint8_t h[10];
+  int64_t id3 = 0;
+  if (t && src.read_at(&src, 0, h, 10) == 10 && memcmp(h, "ID3", 3) == 0)
+    id3 = 10 + (((int64_t)(h[6] & 0x7f) << 21) | ((h[7] & 0x7f) << 14) | ((h[8] & 0x7f) << 7) | (h[9] & 0x7f)) +
+          ((h[5] & 0x10) ? 10 : 0);
+  if (t && src.read_at(&src, id3, h, 4) == 4 && memcmp(h, "fLaC", 4) == 0) {
+    int64_t off = id3 + 4; /* the metadata blocks up to the audio */
+    for (int i = 0; i < 128 && off + 4 <= (int64_t)st.st_size; ++i) {
+      if (src.read_at(&src, off, h, 4) != 4) break;
+      off += 4 + (((int64_t)h[1] << 16) | (h[2] << 8) | h[3]);
+      if (h[0] & 0x80) break;
+    }
+    tags_read_flac(&src, id3, off, t);
+  } else if (t && id3) {
+    tags_read_id3(&src, id3, t);
+  }
+  src.close(&src);
+  if (t && t->cover_len && t->cover_len <= PL_COVER_MAX &&
+      snprintf(c->url, sizeof(c->url), "usb:%s", fp + strlen(GW_USB_MOUNT)) < (int)sizeof(c->url)) {
+    c->offset = t->cover_off;
+    c->length = t->cover_len;
+    c->modified = st.st_mtime;
+    strlcpy(c->mime, t->cover_mime[0] ? t->cover_mime : "image/jpeg", sizeof(c->mime));
+  }
+  free(t);
+}
+
+#if CONFIG_IDF_TARGET_ESP32P4
+static bool folder_cover_cancelled(void *arg) { return gw_usb_media_id() != *(const uint32_t *)arg; }
+#endif
+
+static esp_err_t folder_cover_get(httpd_req_t *req) {
+  char *q = heap_caps_malloc(PL_URL_MAX * 3 + 16, MALLOC_CAP_SPIRAM);
+  char *folder = heap_caps_calloc(1, PL_URL_MAX, MALLOC_CAP_SPIRAM);
+  cover_ref_t *c = heap_caps_calloc(1, sizeof(*c), MALLOC_CAP_SPIRAM);
+  bool ok = q && folder && c && httpd_req_get_url_query_str(req, q, PL_URL_MAX * 3 + 16) == ESP_OK &&
+            httpd_query_key_value(q, "folder", folder, PL_URL_MAX) == ESP_OK;
+  free(q);
+  if (ok) {
+    url_decode(folder);
+    ok = folder[0] == '/' && !strstr(folder, "..");
+  }
+  const uint32_t media = gw_usb_media_id();
+  if (!ok || !gw_usb_ready() || !gw_usb_acquire_media(media)) {
+    free(folder);
+    free(c);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send_404(req);
+  }
+  char full[PL_URL_MAX + 16];
+  snprintf(full, sizeof(full), "%s%s", GW_USB_MOUNT, folder);
+  char probe[PL_URL_MAX + 24]; /* folder_cover looks next to a file */
+  snprintf(probe, sizeof(probe), "%s%sx", full, full[strlen(full) - 1] == '/' ? "" : "/");
+  folder_cover(probe, c);
+  if (!c->length) folder_embedded_cover(full, c);
+  free(folder);
+  int fd = -1;
+  int64_t offset = c->offset;
+  uint32_t length = c->length;
+  const char *mime = c->mime;
+#if CONFIG_IDF_TARGET_ESP32P4
+  if (c->length && (!strcasecmp(c->mime, "image/jpeg") || !strcasecmp(c->mime, "image/jpg"))) {
+    char fp[PL_URL_MAX + 8];
+    snprintf(fp, sizeof(fp), "%s%.*s", GW_USB_MOUNT, PL_URL_MAX - 5, c->url + 4);
+    uint32_t m = media;
+    gw_cover_thumb_prepare(fp, c->offset, c->length, folder_cover_cancelled, &m, &c->thumb);
+    if (c->thumb.length && (fd = gw_cover_thumb_open(&c->thumb)) >= 0) {
+      offset = sizeof(gw_cover_thumb_t);
+      length = c->thumb.length;
+      mime = "image/jpeg";
+      if (lseek(fd, (off_t)offset, SEEK_SET) != (off_t)offset) {
+        close(fd);
+        fd = -1;
+      }
+    }
+  }
+#endif
+  if (fd < 0 && c->length) {
+    char fp[PL_URL_MAX + 8];
+    snprintf(fp, sizeof(fp), "%s%.*s", GW_USB_MOUNT, PL_URL_MAX - 5, c->url + 4);
+    offset = c->offset;
+    length = c->length;
+    mime = c->mime;
+    fd = open(fp, O_RDONLY);
+    if (fd >= 0 && lseek(fd, (off_t)offset, SEEK_SET) != (off_t)offset) {
+      close(fd);
+      fd = -1;
+    }
+  }
+  enum { CHUNK = 32768, SECTOR = 512 };
+  uint8_t *buf = fd >= 0 ? heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM) : NULL;
+  if (!buf) {
+    if (fd >= 0) close(fd);
+    free(c);
+    gw_usb_release_media();
+    httpd_resp_set_hdr(req, "Cache-Control", "max-age=300");
+    return httpd_resp_send_404(req);
+  }
+  httpd_resp_set_type(req, mime);
+  httpd_resp_set_hdr(req, "Cache-Control", "max-age=3600");
+  uint32_t done = 0;
+  while (done < length && gw_usb_media_id() == media) {
+    size_t want = length - done < (uint32_t)CHUNK ? length - done : (size_t)CHUNK;
+    const uint32_t mis = (uint32_t)((offset + done) % SECTOR); /* FAT reads aligned sectors directly */
+    if (mis && want > SECTOR - mis) want = SECTOR - mis;
+    const ssize_t n = read(fd, buf, want);
+    if (n <= 0 || !cover_sink(req, buf, (size_t)n)) break;
+    done += (uint32_t)n;
+  }
+  free(buf);
+  close(fd);
+  free(c);
+  gw_usb_release_media();
+  if (done != length) return ESP_FAIL;
+  return httpd_resp_send_chunk(req, NULL, 0);
 }
 
 static esp_err_t files_handler(httpd_req_t *req) {

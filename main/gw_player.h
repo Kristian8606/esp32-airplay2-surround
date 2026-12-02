@@ -33,6 +33,9 @@ esp_err_t gw_player_play(const char *url, int volume_db);
  * and jump go to another track at once. */
 esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int volume_db);
 esp_err_t gw_player_add(const char *url);
+/* One more right after the track that plays (or the one the decoder has
+ * already started for a gapless change), while the queue plays. */
+esp_err_t gw_player_add_next(const char *url);
 /* An .m3u/.m3u8 (usb: or http://) as the queue. */
 esp_err_t gw_player_play_playlist(const char *url, int volume_db);
 esp_err_t gw_player_next(void);
