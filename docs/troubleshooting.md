@@ -34,10 +34,10 @@
   alive with films and Atmos mixes.
 - **USB player** (experimental): on an ESP32-S3 Gateway a file heavier
   than about 5 Mbit/s (WAV 5.1 / 7.1) stops to buffer every few seconds,
-  and so does a dense 7.1 film mix at 24-bit (CPU; 16-bit plays); the
-  ESP32-P4 is not yet measured with such files. FAT32 only, one drive, hubs
-  not yet tested; no shuffle or repeat, and the queue is not kept over a
-  restart.
+  and so does a dense 7.1 film mix at 24-bit (CPU; 16-bit plays); an
+  ESP32-P4 Gateway plays a heavy 7.1 WAV without a stop. FAT32 only, one
+  drive, hubs not yet tested; no repeat (Shuffle is in the playlists), and
+  the queue is not kept over a restart.
 - **ESP32-P4 Gateway**: tested on the FireBeetle 2 and the Waveshare
   ESP32-P4-NANO with the same speakers; another P4 board is **Custom** in
   `menuconfig`, with its own pins and C6 wiring

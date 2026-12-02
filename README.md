@@ -89,7 +89,7 @@ system.
 - 🚀 **ESP32-S3 or ESP32-P4 Gateway, one codebase**: an ESP32-S3, the same board
   as the speakers, or an ESP32-P4, which does the most: twice the relay
   buffer, a fast USB port, quick cover thumbnails and a microphone on the
-  board ([S3 or P4](#esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
+  board ([S3 or P4](#gateway-esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
   FireBeetle 2 ESP32-P4**, the **Waveshare ESP32-P4-NANO** or a custom one,
   picked in menuconfig ([P4 boards](docs/install.md#p4-boards)).
 - 🔌 **Any amplifier on a speaker**: a MAX98357A, or a DAC with any analogue
@@ -309,18 +309,19 @@ page as well, or the bass is cut twice.
 | *Optional:* **a USB stick** | Music for the [USB player](docs/usb-player.md#usb-player-experimental): FAT32. On the S3 it goes on the native USB port, which needs 5 V from the board; on the P4 on its high-speed USB port. |
 | *Optional:* **INMP441 I2S microphone** | For [room calibration](docs/calibration.md#room-calibration): VDD → 3V3, GND and L/R → GND, SCK → GPIO 5, WS → GPIO 6 (GPIO 52 on the P4), SD → GPIO 4 (changeable in `menuconfig`). The FireBeetle 2 ESP32-P4 has a PDM microphone on the board and the Waveshare ESP32-P4-NANO an ES8311 codec's; each board's own is used by default. |
 
-#### ESP32-S3 or ESP32-P4
+#### Gateway: ESP32-S3 or ESP32-P4
 
-Both run the same firmware, built for their chip. The **ESP32-P4 supports
-the most features**; the S3 does everything the speakers need, with the
-limits below.
+The Gateway (the streamer) runs the same firmware on both, built for its
+chip. A **P4 Gateway supports the most features**; an S3 Gateway does
+everything the speakers need, with the limits below. The speakers are
+always ESP32-S3.
 
-| | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
+| Gateway | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
 |---|---|---|
 | CPU, memory | 2 cores at 240 MHz, 8 MB PSRAM | 2 cores at 360 MHz (chip v1.x) or 400 MHz (v3.x), 32 MB PSRAM |
 | Wi-Fi | its own, 2.4 GHz | the board's ESP32-C6, 2.4 GHz; the Gateway installs the C6's firmware itself |
 | Relay buffer (AirPlay music and films) | 4 MiB | 8 MiB |
-| USB port for the player | full speed, about **8.4 Mbit/s** measured: a **5.1 / 7.1 WAV** is too heavy and stops every few seconds to buffer; FLAC of the same file plays | **high speed** (USB 2.0), its own port: no bitrate warning |
+| USB port for the player | full speed, about **8.4 Mbit/s** measured: a **5.1 / 7.1 WAV** is too heavy and stops every few seconds to buffer; FLAC of the same file plays | **high speed** (USB 2.0), its own port: a heavy **7.1 WAV** plays without a stop, no bitrate warning |
 | 7.1 at 24-bit from the USB player | a dense film mix is at the limit of the CPU and stops now and then; 16-bit plays | more CPU to spare |
 | AirPlay artwork on the Now playing card | — (the picture would take up to 2 MB of the memory the relay needs; Apple Home still shows its own) | yes |
 | Covers of USB music | sent to the page as they are in the file | turned into small thumbnails by the P4's JPEG hardware and kept on the stick (folder `.airplay-covers-v1`), so the page shows them quickly |
@@ -329,8 +330,8 @@ limits below.
 | Console, flashing | its UART port (the native USB port is the player's) | the board's USB-C: USB-Serial/JTAG on the FireBeetle 2, a UART on the Waveshare P4-NANO |
 | Flash | 8 MB, or 16 MB ([16 MB flash](docs/install.md#16-mb-flash)) | 16 MB, with 6 MB firmware slots |
 
-The heavy-file limits of the S3 are measured; the P4's high-speed port has
-not yet been measured with a heavy 7.1 WAV.
+Both Gateways are measured: an S3 Gateway's limits above, and on a P4
+Gateway a heavy 7.1 WAV from the USB stick plays without a stop.
 
 ### Per speaker (one set for every position)
 
