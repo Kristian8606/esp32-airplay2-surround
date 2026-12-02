@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <inttypes.h>
 #include <math.h>
 #include <stdarg.h>
@@ -160,7 +161,7 @@ static apple_clock_line_t s_line;
 static int64_t s_owns_since_us;
 static uint16_t s_epoch = 0x5000;
 /* the queue: URLs in PSRAM under s_qlock */
-#define PL_QUEUE_MAX 64
+#define PL_QUEUE_MAX 500 /* also the longest playlist */
 #define PL_URL_MAX 256
 static char (*s_queue)[PL_URL_MAX];
 static int s_queue_n;
@@ -3043,9 +3044,9 @@ esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int vo
  * (#EXTM3U, #EXTINF) skipped; a relative entry is from the playlist's
  * folder, a /path from the drive's root (or the server's), an http:// one
  * as it is; Windows' backslashes and file:/// work. On the drive, entries
- * that are not there are left out. The first 64 make the queue. */
+ * that are not there are left out. The first PL_QUEUE_MAX make the queue. */
 
-#define PL_M3U_MAX (64U * 1024U)
+#define PL_M3U_MAX (256U * 1024U)
 
 /* a/b/../c -> a/c, ./ dropped: in the path part of an entry */
 static void path_tidy(char *p) {
@@ -3094,17 +3095,16 @@ static int m3u_read(const char *url, char *buf, size_t cap) {
   return got;
 }
 
-esp_err_t gw_player_play_playlist(const char *url, int volume_db) {
-  if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
+/* The entries of playlist url into list (up to max), in order. missing[i]
+ * (when given) marks a drive entry that is not on the drive; without
+ * missing, such entries are left out. -1 when the playlist does not open. */
+static int m3u_parse(const char *url, char (*list)[PL_URL_MAX], bool *missing, int max) {
   char *buf = heap_caps_malloc(PL_M3U_MAX + 1U, MALLOC_CAP_SPIRAM);
-  char (*list)[PL_URL_MAX] = heap_caps_calloc(PL_QUEUE_MAX, PL_URL_MAX, MALLOC_CAP_SPIRAM);
-  const char **ptrs = calloc(PL_QUEUE_MAX, sizeof(char *));
-  esp_err_t err = ESP_ERR_NO_MEM;
-  if (!buf || !list || !ptrs) goto out;
+  if (!buf) return -1;
   const int len = m3u_read(url, buf, PL_M3U_MAX);
   if (len < 0) {
-    err = ESP_ERR_NOT_FOUND;
-    goto out;
+    free(buf);
+    return -1;
   }
   buf[len] = '\0';
   /* where relative entries start, and the root of absolute ones */
@@ -3122,7 +3122,7 @@ esp_err_t gw_player_play_playlist(const char *url, int volume_db) {
   int n = 0;
   char *line = buf;
   if ((uint8_t)line[0] == 0xEF && (uint8_t)line[1] == 0xBB && (uint8_t)line[2] == 0xBF) line += 3;
-  while (line && *line && n < (int)PL_QUEUE_MAX) {
+  while (line && *line && n < max) {
     char *next = strpbrk(line, "\r\n");
     if (next) {
       *next++ = '\0';
@@ -3136,7 +3136,7 @@ esp_err_t gw_player_play_playlist(const char *url, int volume_db) {
         if (*c == '\\') *c = '/';
       if (strncmp(line, "file://", 7) == 0) line += 7;
       char e[PL_URL_MAX];
-      bool ok = true;
+      bool ok = true, here = true;
       if (strncmp(line, "http://", 7) == 0) {
         ok = strlen(line) < sizeof(e);
         if (ok) strlcpy(e, line, sizeof(e));
@@ -3151,26 +3151,37 @@ esp_err_t gw_player_play_playlist(const char *url, int volume_db) {
         }
       }
 #if CONFIG_GATEWAY_USB_PLAYER_USB
-      if (ok && strncmp(e, "usb:", 4) == 0) { /* left out when it is not on the drive */
+      if (ok && strncmp(e, "usb:", 4) == 0) { /* is it on the drive? */
         char fp[PL_URL_MAX + 8];
         struct stat st;
         snprintf(fp, sizeof(fp), "%s%s", GW_USB_MOUNT, e + 4);
-        ok = stat(fp, &st) == 0 && !S_ISDIR(st.st_mode);
-        if (!ok) ESP_LOGW(TAG, "playlist: %s is not on the drive", e + 4);
+        here = stat(fp, &st) == 0 && !S_ISDIR(st.st_mode);
+        if (!here) ESP_LOGW(TAG, "playlist: %s is not on the drive", e + 4);
       }
 #endif
-      if (ok && url_ok(e)) {
+      if (ok && url_ok(e) && (here || missing)) {
         strlcpy(list[n], e, PL_URL_MAX);
-        ptrs[n] = list[n];
+        if (missing) missing[n] = !here;
         n++;
       }
     }
     line = next;
   }
-  ESP_LOGI(TAG, "playlist %s: %d entries", url, n);
-  err = n ? gw_player_play_queue(ptrs, n, 0, volume_db) : ESP_ERR_NOT_FOUND;
-out:
   free(buf);
+  return n;
+}
+
+esp_err_t gw_player_play_playlist(const char *url, int volume_db) {
+  if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
+  char (*list)[PL_URL_MAX] = heap_caps_calloc(PL_QUEUE_MAX, PL_URL_MAX, MALLOC_CAP_SPIRAM);
+  const char **ptrs = heap_caps_calloc(PL_QUEUE_MAX, sizeof(char *), MALLOC_CAP_SPIRAM);
+  esp_err_t err = ESP_ERR_NO_MEM;
+  if (list && ptrs) {
+    const int n = m3u_parse(url, list, NULL, PL_QUEUE_MAX);
+    if (n >= 0) ESP_LOGI(TAG, "playlist %s: %d entries", url, n);
+    for (int i = 0; i < n; ++i) ptrs[i] = list[i];
+    err = n < 0 ? ESP_ERR_NOT_FOUND : n ? gw_player_play_queue(ptrs, n, 0, volume_db) : ESP_ERR_NOT_FOUND;
+  }
   free(list);
   free(ptrs);
   return err;
@@ -3410,7 +3421,7 @@ static esp_err_t control_handler(httpd_req_t *req) {
   const cJSON *index = cJSON_GetObjectItem(j, "index");
   if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "play") == 0 && cJSON_IsArray(urls)) {
     const int n = cJSON_GetArraySize(urls);
-    const char **list = n > 0 && n <= PL_QUEUE_MAX ? calloc((size_t)n, sizeof(char *)) : NULL;
+    const char **list = n > 0 && n <= PL_QUEUE_MAX ? heap_caps_calloc((size_t)n, sizeof(char *), MALLOC_CAP_SPIRAM) : NULL;
     if (list) {
       bool strings = true;
       for (int i = 0; i < n; ++i) {
@@ -3530,12 +3541,86 @@ static int entry_cmp(const void *a, const void *b) {
   return strcasecmp(x->name, y->name);
 }
 
+/* ---- all songs under a folder ----
+ * GET /api/player/files?path=/Artist&deep=1: the songs of the folder and of
+ * its subfolders, 4 levels down, as groups by folder (the folder's own
+ * songs first, then each subfolder by name), at most PL_QUEUE_MAX songs.
+ * Playlists are not songs here. */
+
+#define PL_DEEP_LEVELS 4
+
+typedef struct {
+  cJSON *groups;
+  int songs;
+  bool more;
+} deep_t;
+
+static bool song_type(const char *name) {
+  const char *t = file_type(name);
+  return t && strcmp(t, "m3u") != 0 && strcmp(t, "m3u8") != 0;
+}
+
+/* full: the folder on the drive; rel: the same from the folder asked for */
+static void deep_walk(const char *full, const char *rel, int level, deep_t *d) {
+  list_entry_t *ents = heap_caps_calloc(PL_LIST_MAX, sizeof(list_entry_t), MALLOC_CAP_SPIRAM);
+  DIR *dir = ents ? opendir(full) : NULL;
+  int n = 0;
+  if (dir) {
+    struct dirent *de;
+    while ((de = readdir(dir)) != NULL && n < PL_LIST_MAX) {
+      if (de->d_name[0] == '.') continue;
+      const bool isdir = de->d_type == DT_DIR;
+      if (!isdir && !song_type(de->d_name)) continue;
+      strlcpy(ents[n].name, de->d_name, sizeof(ents[n].name));
+      ents[n].dir = isdir;
+      n++;
+    }
+    closedir(dir); /* before going down: the drive has few open handles */
+    qsort(ents, (size_t)n, sizeof(ents[0]), entry_cmp);
+  }
+  cJSON *songs = NULL;
+  for (int i = 0; i < n && !d->more; ++i) {
+    if (ents[i].dir) continue;
+    if (d->songs == PL_QUEUE_MAX) {
+      d->more = true;
+      break;
+    }
+    if (!songs) {
+      cJSON *g = cJSON_CreateObject();
+      if (!g) break;
+      cJSON_AddStringToObject(g, "dir", rel);
+      songs = cJSON_AddArrayToObject(g, "songs");
+      cJSON_AddItemToArray(d->groups, g);
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "name", ents[i].name);
+    cJSON_AddStringToObject(o, "type", file_type(ents[i].name));
+    cJSON_AddItemToArray(songs, o);
+    d->songs++;
+  }
+  if (level < PL_DEEP_LEVELS) {
+    char *f2 = heap_caps_malloc(PL_URL_MAX + 8, MALLOC_CAP_SPIRAM);
+    char *r2 = heap_caps_malloc(PL_URL_MAX, MALLOC_CAP_SPIRAM);
+    for (int i = 0; f2 && r2 && i < n && !d->more; ++i) {
+      if (!ents[i].dir) continue;
+      const bool slash = full[strlen(full) - 1] == '/';
+      if (snprintf(f2, PL_URL_MAX + 8, "%s%s%s", full, slash ? "" : "/", ents[i].name) >= PL_URL_MAX + 8) continue;
+      if (snprintf(r2, PL_URL_MAX, "%s%s%s", rel, rel[0] ? "/" : "", ents[i].name) >= PL_URL_MAX) continue;
+      deep_walk(f2, r2, level + 1, d);
+    }
+    free(f2);
+    free(r2);
+  }
+  free(ents);
+}
+
 static esp_err_t files_handler(httpd_req_t *req) {
   char path[PL_URL_MAX] = "/";
-  char q[PL_URL_MAX + 16];
-  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
-      httpd_query_key_value(q, "path", path, sizeof(path)) == ESP_OK)
-    url_decode(path);
+  char q[PL_URL_MAX + 16], deep[4] = "";
+  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
+    if (httpd_query_key_value(q, "path", path, sizeof(path)) == ESP_OK) url_decode(path);
+    (void)httpd_query_key_value(q, "deep", deep, sizeof(deep));
+  }
   if (path[0] != '/' || strstr(path, "..")) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "path");
   gw_usb_status_t u;
   gw_usb_status(&u);
@@ -3543,6 +3628,23 @@ static esp_err_t files_handler(httpd_req_t *req) {
   if (!root) return httpd_resp_send_500(req);
   cJSON_AddStringToObject(root, "path", path);
   cJSON_AddStringToObject(root, "usb", u.state);
+  if (deep[0] == '1') {
+    deep_t d = {.groups = cJSON_AddArrayToObject(root, "groups")};
+    if (gw_usb_ready() && d.groups) {
+      char full[PL_URL_MAX + 8];
+      snprintf(full, sizeof(full), "%s%s", GW_USB_MOUNT, path);
+      deep_walk(full, "", 0, &d);
+      cJSON_AddNumberToObject(root, "songs", d.songs);
+      if (d.more) cJSON_AddBoolToObject(root, "more", true);
+    }
+    char *s = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!s) return httpd_resp_send_500(req);
+    httpd_resp_set_type(req, "application/json; charset=utf-8");
+    const esp_err_t r = httpd_resp_sendstr(req, s);
+    free(s);
+    return r;
+  }
   cJSON *arr = cJSON_AddArrayToObject(root, "entries");
   if (gw_usb_ready()) {
     char full[PL_URL_MAX + 8];
@@ -3600,6 +3702,236 @@ static esp_err_t files_handler(httpd_req_t *req) {
   free(s);
   return r;
 }
+
+/* ---- playlists of the page ----
+ * .m3u8 / .m3u files in /Playlists on the drive, so they stay with the
+ * music and other players read them too. GET /api/player/playlists lists
+ * them; ?file=<name.m3u8> gives one's entries. POST changes them:
+ * {cmd:"create"|"save"|"add"|"delete"|"rename", file, urls, to}. The page
+ * writes an entry as its path from the drive's root (/Music/a.flac). */
+
+#define PL_DIR "/Playlists"
+#define PL_LISTS_MAX 200
+
+static bool pl_file_ok(const char *f) {
+  const size_t n = f ? strlen(f) : 0;
+  if (n < 1 || n > 120 || f[0] == '.' || f[0] == ' ') return false;
+  for (const char *c = f; *c; ++c)
+    if ((unsigned char)*c < 0x20 || strchr("/\\:*?\"<>|", *c)) return false;
+  const char *dot = strrchr(f, '.');
+  return dot && dot != f && (strcasecmp(dot, ".m3u8") == 0 || strcasecmp(dot, ".m3u") == 0);
+}
+
+static void pl_path(char *out, size_t len, const char *file) {
+  snprintf(out, len, "%s%s/%s", GW_USB_MOUNT, PL_DIR, file);
+}
+
+static bool pl_exists(const char *file) {
+  char fp[PL_URL_MAX + 32];
+  struct stat st;
+  pl_path(fp, sizeof(fp), file);
+  return stat(fp, &st) == 0;
+}
+
+/* Entries of a playlist file: the lines that are not empty and not #. */
+static int pl_count(const char *fp, char *buf, size_t cap) {
+  FILE *f = fopen(fp, "rb");
+  if (!f) return -1;
+  const size_t got = fread(buf, 1, cap, f);
+  fclose(f);
+  int n = 0;
+  bool start = true, entry = false;
+  for (size_t i = 0; i < got; ++i) {
+    const char c = buf[i];
+    if (c == '\n' || c == '\r') {
+      n += entry;
+      start = true;
+      entry = false;
+    } else if (start && (c == ' ' || c == '\t')) {
+      /* leading blanks */
+    } else if (start) {
+      start = false;
+      entry = c != '#';
+    }
+  }
+  return n + entry;
+}
+
+/* Writes a playlist whole: to a .tmp first, then over the old one. */
+static esp_err_t pl_write(const char *file, char (*urls)[PL_URL_MAX], int n) {
+  char fp[PL_URL_MAX + 32], tmp[PL_URL_MAX + 40];
+  mkdir(GW_USB_MOUNT PL_DIR, 0777); /* there already: EEXIST */
+  pl_path(fp, sizeof(fp), file);
+  snprintf(tmp, sizeof(tmp), "%s.tmp", fp);
+  FILE *f = fopen(tmp, "wb");
+  if (!f) return ESP_FAIL;
+  bool ok = fputs("#EXTM3U\n", f) >= 0;
+  for (int i = 0; ok && i < n; ++i) {
+    const char *u = strncmp(urls[i], "usb:", 4) == 0 ? urls[i] + 4 : urls[i];
+    ok = fputs(u, f) >= 0 && fputc('\n', f) != EOF;
+  }
+  ok = fclose(f) == 0 && ok;
+  if (ok) {
+    unlink(fp);
+    ok = rename(tmp, fp) == 0;
+  }
+  if (!ok) unlink(tmp);
+  return ok ? ESP_OK : ESP_FAIL;
+}
+
+static int pl_cmp(const void *a, const void *b) {
+  return strcasecmp((const char *)a, (const char *)b);
+}
+
+static esp_err_t pl_send(httpd_req_t *req, cJSON *root) {
+  char *s = cJSON_PrintUnformatted(root);
+  cJSON_Delete(root);
+  if (!s) return httpd_resp_send_500(req);
+  httpd_resp_set_type(req, "application/json; charset=utf-8");
+  const esp_err_t r = httpd_resp_sendstr(req, s);
+  free(s);
+  return r;
+}
+
+static esp_err_t playlists_get_handler(httpd_req_t *req) {
+  char file[160] = "", q[PL_URL_MAX + 16];
+  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
+      httpd_query_key_value(q, "file", file, sizeof(file)) == ESP_OK)
+    url_decode(file);
+  gw_usb_status_t u;
+  gw_usb_status(&u);
+  cJSON *root = cJSON_CreateObject();
+  if (!root) return httpd_resp_send_500(req);
+  cJSON_AddStringToObject(root, "usb", u.state);
+  cJSON_AddNumberToObject(root, "max", PL_QUEUE_MAX);
+  if (!gw_usb_ready()) return pl_send(req, root);
+  if (file[0]) { /* one playlist's entries */
+    if (!pl_file_ok(file)) {
+      cJSON_Delete(root);
+      return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Not a playlist name");
+    }
+    char url[PL_URL_MAX];
+    snprintf(url, sizeof(url), "usb:%s/%s", PL_DIR, file);
+    char (*list)[PL_URL_MAX] = heap_caps_calloc(PL_QUEUE_MAX, PL_URL_MAX, MALLOC_CAP_SPIRAM);
+    bool *missing = heap_caps_calloc(PL_QUEUE_MAX, sizeof(bool), MALLOC_CAP_SPIRAM);
+    const int n = list && missing ? m3u_parse(url, list, missing, PL_QUEUE_MAX) : -1;
+    cJSON_AddStringToObject(root, "file", file);
+    if (n < 0) {
+      cJSON_AddStringToObject(root, "error", list && missing ? "No such playlist" : "Out of memory");
+    } else {
+      cJSON *arr = cJSON_AddArrayToObject(root, "entries");
+      for (int i = 0; arr && i < n; ++i) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "url", list[i]);
+        if (missing[i]) cJSON_AddBoolToObject(o, "missing", true);
+        cJSON_AddItemToArray(arr, o);
+      }
+    }
+    free(list);
+    free(missing);
+    return pl_send(req, root);
+  }
+  /* the list of playlists, by name */
+  cJSON *arr = cJSON_AddArrayToObject(root, "playlists");
+  char (*names)[128] = heap_caps_calloc(PL_LISTS_MAX, 128, MALLOC_CAP_SPIRAM);
+  char *buf = heap_caps_malloc(PL_M3U_MAX, MALLOC_CAP_SPIRAM);
+  DIR *dir = names && buf ? opendir(GW_USB_MOUNT PL_DIR) : NULL;
+  int n = 0;
+  if (dir) {
+    struct dirent *de;
+    while ((de = readdir(dir)) != NULL && n < PL_LISTS_MAX)
+      if (de->d_type != DT_DIR && pl_file_ok(de->d_name) && strlen(de->d_name) < 128)
+        strlcpy(names[n++], de->d_name, 128);
+    closedir(dir);
+    qsort(names, (size_t)n, 128, pl_cmp);
+  }
+  for (int i = 0; arr && i < n; ++i) {
+    char fp[PL_URL_MAX + 32];
+    pl_path(fp, sizeof(fp), names[i]);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "file", names[i]);
+    cJSON_AddNumberToObject(o, "count", pl_count(fp, buf, PL_M3U_MAX));
+    cJSON_AddItemToArray(arr, o);
+  }
+  free(names);
+  free(buf);
+  return pl_send(req, root);
+}
+
+static esp_err_t pl_fail(httpd_req_t *req, cJSON *j, const char *why) {
+  cJSON_Delete(j);
+  return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, why);
+}
+
+static esp_err_t playlists_post_handler(httpd_req_t *req) {
+  if (!web_admin_ok(req)) return ESP_OK;
+  enum { BODY_MAX = PL_QUEUE_MAX * PL_URL_MAX + 512 };
+  if (req->content_len > BODY_MAX) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Too long");
+  char *body = heap_caps_malloc((size_t)req->content_len + 1U, MALLOC_CAP_SPIRAM);
+  if (!body) return httpd_resp_send_500(req);
+  if (web_recv_json(req, body, (size_t)req->content_len + 1U) != ESP_OK) {
+    free(body);
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "No body");
+  }
+  cJSON *j = cJSON_Parse(body);
+  free(body);
+  if (!j) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Not JSON");
+  if (!gw_usb_ready()) return pl_fail(req, j, "No USB drive");
+  const cJSON *cmd = cJSON_GetObjectItem(j, "cmd"), *jf = cJSON_GetObjectItem(j, "file");
+  const cJSON *urls = cJSON_GetObjectItem(j, "urls"), *to = cJSON_GetObjectItem(j, "to");
+  if (!cJSON_IsString(cmd) || !cJSON_IsString(jf) || !pl_file_ok(jf->valuestring))
+    return pl_fail(req, j, "Not a playlist name");
+  const char *c = cmd->valuestring, *file = jf->valuestring;
+  char fp[PL_URL_MAX + 32];
+  pl_path(fp, sizeof(fp), file);
+  esp_err_t err = ESP_OK;
+  if (strcmp(c, "delete") == 0) {
+    if (unlink(fp) != 0) return pl_fail(req, j, "No such playlist");
+  } else if (strcmp(c, "rename") == 0) {
+    if (!cJSON_IsString(to) || !pl_file_ok(to->valuestring)) return pl_fail(req, j, "Not a playlist name");
+    if (strcasecmp(to->valuestring, file) != 0 && pl_exists(to->valuestring))
+      return pl_fail(req, j, "A playlist with that name exists");
+    char tp[PL_URL_MAX + 32];
+    pl_path(tp, sizeof(tp), to->valuestring);
+    if (rename(fp, tp) != 0) return pl_fail(req, j, "Not renamed");
+  } else if (strcmp(c, "create") == 0 || strcmp(c, "save") == 0 || strcmp(c, "add") == 0) {
+    const bool create = strcmp(c, "create") == 0, add = strcmp(c, "add") == 0;
+    if (create && pl_exists(file)) return pl_fail(req, j, "A playlist with that name exists");
+    const int m = cJSON_IsArray(urls) ? cJSON_GetArraySize(urls) : 0;
+    char (*list)[PL_URL_MAX] = heap_caps_calloc(PL_QUEUE_MAX, PL_URL_MAX, MALLOC_CAP_SPIRAM);
+    bool *missing = heap_caps_calloc(PL_QUEUE_MAX, sizeof(bool), MALLOC_CAP_SPIRAM);
+    if (!list || !missing) {
+      free(list);
+      free(missing);
+      return pl_fail(req, j, "Out of memory");
+    }
+    int n = 0;
+    if (add) { /* what is there, then the new ones */
+      char url[PL_URL_MAX];
+      snprintf(url, sizeof(url), "usb:%s/%s", PL_DIR, file);
+      n = m3u_parse(url, list, missing, PL_QUEUE_MAX);
+      if (n < 0) n = 0; /* a new one */
+    }
+    bool ok = n + m <= PL_QUEUE_MAX;
+    for (int i = 0; ok && i < m; ++i) {
+      const cJSON *e = cJSON_GetArrayItem(urls, i);
+      ok = cJSON_IsString(e) && url_ok(e->valuestring);
+      if (ok) strlcpy(list[n++], e->valuestring, PL_URL_MAX);
+    }
+    if (ok) err = pl_write(file, list, n);
+    free(list);
+    free(missing);
+    if (!ok) return pl_fail(req, j, n + m > PL_QUEUE_MAX ? "The playlist is full (500 songs)" : "Not a file the player takes");
+    if (err != ESP_OK) return pl_fail(req, j, "Not written to the drive");
+  } else {
+    return pl_fail(req, j, "Unknown command");
+  }
+  cJSON_Delete(j);
+  cJSON *root = cJSON_CreateObject();
+  if (!root) return httpd_resp_send_500(req);
+  cJSON_AddBoolToObject(root, "success", true);
+  return pl_send(req, root);
+}
 #endif
 
 /* The Speakers page's player controls (web/player.js). */
@@ -3633,6 +3965,8 @@ void gw_player_register_web(httpd_handle_t server) {
       {.uri = "/api/player/cover", .method = HTTP_GET, .handler = cover_handler},
 #if CONFIG_GATEWAY_USB_PLAYER_USB
       {.uri = "/api/player/files", .method = HTTP_GET, .handler = files_handler},
+      {.uri = "/api/player/playlists", .method = HTTP_GET, .handler = playlists_get_handler},
+      {.uri = "/api/player/playlists", .method = HTTP_POST, .handler = playlists_post_handler},
 #endif
   };
   for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); ++i) {

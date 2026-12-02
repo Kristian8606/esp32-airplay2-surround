@@ -187,7 +187,7 @@ Covers over 2 MB are not shown.
 **Playlists.** `.m3u` and `.m3u8`, read as UTF-8: `#` lines skipped,
 relative entries from the playlist's folder, `/path` from the drive's root,
 `\` to `/`, `file://` removed; missing files on the drive are left out.
-Up to 64 entries in the queue.
+Up to 500 entries in the queue.
 
 ## Tasks and memory
 

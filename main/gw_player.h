@@ -27,7 +27,7 @@ esp_err_t gw_player_play(const char *url, int volume_db);
 /* url: http://... or, with CONFIG_GATEWAY_USB_PLAYER_USB, usb:/folder/file
  * (the drive mounted at /usb). */
 
-/* A queue of up to 64 URLs from index start; same-format
+/* A queue of up to 500 URLs from index start; same-format
  * tracks follow each other gapless. add puts one more at the end (also
  * while it plays); next and prev (to the start of the track after 3 s)
  * and jump go to another track at once. */

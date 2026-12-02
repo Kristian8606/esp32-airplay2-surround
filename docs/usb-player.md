@@ -34,7 +34,11 @@ receiver.
   track without a click or a pause.
 - 📂 **A library on the page:** browse the stick's folders, play a whole
   folder, start from any song, add songs to the queue, see what comes next,
-  or play your **m3u playlists**.
+  or play your **m3u playlists**. **All songs** shows an artist's folder
+  with every song of its album folders at once, album by album.
+- 📝 **Your own playlists:** make them on the page, add a song, a folder or
+  a whole artist with **+**, drag the songs into order, play or shuffle.
+  They are kept on the stick (see **Playlists** below).
 - ⏯️ **All the controls:** seek, pause, next, previous and volume (shared
   with the web radio and kept over a restart), from the page or the
   hardware buttons on the Gateway.
@@ -50,7 +54,7 @@ receiver.
 |---|---|
 | FLAC, WAV, ALAC (`.m4a`) | lossless, bit for bit, 16 / 24-bit |
 | AAC (`.m4a`, `.aac`), MP3 | including VBR and gapless albums |
-| m3u / m3u8 playlists | from the stick or a web server |
+| m3u / m3u8 playlists | from the stick or a web server; up to 500 songs |
 | Mono, stereo, 5.1, 7.1 | 44.1 / 48 kHz, and hi-res 88.2 / 96 / 176.4 / 192 kHz |
 
 Not played: 32-bit and floating-point WAV, Ogg, Opus, WMA and DSD. A file
@@ -79,6 +83,38 @@ the player cannot play just shows a message, and the next song starts.
   The ESP32-P4 has a faster CPU and port for such files.
 - On the ESP32-P4 the player writes cover thumbnails to the stick, in the
   folder `.airplay-covers-v1` (up to 128 of them); delete it any time.
+
+**Folders and All songs**
+
+The **USB** tab shows one folder at a time. A folder with subfolders, such
+as an artist's folder with an album folder each, has a switch:
+**Folders** shows the folder as it is, **All songs** shows the songs of the
+folder and of its subfolders, down to 4 levels, album folder by album
+folder. Tap a song and everything from it on plays; **Play all** plays all
+of them, **Add to playlist** adds all of them. In the Folders view, **Play
+folder** plays the songs of that folder alone and **Play all with
+subfolders** the songs under it. One view and the queue take up to 500
+songs. The Gateway reads the folders when you open them; there is no
+library index to build.
+
+**Playlists**
+
+The **Playlists** tab lists your playlists with their number of songs;
+**+ New playlist** makes one. In a playlist: **Play**, **Shuffle**,
+**Rename** and **Delete** (the songs stay on the stick), tap a song to play
+from it, drag ⋮⋮ to move it, × to take it out. Every change is saved at
+once. To fill one, tap **+** on a song (**Add to Up next** or **Play now**,
+then your playlists and **+ New playlist…**), **Add to playlist** next to
+**Play folder** or **Play all**, or **Save as playlist** on the **Up next**
+tab.
+
+They are `.m3u8` files in the folder `Playlists` on the stick, one song a
+line, as its path from the stick's root (`/Bonnie Tyler/1983/Total Eclipse
+of the Heart.flac`), so a computer and other players read them too. A
+`.m3u` or `.m3u8` you put in that folder shows up as well. A playlist takes
+up to 500 songs. A song that is no longer on the stick stays in its
+playlist, marked *not on the drive*, and is skipped when it plays. The
+playlists live on the stick: another stick has its own.
 
 The player can also play files from a web server on your network, through
 the Gateway's `/api/player` (play, pause, seek, next, previous, queue,

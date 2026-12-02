@@ -46,6 +46,21 @@ const css = `
 .p-add{flex:none;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font-size:18px;width:38px;height:38px;cursor:pointer;padding:0;font-family:inherit}
 .p-add:hover{border-color:#fff}
 .p-tools{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.p-menu{display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:6px;margin:0 0 4px 52px}
+.p-tools .p-menu{margin:0;flex-basis:100%}
+.p-menu button{background:none;border:0;color:var(--text);text-align:left;padding:10px 12px;border-radius:8px;font-family:inherit;font-size:14px;cursor:pointer}
+.p-menu button:hover{background:rgba(255,255,255,.06)}
+.p-menu .lbl{font-size:11px;color:var(--muted);padding:8px 12px 2px;text-transform:uppercase;letter-spacing:1px}
+.p-menu .new{color:var(--accent)}
+.p-hd{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);font-size:20px;line-height:1;padding:8px 4px;letter-spacing:-3px}
+.p-row.drag{opacity:.7;box-shadow:0 0 0 2px var(--accent,#8b5cff);border-color:transparent;cursor:grabbing}
+.p-grp{display:flex;align-items:baseline;gap:8px;margin:12px 4px 0;font-size:13px;font-weight:600;color:var(--text);min-width:0}
+.p-grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-grp small{color:var(--muted);font-weight:400;white-space:nowrap}
+.p-seg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;overflow:hidden}
+.p-seg button{background:none;border:0;color:var(--muted);padding:9px 14px;font-family:inherit;font-size:13px;cursor:pointer}
+.p-seg button.on{background:var(--accent-soft,rgba(139,92,255,.16));color:var(--text)}
+.p-row .sub{display:block;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .p-ib svg{width:20px;height:20px;fill:currentColor}
 .np .p-art{width:230px;height:230px;border-radius:18px;font-size:26px;box-shadow:0 20px 44px rgba(0,0,0,.55)}
 .np .p-bar{display:flex;flex-direction:column}
@@ -118,7 +133,7 @@ const msg = el('div', 'r-msg'), path = el('div', 'p-path'), tools = el('div', 'p
 sheet.append(el('div', 'r-grip'), head, msg, path, tools, list);
 let tab = 'usb';
 try { tab = localStorage.getItem('playerTab') || 'usb'; } catch (e) {}
-[['usb', 'USB'], ['next', 'Up next']].forEach(([k, t]) => { const b = el('button', 'r-tab', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
+[['usb', 'USB'], ['lists', 'Playlists'], ['next', 'Up next']].forEach(([k, t]) => { const b = el('button', 'r-tab', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
 
 /* ---- state ---- */
 let cur = null, dir = '/', entries = [], speakers = [], dragging = false, seeking = false, pollT = null;
@@ -126,6 +141,9 @@ let cur = null, dir = '/', entries = [], speakers = [], dragging = false, seekin
 let qCache = [], qGen = -1;
 let lastKib = {}, lastT = 0, kbps = {};
 try { dir = localStorage.getItem('playerDir') || '/'; } catch (e) {}
+/* All songs: the folder's songs and its subfolders', by folder (deep=1) */
+let deepMode = false, deep = null;
+try { deepMode = localStorage.getItem('playerDeep') === '1'; } catch (e) {}
 const ROLE_IX = { mix: -1, L: 0, R: 1, C: 2, LFE: 3, Ls: 4, Rs: 5, Lrs: 6, Rrs: 7 };
 const ROLE_NAME = { mix: 'Mono mix', L: 'Left', R: 'Right', C: 'Centre', LFE: 'Subwoofer', Ls: 'Side L', Rs: 'Side R', Lrs: 'Rear L', Rrs: 'Rear R' };
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss; };
@@ -145,9 +163,52 @@ async function openDir(d) {
   try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return; }
   if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway.' : 'The USB drive: ' + r.usb)); return; }
   if (r.error && d !== '/') { openDir('/'); return; }
-  entries = r.entries || [];
-  drawPath(); drawTools(r.more); drawList();
+  entries = r.entries || []; deep = null;
+  drawPath();
+  if (deepMode && hasSub()) { drawTools(r.more); await loadDeep(d); return; }
+  drawTools(r.more); drawList();
 }
+const hasSub = () => entries.some(e => e.dir);
+async function loadDeep(d) {
+  list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the songs in the subfolders…'));
+  let r; try { r = await fetchJ('/api/player/files?deep=1&path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return null; }
+  if (tab !== 'usb' || dir !== d) return null;
+  deep = r;
+  if (deepMode) { drawTools(); drawDeep(); }
+  return r;
+}
+/* the urls of All songs, in order */
+const deepUrls = () => ((deep && deep.groups) || []).flatMap(g => g.songs.map(x => 'usb:' + join(g.dir ? join(dir, g.dir) : dir, x.name)));
+function drawDeep() {
+  list.textContent = '';
+  const gs = (deep && deep.groups) || [];
+  if (!gs.length) { list.appendChild(el('div', 'r-empty', 'No songs here or in the subfolders.')); return; }
+  const playing = cur && cur.active ? cur.url : '';
+  let k = 0;
+  gs.forEach(g => {
+    const h = el('div', 'p-grp'); h.append(el('span', '', g.dir || 'This folder'), el('small', '', g.songs.length === 1 ? '1 song' : g.songs.length + ' songs'));
+    list.appendChild(h);
+    g.songs.forEach(x => {
+      const i = k++, url = 'usb:' + join(g.dir ? join(dir, g.dir) : dir, x.name);
+      const r = el('div', 'p-row'); r.tabIndex = 0;
+      r.append(el('div', 'ic', (x.type || '·').toUpperCase().slice(0, 4)), el('div', 'nm', x.name));
+      const add = el('button', 'p-add', '+'); add.type = 'button'; add.title = 'Add to Up next or a playlist';
+      add.onclick = ev => { ev.stopPropagation(); addMenu(r, [url], url, true); };
+      r.append(add);
+      if (url === playing) r.classList.add('on');
+      r.onclick = () => playUrls(deepUrls(), i, x.name);
+      r.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); r.click(); } };
+      list.appendChild(r);
+    });
+  });
+}
+async function playUrls(urls, i, name) {
+  if (!urls.length) return;
+  setMsg((cur && cur.active ? 'Switching to ' : 'Starting ') + (name || baseName(urls[i])) + '…');
+  try { render(await post({ cmd: 'play', urls: urls.slice(i, i + QMAX), index: 0 })); close(); } catch (e) { setMsg(String(e.message || e), true); }
+  poll(500);
+}
+async function deepAll() { const r = deep || await loadDeep(dir); return r ? deepUrls() : []; }
 function drawPath() {
   path.textContent = '';
   if (tab !== 'usb') return;
@@ -167,12 +228,36 @@ const playable = () => entries.filter(e => !e.dir && e.play && !isList(e));
 function drawTools(more) {
   tools.textContent = '';
   if (tab !== 'usb') return;
-  const n = playable().length;
-  if (n) {
-    const b = el('button', 'btn', 'Play folder (' + n + ')'); b.type = 'button'; b.onclick = () => playFrom(0);
-    tools.appendChild(b);
+  const n = playable().length, sub = hasSub();
+  if (sub) { /* Folders or All songs */
+    const seg = el('div', 'p-seg');
+    [['Folders', false], ['All songs', true]].forEach(([t, v]) => {
+      const b = el('button', deepMode === v ? 'on' : '', t); b.type = 'button';
+      b.onclick = () => { if (deepMode === v) return; deepMode = v; try { localStorage.setItem('playerDeep', v ? '1' : '0'); } catch (e) {} drawTools(more); if (v) { if (deep) drawDeep(); else loadDeep(dir); } else drawList(); };
+      seg.appendChild(b);
+    });
+    tools.appendChild(seg);
   }
-  if (more) tools.appendChild(el('span', 'msg', 'The first 400 shown.'));
+  if (sub && deepMode) {
+    const c = deep ? deep.songs || 0 : null;
+    if (c !== 0) {
+      const b = el('button', 'btn', c ? 'Play all (' + c + (deep.more ? '+' : '') + ')' : 'Play all'); b.type = 'button';
+      b.onclick = async () => playUrls(await deepAll(), 0);
+      const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
+      a.onclick = async () => { const u = await deepAll(); if (u.length) addMenu(tools, u, 'all:' + dir, false); };
+      tools.append(b, a);
+    }
+    if (deep && deep.more) tools.appendChild(el('span', 'msg', 'The first ' + QMAX + ' songs.'));
+  } else {
+    if (n) {
+      const b = el('button', 'btn', 'Play folder (' + n + ')'); b.type = 'button'; b.onclick = () => playFrom(0);
+      const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
+      a.onclick = () => addMenu(tools, playable().map(e => 'usb:' + join(dir, e.name)), n + ' songs', false);
+      tools.append(b, a);
+    }
+    if (sub) { const b = el('button', 'btn sec', 'Play all with subfolders'); b.type = 'button'; b.onclick = async () => playUrls(await deepAll(), 0); tools.appendChild(b); }
+    if (more) tools.appendChild(el('span', 'msg', 'The first 400 shown.'));
+  }
   portTools();
 }
 /* ---- the USB port: the drive or the sound card (gw_uac.h) ---- */
@@ -215,8 +300,8 @@ function drawList() {
       r.onclick = () => playList(e.name);
     } else if (e.play) {
       r.append(el('small', '', sizeOf(e.size || 0)));
-      const add = el('button', 'p-add', '+'); add.type = 'button'; add.title = 'Add to Up next';
-      add.onclick = ev => { ev.stopPropagation(); addOne(e.name); };
+      const add = el('button', 'p-add', '+'); add.type = 'button'; add.title = 'Add to Up next or a playlist';
+      add.onclick = ev => { ev.stopPropagation(); addMenu(r, ['usb:' + join(dir, e.name)], e.name, true); };
       r.append(add);
       const url = 'usb:' + join(dir, e.name);
       if (url === playing) r.classList.add('on');
@@ -229,11 +314,11 @@ function drawList() {
     list.appendChild(r);
   });
 }
-/* The folder's playable files from the one tapped on (the queue takes 64). */
+/* The folder's playable files from the one tapped on (the queue takes 500). */
 async function playFrom(i) {
   const files = playable(); if (i < 0 || !files.length) return;
   const first = Math.max(0, Math.min(i, files.length - 1));
-  const urls = files.slice(first, first + 64).map(e => 'usb:' + join(dir, e.name));
+  const urls = files.slice(first, first + QMAX).map(e => 'usb:' + join(dir, e.name));
   setMsg((cur && cur.active ? 'Switching to ' : 'Starting ') + files[first].name + '…');
   try { render(await post({ cmd: 'play', urls, index: 0 })); close(); } catch (e) { setMsg(String(e.message || e), true); } /* the Gateway keeps the volume */
   poll(500);
@@ -244,12 +329,155 @@ async function playList(name) {
   catch (e) { setMsg('The playlist does not play: ' + String(e.message || e), true); }
   poll(500);
 }
-async function addOne(name) {
-  const url = 'usb:' + join(dir, name);
+async function addOne(url) {
+  const name = baseName(url);
   try {
-    if (cur && cur.active) { render(await post({ cmd: 'add', url })); setMsg('Added: ' + name); }
+    if (cur && cur.active) { render(await post({ cmd: 'add', url })); setMsg('Added to Up next: ' + name); }
     else { render(await post({ cmd: 'play', url })); close(); }
   } catch (e) { setMsg(String(e.message || e), true); }
+}
+
+/* ---- playlists: .m3u8 files in /Playlists on the drive (gw_player.c) ---- */
+const QMAX = 500;
+let plFiles = null, plOpen = null, plEntries = [], menuEl = null;
+const plName = f => (f || '').replace(/\.m3u8?$/i, '');
+const plPost = b => fetchJ('/api/player/playlists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+async function plLoad() { const r = await fetchJ('/api/player/playlists'); plFiles = r.playlists || []; return r; }
+/* A name from the user, as a file name; null when cancelled or not allowed. */
+function askName(t, def) {
+  const n = (prompt(t, def || '') || '').trim();
+  if (!n) return null;
+  if (/[\/\\:*?"<>|]/.test(n) || n.startsWith('.') || n.length > 100) { setMsg('A playlist name cannot have / \\ : * ? " < > | or start with a dot.', true); return null; }
+  return n + '.m3u8';
+}
+async function newPlaylist(urls) {
+  const file = askName('Name of the new playlist'); if (!file) return null;
+  try { await plPost({ cmd: 'create', file, urls: urls || [] }); await plLoad(); setMsg('Playlist ' + plName(file) + (urls && urls.length ? ': ' + urls.length + ' added' : ' made')); return file; }
+  catch (e) { setMsg(String(e.message || e), true); return null; }
+}
+/* The menu of a + : Up next, a playlist, or a new one. after: the row it
+ * opens under (or the tools row); one song plays at once when nothing plays. */
+async function addMenu(after, urls, what, one) {
+  if (menuEl) { const was = menuEl.dataset.for === what; menuEl.remove(); menuEl = null; if (was) return; }
+  const m = el('div', 'p-menu'); m.dataset.for = what; m.onclick = ev => ev.stopPropagation();
+  const item = (t, fn, cls) => { const b = el('button', cls || '', t); b.type = 'button'; b.onclick = async () => { m.remove(); menuEl = null; await fn(); }; m.appendChild(b); };
+  if (one) item(cur && cur.active ? 'Add to Up next' : 'Play now', () => addOne(urls[0]));
+  m.appendChild(el('div', 'lbl', 'Add to playlist'));
+  menuEl = m;
+  if (after.classList.contains('p-tools')) after.appendChild(m); else after.after(m);
+  try { if (!plFiles) await plLoad(); } catch (e) {}
+  (plFiles || []).forEach(p => item(plName(p.file), async () => {
+    try { await plPost({ cmd: 'add', file: p.file, urls }); p.count += urls.length; setMsg((urls.length > 1 ? urls.length + ' songs' : baseName(urls[0])) + ' added to ' + plName(p.file)); }
+    catch (e) { setMsg(String(e.message || e), true); }
+  }));
+  item('+ New playlist…', () => newPlaylist(urls), 'new');
+}
+function noDrive(r) {
+  list.appendChild(el('div', 'r-empty', r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway: the playlists are kept on it, in its Playlists folder.' : 'The USB drive: ' + r.usb));
+}
+async function drawPlaylists() {
+  plOpen = null; path.textContent = ''; tools.textContent = ''; list.textContent = '';
+  list.appendChild(el('div', 'r-empty', 'Reading the playlists…'));
+  let r; try { r = await plLoad(); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return; }
+  if (tab !== 'lists' || plOpen) return;
+  list.textContent = '';
+  if (r.usb !== 'ready') { noDrive(r); return; }
+  const b = el('button', 'btn', '+ New playlist'); b.type = 'button';
+  b.onclick = async () => { const f = await newPlaylist([]); if (f) openPlaylist(f); };
+  tools.appendChild(b);
+  if (!plFiles.length) { list.appendChild(el('div', 'r-empty', 'No playlists yet. Make one here, or add songs with + on the USB tab.')); return; }
+  plFiles.forEach(p => {
+    const r = el('div', 'p-row'); r.tabIndex = 0;
+    r.append(el('div', 'ic dir', 'LIST'), el('div', 'nm', plName(p.file)), el('small', '', p.count === 1 ? '1 song' : (p.count < 0 ? '?' : p.count) + ' songs'), el('span', 'go', '›'));
+    r.onclick = () => openPlaylist(p.file);
+    r.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); r.click(); } };
+    list.appendChild(r);
+  });
+}
+async function openPlaylist(file) {
+  plOpen = file; plEntries = [];
+  path.textContent = ''; tools.textContent = ''; list.textContent = '';
+  list.appendChild(el('div', 'r-empty', 'Reading ' + plName(file) + '…'));
+  let r; try { r = await fetchJ('/api/player/playlists?file=' + encodeURIComponent(file)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', String(e.message || e))); return; }
+  if (tab !== 'lists' || plOpen !== file) return;
+  if (r.usb !== 'ready') { list.textContent = ''; noDrive(r); return; }
+  if (r.error) { list.textContent = ''; list.appendChild(el('div', 'r-empty', r.error)); return; }
+  plEntries = r.entries || [];
+  drawPlaylist();
+}
+async function plSave() {
+  try { await plPost({ cmd: 'save', file: plOpen, urls: plEntries.map(e => e.url) }); plFiles = null; }
+  catch (e) { setMsg('Not saved: ' + String(e.message || e), true); }
+}
+async function plPlay(order) {
+  const urls = order.filter(e => !e.missing).map(e => e.url);
+  if (!urls.length) return;
+  setMsg('Starting ' + plName(plOpen) + '…');
+  try { render(await post({ cmd: 'play', urls: urls.slice(0, QMAX), index: 0 })); close(); } catch (e) { setMsg(String(e.message || e), true); }
+  poll(500);
+}
+function drawPlaylist() {
+  path.textContent = ''; tools.textContent = ''; list.textContent = '';
+  const file = plOpen;
+  const back = el('button', 'p-back', '‹ Back'); back.type = 'button'; back.onclick = drawPlaylists;
+  const top = el('button', '', 'Playlists'); top.type = 'button'; top.onclick = drawPlaylists;
+  path.append(back, top, el('span', '', '›'), el('button', 'cur', plName(file)));
+  const mk = (t, cls, fn) => { const b = el('button', cls, t); b.type = 'button'; b.onclick = fn; tools.appendChild(b); return b; };
+  const n = plEntries.length;
+  if (n) {
+    mk('Play', 'btn', () => plPlay(plEntries));
+    mk('Shuffle', 'btn sec', () => { const a = plEntries.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } plPlay(a); });
+  }
+  mk('Rename', 'btn sec', async () => {
+    const to = askName('New name of ' + plName(file), plName(file)); if (!to || to === file) return;
+    try { await plPost({ cmd: 'rename', file, to }); plOpen = to; plFiles = null; drawPlaylist(); setMsg('Renamed to ' + plName(to)); } catch (e) { setMsg(String(e.message || e), true); }
+  });
+  mk('Delete', 'btn sec', async () => {
+    if (!confirm('Delete the playlist ' + plName(file) + '? The songs stay on the drive.')) return;
+    try { await plPost({ cmd: 'delete', file }); setMsg('Deleted ' + plName(file)); drawPlaylists(); } catch (e) { setMsg(String(e.message || e), true); }
+  });
+  tools.appendChild(el('span', 'msg', n === 1 ? '1 song' : n + ' songs'));
+  if (!n) { list.appendChild(el('div', 'r-empty', 'Empty. Add songs with + on the USB tab.')); return; }
+  const playing = cur && cur.active ? cur.url : '';
+  plEntries.forEach((e, i) => {
+    const r = el('div', 'p-row'); r.dataset.i = i;
+    const hd = el('span', 'p-hd', '⋮⋮'); hd.title = 'Drag to move';
+    const nm = el('div', 'nm', baseName(e.url)); nm.appendChild(el('span', 'sub', e.missing ? 'not on the drive' : folderOf(e.url)));
+    const rm = el('button', 'p-add', '×'); rm.type = 'button'; rm.title = 'Remove from the playlist';
+    rm.onclick = ev => { ev.stopPropagation(); plEntries.splice(i, 1); drawPlaylist(); plSave(); };
+    r.append(hd, el('div', 'ic', String(i + 1)), nm, rm);
+    if (e.missing) r.classList.add('off');
+    else r.onclick = () => plPlay(plEntries.slice(i));
+    if (e.url === playing) r.classList.add('on');
+    hd.onclick = ev => ev.stopPropagation();
+    hd.onpointerdown = ev => dragRow(ev, r);
+    list.appendChild(r);
+  });
+}
+/* Moves a row with its handle (mouse and touch); the new order is saved. */
+function dragRow(ev, r) {
+  ev.preventDefault(); ev.stopPropagation();
+  /* on the document: moving the row would drop a capture on its handle */
+  const id = ev.pointerId;
+  r.classList.add('drag');
+  const move = e => {
+    if (e.pointerId !== id) return;
+    e.preventDefault();
+    const y = e.clientY, rows = [...list.children].filter(x => x !== r && x.dataset.i !== undefined);
+    const after = rows.find(x => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    if (after) list.insertBefore(r, after); else list.appendChild(r);
+    const lb = list.getBoundingClientRect(); /* scroll at the edges */
+    if (y < lb.top + 40) list.scrollTop -= 12; else if (y > lb.bottom - 40) list.scrollTop += 12;
+  };
+  const up = e => {
+    if (e.pointerId !== id) return;
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+    r.classList.remove('drag');
+    const order = [...list.children].filter(x => x.dataset.i !== undefined).map(x => +x.dataset.i);
+    if (order.some((k, i) => k !== i)) { plEntries = order.map(k => plEntries[k]); plSave(); }
+    drawPlaylist();
+  };
+  document.addEventListener('pointermove', move, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }
 
 /* ---- up next ---- */
@@ -257,6 +485,8 @@ function drawQueue() {
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   const q = (cur && cur.queue) || [];
   if (!q.length || !(cur && cur.active)) { list.appendChild(el('div', 'r-empty', 'Nothing plays. Pick a file or a folder on the USB tab.')); return; }
+  const sv = el('button', 'btn sec', 'Save as playlist'); sv.type = 'button'; sv.onclick = () => newPlaylist(q.slice());
+  tools.append(sv, el('span', 'msg', q.length === 1 ? '1 song' : q.length + ' songs'));
   q.forEach((u, k) => {
     const r = el('div', 'p-row'); r.tabIndex = 0;
     r.append(el('div', 'ic', String(k + 1)), el('div', 'nm', (u || '').split('/').pop()), el('small', '', folderOf(u)));
@@ -269,7 +499,8 @@ function show(k) {
   tab = k; try { localStorage.setItem('playerTab', k); } catch (e) {}
   [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
   setMsg(cur && cur.state === 'failed' && cur.message ? 'Last file: ' + cur.message : '', true);
-  if (k === 'usb') openDir(dir); else drawQueue();
+  if (menuEl) { menuEl.remove(); menuEl = null; }
+  if (k === 'usb') openDir(dir); else if (k === 'lists') { if (plOpen) openPlaylist(plOpen); else drawPlaylists(); } else drawQueue();
 }
 function open() { root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab); }
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
