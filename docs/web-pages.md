@@ -3,11 +3,14 @@
 [← Back to the README](../README.md)
 
 Everything is configured in the browser. Every page comes in two colour
-themes, **Warm** (the default) and **Violet**: the switch on the main page
-and on the speakers page changes them, and the browser remembers the
+themes, **Warm** (the default) and **Violet**: the switch on the settings
+page and on the speakers page changes them, and the browser remembers the
 choice.
 
-## Gateway: main page (`http://<gateway-ip>/`)
+## Gateway: settings (`http://<gateway-ip>/settings`)
+
+**⚙ Settings** at the top of the speakers page opens it. Before the Gateway
+is on Wi-Fi (the set-up access point), this page is also at `/`.
 
 | Card | What it does |
 |---|---|
@@ -15,13 +18,15 @@ choice.
 | **Playback** | play/pause, next, previous and volume of the current AirPlay sender |
 | **WiFi Network** | scan and change the network |
 | **Device Settings** | the AirPlay name the Apple TV shows |
-| **Firmware Update** | OTA update with a `.bin` file |
+| **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Gateway and its speakers are updated |
 | **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart |
 | **System Logs / WiFi Speedtest** | links to the pages below |
 
 The Gateway has no audio output, so it has no EQ or latency cards.
 
-## Gateway: speakers page (`/speakers`)
+## Gateway: speakers page (`http://<gateway-ip>/`)
+
+The Gateway's home page; `/speakers` opens it too.
 
 <a href="../images/speakers-page.png"><img src="../images/speakers-page.png" alt="Speakers page: an album from the USB stick in the Now playing card and the room map with the front pair playing" width="100%"></a>
 
@@ -65,6 +70,16 @@ Every speaker keeps its settings in its own flash and applies a change at
 once, also while playing. A warning shows when two speakers have the same
 role.
 
+**Firmware.** The panel under Room calibration updates the Gateway and its
+speakers ([Updates](install.md#6-updates)). Its title shows the state while
+it is closed (*All up to date*, *Updating Rear Left…*). The **Gateway** row
+shows the build it runs, with **Choose .bin** and **Update Gateway**; the
+**Speakers** row shows the speaker firmware the Gateway holds and the build
+of every speaker, with **Choose .bin** and **Update speakers**. A row takes
+only its own firmware: the page reads the chosen file and says when it
+belongs in the other row, is not a firmware of this project, or is the
+build already running.
+
 **Web radio.** The **Radio** button in the Now playing card opens the
 stations: **Favourites**, your **country** (the browser's own at first, any
 other to choose), **Search** and **URL** for any stream address. The station
@@ -89,7 +104,7 @@ sender that connects stops the radio. HLS streams are not supported yet.
 | **WiFi Network / Device Settings** | network, and the speaker's name shown on the Gateway's page |
 | **Output Latency** | delay of your hardware after the ESP (DAC, DSP), so all speakers stay in sync; *Measure* runs a wired loopback test, its chirp at the **Chirp level** (−24 dBFS by default, −40 to −12) |
 | **Amplifier** | only in a firmware built with the TAS5805M: which amplifier this speaker has, its state, level, BTL/PBTL and faults ([TAS5805M amplifier](tas5805m-amplifier.md#the-amplifier-card)) |
-| **Firmware Update / System** | OTA update, board status, restart |
+| **Firmware Update / System** | OTA update of this speaker alone, board status, restart |
 | **Audio EQ / System Logs / WiFi Speedtest** | links to the pages below |
 
 ## Speaker: Audio EQ page (`/eq`)

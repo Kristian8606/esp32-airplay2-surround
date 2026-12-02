@@ -47,6 +47,12 @@ esp_err_t web_audio_resume(httpd_req_t *req, const char *what);
 const char *web_role_name(void);
 /* Its own pages and APIs. */
 void web_role_register(httpd_handle_t server);
+/* The page at "/" while the device is on Wi-Fi (before that, "/" is the
+ * settings page with the Wi-Fi setup). The settings page is always at
+ * "/settings" too. */
+esp_err_t web_role_home(httpd_req_t *req);
+/* The settings page (index.html), for web_role_home(). */
+esp_err_t web_serve_settings(httpd_req_t *req);
 /* What feeds the audio engine (the Gateway's RTSP server, a speaker's link
  * to the Gateway), stopped before maintenance or OTA and started again. */
 esp_err_t web_role_source_stop(void);

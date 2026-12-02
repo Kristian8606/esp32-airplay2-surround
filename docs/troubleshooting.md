@@ -67,7 +67,7 @@
 | No sound at all after a Gateway update or restart | The Apple TV dropped the session: select the Gateway again as the audio output. |
 | The Apple TV sends stereo only | The track or app may only offer stereo (YouTube, some "Atmos" tracks); the speakers page shows the layout. |
 | Subwoofer silent with surround music | Normal: most music has no LFE. Try a film. |
-| Dropouts | Wi-Fi signal at that speaker and at the Gateway (`/speedtest`, RSSI on the main page). |
+| Dropouts | Wi-Fi signal at that speaker and at the Gateway (`/speedtest`, RSSI under **System** in the settings). |
 | One speaker early or late | Its **Delay** on `/speakers`; its **Output Latency** (DSP, external processors). |
 | The USB stick is not seen | The Library says *no drive*: the native USB port gets no 5 V (on many DevKitC boards a solder bridge, see [the USB stick](usb-player.md#usb-player-experimental)). *Not FAT32*: format it FAT32 with a Master Boot Record. |
 | A song from the stick stops every few seconds | `buffering: The file comes too slowly` in the Gateway log: on an ESP32-S3 a WAV 5.1 / 7.1 or a 7.1 at 24-bit is too heavy; convert it to FLAC (16-bit for 7.1), or use an ESP32-P4 Gateway. |

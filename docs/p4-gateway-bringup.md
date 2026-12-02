@@ -197,8 +197,8 @@ and installs it itself (`main/gw_c6_fw.c`):
   abort the P4.)
 - At most three tries per image, counted in NVS; a power-on or the reset
   pin starts the count again, the Gateway's own restarts do not.
-- The main page has an **Update** button for the C6 (`/api/c6`), shown only
-  on a P4 Gateway.
+- The settings page (`/settings`) has an **Update** button for the C6
+  (`/api/c6`), shown only on a P4 Gateway.
 - A power cut during the update is harmless: OTA writes the other partition
   and switches only at the end. The factory bootloader starts the new
   image.

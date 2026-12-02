@@ -536,6 +536,9 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
 
 const char *web_role_name(void) { return "speaker"; }
 
+/* A speaker's home page is its settings page. */
+esp_err_t web_role_home(httpd_req_t *req) { return web_serve_settings(req); }
+
 /* Before the audio engine is released, the link to the Gateway drops, so no
  * forwarded call reaches the released engine; it reconnects afterwards. */
 esp_err_t web_role_source_stop(void) { return spk_link_suspend(); }

@@ -212,11 +212,15 @@ speaker's log goes to its USB port, the Gateway's to its UART port, so
 
 Later versions are installed **over Wi-Fi**:
 
-- **Gateway:** on its main page, **Firmware Update** → choose
-  `build/airplay-gateway_<version>.bin` → **Upload Firmware**.
-- **Speakers, all at once:** on the Gateway's **speakers page**, panel
-  **Speaker firmware** → **Choose .bin** →
-  `speaker/build/airplay-speaker_<version>.bin` → **Upload**. The Gateway
+Both are in the **Firmware** panel of the Gateway's speakers page
+(`http://<gateway-ip>/`), each in its own row:
+
+- **Gateway:** row **Gateway** → **Choose .bin** →
+  `build/airplay-gateway_<version>.bin` → **Update Gateway**. The Gateway
+  restarts, which stops the music for a moment, and the page reloads when it
+  is back.
+- **Speakers, all at once:** row **Speakers** → **Choose .bin** →
+  `speaker/build/airplay-speaker_<version>.bin` → **Update speakers**. The Gateway
   keeps it in its otherwise unused `storage` partition (1.9 MB, 3 MB with
   [16 MB flash](#16-mb-flash), 3.9 MB on the ESP32-P4) and every
   speaker with another build installs it by itself: one at a time and right
@@ -234,8 +238,11 @@ Later versions are installed **over Wi-Fi**:
   Gateway (crashes at boot, no link) goes back to the previous one at its next
   restart (app rollback). The rollback needs the bootloader of v4.5.11 or
   later: flash every speaker once over USB (`idf.py flash` in `speaker/`).
-- **One speaker by hand:** its own main page, **Firmware Update**, as for the
-  Gateway.
+- **One speaker by hand:** its own page (`http://<speaker-ip>/`, or **Page**
+  on its tile), **Firmware Update** → choose the `.bin` → **Upload Firmware**.
+
+A Gateway older than v4.5.119 has no Firmware panel yet: update it once on
+its main page, **Firmware Update** → **Upload Firmware**.
 
 The web interface is part of the firmware and is updated with it.
 

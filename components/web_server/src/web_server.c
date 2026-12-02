@@ -66,8 +66,13 @@ static esp_err_t send_invalid_body(httpd_req_t *req) {
 
 /* ---- Pages ---- */
 
-static esp_err_t index_get(httpd_req_t *req) {
+esp_err_t web_serve_settings(httpd_req_t *req) {
   return web_serve_page(req, index_html_start, index_html_end);
+}
+
+/* Without Wi-Fi the set-up access point needs the settings page at "/". */
+static esp_err_t index_get(httpd_req_t *req) {
+  return wifi_is_connected() ? web_role_home(req) : web_serve_settings(req);
 }
 
 static esp_err_t logs_get(httpd_req_t *req) {
@@ -384,6 +389,7 @@ static esp_err_t not_found(httpd_req_t *req, httpd_err_code_t error) {
 
 static const httpd_uri_t SHARED_HANDLERS[] = {
     {.uri = "/", .method = HTTP_GET, .handler = index_get},
+    {.uri = "/settings", .method = HTTP_GET, .handler = web_serve_settings},
     {.uri = "/logs", .method = HTTP_GET, .handler = logs_get},
     {.uri = "/speedtest", .method = HTTP_GET, .handler = speedtest_page_get},
     {.uri = "/theme.css", .method = HTTP_GET, .handler = theme_css_get},
@@ -422,10 +428,10 @@ esp_err_t web_server_start(uint16_t port) {
   config.task_priority = 3;
   config.stack_size = 8192; /* internal RAM (default): handlers write flash */
 #if defined(CONFIG_AIRPLAY_ROLE_GATEWAY) && CONFIG_AIRPLAY_ROLE_GATEWAY
-  /* The P4 Gateway registers about 50 routes with AirPlay formats, OTA,
+  /* The P4 Gateway registers about 55 routes with AirPlay formats, OTA,
    * radio, USB playback, the REW mode, the C6 controls and the log
    * WebSocket enabled; some room for the next ones. */
-  config.max_uri_handlers = 56;
+  config.max_uri_handlers = 64;
 #else
   config.max_uri_handlers = 40;
 #endif

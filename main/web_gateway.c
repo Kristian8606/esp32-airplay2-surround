@@ -44,6 +44,9 @@ static esp_err_t speakers_page_handler(httpd_req_t *req) {
   return web_serve_page(req, web_speakers_start, web_speakers_end);
 }
 
+/* The speakers page is the Gateway's home page; /speakers keeps working. */
+esp_err_t web_role_home(httpd_req_t *req) { return speakers_page_handler(req); }
+
 static esp_err_t roomeq_page_handler(httpd_req_t *req) {
   return web_serve_page(req, web_roomeq_start, web_roomeq_end);
 }

@@ -527,7 +527,8 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
    opens by itself (or go to `http://192.168.4.1/`). Choose your network,
    enter the password, **Connect to WiFi**.
 2. **Name the boards.** Find each IP address in your router (or the serial
-   log), open `http://<board-ip>/` and set its name (**AirPlay Device Name**
+   log), open `http://<board-ip>/` (on the Gateway **⚙ Settings**, or
+   `http://<gateway-ip>/settings`) and set its name (**AirPlay Device Name**
    on the Gateway, **Speaker Name** on a speaker). The
    Gateway's name is what the Apple TV shows; clear speaker names
    (*Front Left*, *Centre*, …) make the speakers page easy to read.
@@ -535,8 +536,8 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
    network and shows up on the Gateway's speakers page; there is nothing to
    switch on.
 4. **Give every speaker its role.** Open the Gateway's page
-   `http://<gateway-ip>/speakers` (or **Open Speakers** on its main page),
-   pick a role, level and delay for each speaker, **Save**.
+   `http://<gateway-ip>/` (the speakers page), pick a role, level and delay
+   for each speaker, **Save**.
 5. **Choose the Gateway on the Apple TV.** Open Control Center, select the
    **AirPlay / audio output** icon and tick **only the Gateway**. The speakers
    are not listed there; they follow the Gateway.
