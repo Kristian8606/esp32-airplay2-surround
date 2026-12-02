@@ -35,23 +35,49 @@ needed on the S3 either. (The 10.14 format is only UAC1's.)
 
 ## Formats
 
-- **48 kHz only**, stereo, 24 bits (the default) and 16 bits as two
-  alternate settings of the interface. One rate means one session to the
-  speakers, never reopened for a rate change, and REW measures at 48 kHz.
-  44.1 kHz music is resampled by the computer (Core Audio and PipeWire do
-  that well; Windows in shared mode resamples in its mixer anyway).
-- **16 bits** stay for REW's Java drivers, which send 16 bits, and for
-  Linux programs writing straight to an ALSA `hw:` device, where the format
-  must match one offered.
-- **To the speakers** always ALAC 48 kHz / 24-bit, as a 48 kHz radio
-  stream.
+- **44.1 kHz / 16 bit only**, stereo: exactly the format of the realtime
+  AirPlay stream the speakers take over UDP (below), so the computer's
+  samples reach the speakers unchanged. One rate means one session to the
+  speakers, never reopened for a rate change, and REW measures at
+  44.1 kHz. 48 kHz sound (films) is resampled by the computer (Core Audio
+  and PipeWire do that well; Windows in shared mode resamples in its mixer
+  anyway).
+- **16 bits** also suit REW's Java drivers, which send 16 bits, and Linux
+  programs writing straight to an ALSA `hw:` device, where the format must
+  match one offered.
+- **To the speakers** a realtime AirPlay stream (type 96): ALAC
+  44.1 kHz / 16 bit in 352-sample frames over UDP, as an Apple sender's.
 - 96 kHz is not offered: at full speed it is at the limit, and it would
   only add Wi-Fi traffic.
 
-**The S3's USB FIFO.** The S3's controller has 256 words of FIFO RAM for
-every endpoint (`dcd_dwc2.c`). 24-bit stereo out (a 178-word RX FIFO) and a
-stereo microphone in (74 words) do not fit together; without the
-microphone, and on the P4 (1024 words), the output offers 24 and 16 bits.
+**24 bits.** An earlier version offered 48 kHz at 24 and 16 bits and sent a
+buffered stream over TCP (see the delay below). `GW_UAC_OUT_24` still builds
+the 24-bit setting; the sender keeps its top 16 bits. The S3's controller
+has 256 words of FIFO RAM for every endpoint (`dcd_dwc2.c`): 24-bit stereo
+out (a 178-word RX FIFO) and a stereo microphone in (74 words) do not fit
+together.
+
+## To the speakers: realtime over UDP
+
+`gw_uac_src.c` is a local realtime sender, as the web radio is a local
+buffered one. It does what RTSP does for an Apple sender's realtime stream
+(stream type, format, key, start, client control), then:
+
+- **Audio:** each ALAC frame, sealed as AirPlay does (ChaCha20-Poly1305),
+  goes as one RTP packet over loopback UDP to the Gateway's realtime relay
+  (`gw_rt_relay.c`), which copies it to every speaker.
+- **Sync (D7)** every second (every 0.25 s for the first 2 s): which sample
+  plays at which time on the Gateway's clock line, the line TIME carries
+  while the card holds the speakers (marked realtime, so the speakers'
+  realtime receivers take it). The playout latency is 0: the lead is in
+  the sync packets.
+- **Resends:** a speaker that misses a packet asks for it again (a NACK to
+  the Gateway's control port; the relay passes one request per range on).
+  The sender keeps its last 256 packets (2 s) and answers each from them.
+- A speaker that joins plays at once: realtime needs no FLUSH.
+
+lwIP's loopback queue holds 8 packets (`CONFIG_LWIP_LOOPBACK_MAX_PBUFS`), so
+a send that finds it full waits a tick (10 ms) and tries once more.
 
 ## Clock
 
@@ -62,20 +88,23 @@ feedback endpoint (TinyUSB's FIFO-count method, the FIFO kept at half)
 tells the computer the exact rate, so there is no resampling and no sample
 is dropped or repeated.
 
-## Delay: the 2 s lead
+## Delay: the 1 s lead
 
 USB audio arrives in real time, so the lead to the speakers is set at the
-start and is the card's delay: **2 s** (`UAC_LEAD_NS`), as long as AirPlay
-keeps for real-time audio. Under 0.5 s (`UAC_MIN_LEAD_NS`) the Gateway
-pauses and anchors again.
+start and is the card's delay: **1 s** (`UAC_LEAD_NS`). Should the sender
+fall under 0.5 s (`UAC_MIN_LEAD_NS`, samples lost from a full ring), it
+skips ahead to 1 s and every speaker leaves the same gap.
 
-Why not less: the Gateway's link to one speaker sometimes stalls for
-1.3–2.2 s on Wi-Fi while the other speakers keep getting audio. With a
-0.5 s lead a speaker ran dry (`pcm=0ms`) twice in two minutes; with 2 s one
-such stall left 51 ms to spare, and 1 s would not cover it. The relay also
-skips frames more than 0.5 s late (`GW_RELAY_LATE_SKIP_NS`), so a slow link
-catches up instead of crackling. The stall looks like lwIP's TCP resend
-timing, not the Gateway's sending; once it is fixed the lead can come down.
+Why UDP: the first version sent a buffered stream over TCP, and the
+Gateway's link to one speaker sometimes stopped for 1.3–2.2 s on Wi-Fi
+(lwIP's resend timeout) while the other speakers kept getting audio; with a
+faster TCP timer (`CONFIG_LWIP_TCP_TMR_INTERVAL` 100) still 0.4–1.3 s. That
+needed a 2 s lead; 1 s and 0.5 s ran a speaker dry (`pcm=0ms`). Over UDP a
+lost packet costs one request and its answer, and the packets after it do
+not wait for it. Measured on an ESP32-P4 with macOS and three speakers,
+about 10 minutes at 1 s: the speakers' buffer stayed at 790–1000 ms
+(`pcm=`), never empty; 48 NACKs, 114 packets sent again, none asked for
+too late, no skips.
 
 - **Music:** the delay does not matter.
 - **Video:** the picture runs ahead; players such as VLC and mpv have an

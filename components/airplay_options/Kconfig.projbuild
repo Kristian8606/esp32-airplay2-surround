@@ -906,7 +906,7 @@ menu "USB Player (experimental)"
         help
             The drive's USB port can instead be a USB sound card for a
             computer (Windows, Linux, macOS; docs/usb-audio-design.md): UAC2
-            at 48 kHz, stereo out to the speakers. The port is one or the other: the
+            at 44.1 kHz / 16 bit, stereo out to the speakers. The port is one or the other: the
             player page switches it and the Gateway restarts into it. The
             drive stays the default. On an S3 whose 5 V pad feeds the
             port, and on the Waveshare ESP32-P4-NANO, whose USB-A port always

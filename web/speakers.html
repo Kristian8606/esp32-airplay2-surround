@@ -443,7 +443,7 @@ function drawNp(){
   document.getElementById('np-kick').style.display='';document.getElementById('np-kick').textContent='Computer (USB)';
   document.getElementById('np-src-name').textContent='USB sound card';
   document.getElementById('np-air').style.display='none';
-  nf.textContent='48 kHz · '+(usbCard.out_bits||16)+' bit';
+  nf.textContent='44.1 kHz · '+(usbCard.out_bits||16)+' bit';
   nt.textContent='A computer plays to the speakers through the Gateway\'s USB port, '+(usbCard.lead_ms||0)+' ms ahead. AirPlay, Music or Radio takes the speakers over.';
   return;
  }

@@ -42,10 +42,9 @@
   ESP32-P4-NANO with the same speakers; another P4 board is **Custom** in
   `menuconfig`, with its own pins and C6 wiring
   ([P4 boards](install.md#p4-boards), [how the P4 Gateway works](p4-gateway-bringup.md)).
-- **USB sound card** (experimental): about 2 s behind, because the Gateway
-  buffers 2 s against short Wi-Fi stalls to the speakers; a shorter buffer
-  is being worked on. Stereo at 48 kHz, no microphone input; tested only on
-  an ESP32-P4 with macOS.
+- **USB sound card** (experimental): about 1 s behind, the time a speaker
+  has to ask again for a packet lost on Wi-Fi. Stereo at 44.1 kHz / 16 bit,
+  no microphone input; tested only on an ESP32-P4 with macOS.
 - **The stream key goes to the speakers unencrypted** on the control link
   (port 7100) of your own network. Anyone on that network could decrypt the
   audio the Gateway relays.

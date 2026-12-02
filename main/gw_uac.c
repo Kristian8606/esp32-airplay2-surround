@@ -125,7 +125,7 @@ enum { STR_LANG = 0, STR_MANUF, STR_PRODUCT, STR_SERIAL, STR_COUNT };
 #define IN_ALT_LEN                                                                     \
   (TUD_AUDIO20_DESC_STD_AS_LEN + TUD_AUDIO20_DESC_CS_AS_INT_LEN + TUD_AUDIO20_DESC_TYPE_I_FORMAT_LEN + \
    TUD_AUDIO20_DESC_STD_AS_ISO_EP_LEN + TUD_AUDIO20_DESC_CS_AS_ISO_EP_LEN)
-/* Output alternate settings: 24 then 16 bits on the P4, 16 on the S3. */
+/* Output alternate settings: 16 bits; with GW_UAC_OUT_24, 24 then 16. */
 #define OUT_ALTS (GW_UAC_OUT_24 ? 2 : 1)
 #define CONFIG_LEN                                                                     \
   (TUD_CONFIG_DESC_LEN + TUD_AUDIO20_DESC_IAD_LEN + TUD_AUDIO20_DESC_STD_AC_LEN +      \
@@ -219,7 +219,7 @@ static const tusb_desc_device_t k_device = {
     .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
     .idVendor = TINYUSB_ESPRESSIF_VID,
     .idProduct = 0x4A55,
-    .bcdDevice = 0x0102, /* 1.02: no microphone (hosts read the descriptors again) */
+    .bcdDevice = 0x0103, /* 1.03: 44.1 kHz / 16 bit (hosts read the descriptors again) */
     .iManufacturer = STR_MANUF,
     .iProduct = STR_PRODUCT,
     .iSerialNumber = STR_SERIAL,
@@ -425,7 +425,7 @@ bool tud_audio_set_req_entity_cb(uint8_t rhport, tusb_control_request_t const *r
 }
 
 /* ---- the Gateway's side ----
- * the output is taken at the Gateway's 48 kHz (esp_timer) and
+ * the output is taken at the card's rate on the Gateway's clock (esp_timer) and
  * dropped, so the feedback has a real consumer to follow; the input gets
  * silence, kept near half its FIFO. */
 
@@ -435,7 +435,7 @@ static void uac_task(void *arg) {
   bool out_run = false, out_was = false, in_was = false, quiet_logged = false;
   int64_t log_us = esp_timer_get_time();
   /* One clock for the sender, whether the computer's output is open or not:
-   * every tick hands over the frames due at the Gateway's 48 kHz, from the
+   * every tick hands over the frames due at the card's rate, from the
    * computer or as silence, so a closed or reopened output (a new track on
    * macOS) leaves no gap in the time the speakers play. */
   const int64_t t_base = log_us;
@@ -654,8 +654,8 @@ esp_err_t gw_uac_start(void) {
   taskENTER_CRITICAL(&s_mux);
   s_st.started = true;
   taskEXIT_CRITICAL(&s_mux);
-  ESP_LOGI(TAG, "USB sound card \"%s\": 48 kHz, out %s, %s", s_product, GW_UAC_OUT_24 ? "24/16 bits" : "16 bits",
-           GW_UAC_MIC ? "in 24/16 bits" : "no input");
+  ESP_LOGI(TAG, "USB sound card \"%s\": %u Hz, out %s, %s", s_product, (unsigned)GW_UAC_RATE_HZ,
+           GW_UAC_OUT_24 ? "24/16 bits" : "16 bits", GW_UAC_MIC ? "in 24/16 bits" : "no input");
   return ESP_OK;
 }
 

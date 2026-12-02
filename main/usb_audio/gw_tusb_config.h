@@ -9,8 +9,10 @@
 
 #define CFG_TUD_AUDIO 1
 
-/* One rate (docs/usb-audio-design.md, Formats). */
-#define GW_UAC_RATE_HZ 48000
+/* One rate (docs/usb-audio-design.md, Formats): 44.1 kHz, the rate of the
+ * realtime AirPlay stream the card's sound goes to the speakers in (UDP,
+ * ALAC 44.1 kHz / 16 bit, gw_uac_src.c). */
+#define GW_UAC_RATE_HZ 44100
 
 /* The microphone as the card's input (for REW over USB): off. On the
  * P4, with the input on, about 5 of the output's 8000 packets a second
@@ -18,16 +20,11 @@
  * every microframe also carried the input's packet. The card plays only. */
 #define GW_UAC_MIC 0
 
-/* The output's widest sample. The S3's USB controller has 256 words of FIFO
- * RAM for every endpoint (dcd_dwc2.c): 24-bit stereo out (294-byte packets,
- * a 178-word RX FIFO) and the stereo microphone in do not fit together, so
- * with the microphone the S3 plays 16 bits. Without it, and on the P4 (1024
- * words), the output offers 24 and 16. */
-#if CFG_TUD_MAX_SPEED == OPT_MODE_HIGH_SPEED || !GW_UAC_MIC
-#define GW_UAC_OUT_24 1
-#else
+/* The output's widest sample: 16 bits only, the realtime stream's depth, so
+ * the computer's samples reach the speakers unchanged. (24 bits would also
+ * fit on the P4, and on the S3 without the microphone: its USB controller
+ * has 256 words of FIFO RAM for every endpoint, dcd_dwc2.c.) */
 #define GW_UAC_OUT_24 0
-#endif
 
 /* The largest packet: a full-speed frame (1 ms) of the rate plus one sample,
  * as TUD_AUDIO_EP_SIZE() (usbd.h) computes it. A high-speed microframe

@@ -264,11 +264,10 @@ The bar at the top stays while the mode is on, also with the window closed.*
 - **Or the USB sound card** (experimental, tested on an ESP32-P4 with
   macOS): in the Gateway's Music library, **Use the port as a sound card**;
   the Gateway restarts into it, and the computer sees a USB sound card,
-  stereo at 48 kHz. The sound reaches the speakers about **2 s** late, as
-  through AirPlay: the Gateway buffers 2 s against short Wi-Fi stalls to the
-  speakers, and a shorter buffer is being worked on. REW still finds the
-  sweep in its recording. While it is a sound card the port takes no USB
-  drive.
+  stereo at 44.1 kHz / 16 bit. The sound reaches the speakers about
+  **1 s** late: the Gateway keeps 1 s so that a speaker can ask again for a
+  packet lost on Wi-Fi. REW still finds the sweep in its recording. While
+  it is a sound card the port takes no USB drive.
 - **REW → Preferences → Soundcard:** the output is the Gateway (or the
   default output, now the Gateway; with the USB sound card, its USB device);
   the input is your measurement microphone, with its calibration file in
@@ -279,7 +278,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
   only at a lower level.
 - **Level:** REW's usual sweep level is fine. If the window warns about
   clipping, turn the level down in REW or on the Mac.
-- **Timing reference:** none needed. AirPlay (or the USB sound card's 2 s
+- **Timing reference:** none needed. AirPlay (or the USB sound card's 1 s
   buffer) delays the sound, and REW finds the sweep in its recording.
 - **EQ in REW:** **Equaliser: Generic**, peaking filters and shelves at
   their default slope, at most 24 for an output. Then **Export filter

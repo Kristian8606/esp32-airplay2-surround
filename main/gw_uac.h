@@ -3,8 +3,8 @@
 /* The USB sound card (docs/usb-audio-design.md;
  * CONFIG_GATEWAY_USB_AUDIO). The drive's USB port is either the USB
  * player's drive (the default) or a UAC2 sound card for a computer, saved
- * in NVS; the Gateway restarts into the other. The card: 48 kHz, stereo out
- * (24 and 16 bits) with an asynchronous feedback endpoint, so the Gateway's
+ * in NVS; the Gateway restarts into the other. The card: 44.1 kHz, stereo
+ * out (16 bits) with an asynchronous feedback endpoint, so the Gateway's
  * clock sets the rate, with mute and volume; no input (GW_UAC_MIC,
  * usb_audio/gw_tusb_config.h). What the computer plays goes to the speakers
  * (gw_uac_src.h). */

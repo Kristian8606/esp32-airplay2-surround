@@ -57,10 +57,11 @@ system.
   with tags, covers and m3u playlists
   ([USB player](docs/usb-player.md#usb-player-experimental)).
 - 🧪 **USB sound card** (experimental): the Gateway's USB port becomes a sound
-  card for a computer, stereo at 48 kHz, and REW can measure through it. The
-  sound is **about 2 s behind**: the Gateway buffers 2 s against short Wi-Fi
-  stalls to the speakers, and a shorter buffer is being worked on. Tested
-  only on an ESP32-P4 with macOS; no microphone input yet. Connect the
+  card for a computer, stereo at 44.1 kHz / 16 bit, and REW can measure
+  through it. The sound is **about 1 s behind**: it goes to the speakers as
+  a realtime AirPlay stream over UDP, where a speaker asks again for a
+  packet lost on Wi-Fi, and 1 s leaves time for that. Tested only on an
+  ESP32-P4 with macOS; no microphone input yet. Connect the
   computer through a **USB power blocker** (a cable or adapter without
   VBUS): the Gateway boards join the port's 5 V to their own
   ([why](docs/usb-audio-design.md#power-a-usb-power-blocker)).
