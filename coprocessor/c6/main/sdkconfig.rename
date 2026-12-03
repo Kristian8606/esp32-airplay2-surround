@@ -1,0 +1,4 @@
+# Renamed when the Gateway became the Streamer (v4.5.124).
+# CONFIG_OLD_NAME CONFIG_NEW_NAME
+
+CONFIG_GW_C6_WAKEUP_GPIO    CONFIG_STREAMER_C6_WAKEUP_GPIO

@@ -1,4 +1,4 @@
-/* The Streamer's USB player on the Speakers page (gw_player.c serves this
+/* The Streamer's USB player on the Speakers page (strm_player.c serves this
  * file; docs/player-design.md). As the radio: a Music button in the
  * header while it does not play, a player bar above the Room while it plays
  * (what plays, what each speaker gets, play/pause/next/prev/seek, volume),
@@ -272,7 +272,7 @@ function drawTools(more) {
   }
   portTools();
 }
-/* ---- the USB port: the drive or the sound card (gw_uac.h) ---- */
+/* ---- the USB port: the drive or the sound card (strm_uac.h) ---- */
 function cardText() {
   const c = (cur && cur.usb && cur.usb.card) || {};
   return 'The USB port is the Streamer\'s sound card. ' + (c.connected
@@ -349,7 +349,7 @@ async function addOne(url) {
   } catch (e) { setMsg(String(e.message || e), true); }
 }
 
-/* ---- playlists: .m3u8 files in /Playlists on the drive (gw_player.c) ---- */
+/* ---- playlists: .m3u8 files in /Playlists on the drive (strm_player.c) ---- */
 const QMAX = 500;
 let plFiles = null, plOpen = null, plEntries = [], menuEl = null;
 const plName = f => (f || '').replace(/\.m3u8?$/i, '');

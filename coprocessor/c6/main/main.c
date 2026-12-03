@@ -20,7 +20,7 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 
-static const char *TAG = "gw_c6";
+static const char *TAG = "strm_c6";
 
 static void nvs_start(void) {
   esp_err_t err = nvs_flash_init();
@@ -45,15 +45,15 @@ void app_main(void) {
   }
   uint8_t features = 0;
   if (c6_clock_start() == ESP_OK) {
-    features |= GW_C6_FEAT_CLOCK;
+    features |= STRM_C6_FEAT_CLOCK;
     if (c6_pulse_start() == ESP_OK) {
-      features |= GW_C6_FEAT_PULSE;
+      features |= STRM_C6_FEAT_PULSE;
     }
     if (c6_tsf_start() == ESP_OK) {
-      features |= GW_C6_FEAT_TSF;
+      features |= STRM_C6_FEAT_TSF;
     }
     if (c6_ptp_start() == ESP_OK) {
-      features |= GW_C6_FEAT_PTP;
+      features |= STRM_C6_FEAT_PTP;
     }
   }
   c6_link_start(features); /* also without the clock: HELLO says what is off */

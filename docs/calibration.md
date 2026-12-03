@@ -81,11 +81,11 @@ How it measures:
   the room (full-range speakers above 200 Hz), the median of the chirps,
   with the quiet room's noise in the same band taken out. It is used only
   10 dB or more above that noise.
-- **Tested in a simulated room** (the real `gw_calib.c` on a computer, with
+- **Tested in a simulated room** (the real `strm_calib.c` on a computer, with
   noise, reflections, a 2-way crossover, a loose cable, a door slam and a
   clipping microphone): distances within 1 mm, trims within their 0.5 dB
   rounding, a reflection up to 12 dB louder than the direct sound ignored.
-- **Every round is in the log** (`gw_calib`): level played, chirps found,
+- **Every round is in the log** (`strm_calib`): level played, chirps found,
   travel time, level, dB above the noise, recording peak, match, and why
   the next round is louder or why it stops.
 

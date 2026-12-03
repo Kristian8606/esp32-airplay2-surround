@@ -21,5 +21,5 @@ made in one project and carried over by hand to the other one:
    own code) and refer to the original commit in the message.
 
 Code that only one project needs (for example, the Streamer's format
-limit and the artwork under `CONFIG_GATEWAY_AIRPLAY_ARTWORK` in
+limit and the artwork under `CONFIG_STREAMER_AIRPLAY_ARTWORK` in
 esp32-airplay2-surround) is not ported.

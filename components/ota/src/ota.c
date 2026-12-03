@@ -142,7 +142,7 @@ static esp_err_t ota_run(httpd_req_t *req)
     }
 
     /* An image for the chip this firmware runs on (the Streamer's own OTA;
-     * the speaker images it hands out are checked in main/gw_fw.c). */
+     * the speaker images it hands out are checked in main/strm_fw.c). */
     r = ota_image_check_head(buf, fill, (uint16_t)CONFIG_IDF_FIRMWARE_CHIP_ID,
                              running->project_name, sizeof(running->project_name), &info);
     if (r != OTA_IMAGE_OK) {

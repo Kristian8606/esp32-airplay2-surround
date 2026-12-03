@@ -2,7 +2,7 @@
 
 Why Room EQ measures and calculates as it does. How to use it is in
 [calibration.md](calibration.md); this is the reasoning behind it, for
-whoever changes the code (`web/roomeq.html`, `main/gw_calib.c`, the
+whoever changes the code (`web/roomeq.html`, `main/strm_calib.c`, the
 speaker's `cal_chirp.c`).
 
 The rule is **as REW does**: its sweep, its levels, its window, its
@@ -66,11 +66,11 @@ dBFS + 120. The boards' own microphones have their own sensitivity.
 ## Memory
 
 The recording is `int16` in PSRAM, 96 KB a second at 48 kHz, at most 30 s
-(`GW_CAL_RECORD_MAX_S`). A 256k sweep with 1 s of room tail, per driver:
+(`STRM_CAL_RECORD_MAX_S`). A 256k sweep with 1 s of room tail, per driver:
 one repeat about 13 s (1.25 MB), two about 26 s (2.5 MB). 512k with more
 repeats would not fit an S3 with 8 MB PSRAM, so 512k is limited. The radio
 and the USB player free the recording when they start
-(`gw_calib_release_recording`).
+(`strm_calib_release_recording`).
 
 ## Protocol
 

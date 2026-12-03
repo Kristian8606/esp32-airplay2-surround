@@ -25,13 +25,13 @@ static const char *TAG = "spk_update";
 #define SPK_UPDATE_TIMEOUT_S  10
 
 typedef struct {
-  uint32_t gateway_ip;
+  uint32_t streamer_ip;
   surround_fw_update_t m;
 } update_job_t;
 
 static volatile bool s_running;
 
-/* GET the image from the Streamer (gw_fw_serve(): a plain response with
+/* GET the image from the Streamer (strm_fw_serve(): a plain response with
  * Content-Length). Returns the socket with the headers read; the body bytes
  * that came with them are at *body, *body_len. -1 on failure. */
 static int http_get(const update_job_t *job, uint8_t *buf, uint8_t **body,
@@ -43,7 +43,7 @@ static int http_get(const update_job_t *job, uint8_t *buf, uint8_t **body,
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
   struct sockaddr_in a = {.sin_family = AF_INET,
                           .sin_port = htons(job->m.http_port),
-                          .sin_addr.s_addr = job->gateway_ip};
+                          .sin_addr.s_addr = job->streamer_ip};
   char ip[16];
   inet_ntoa_r(a.sin_addr, ip, sizeof(ip));
   char req[128];
@@ -160,14 +160,14 @@ static void update_task(void *arg) {
   vTaskDelete(NULL);
 }
 
-void spk_update_start(uint32_t gateway_ip, const surround_fw_update_t *m) {
+void spk_update_start(uint32_t streamer_ip, const surround_fw_update_t *m) {
   if (s_running) {
     AP_LOGI(TAG, "firmware update already running");
     return;
   }
   update_job_t *job = malloc(sizeof(*job));
   if (!job) return;
-  job->gateway_ip = gateway_ip;
+  job->streamer_ip = streamer_ip;
   job->m = *m;
   s_running = true;
   if (xTaskCreatePinnedToCore(update_task, "spk_update", SPK_UPDATE_STACK, job,

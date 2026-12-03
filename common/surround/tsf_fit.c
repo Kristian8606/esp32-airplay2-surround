@@ -26,12 +26,12 @@ void tsf_fit_reset(tsf_fit_t *fit) {
 /* The Wi-Fi radio is a co-processor (the P4 Streamer's C6): ESP-Hosted does not
  * carry the TSF. A sample is the local time of the C6's time pulse edge,
  * captured in hardware, and the TSF at that edge, from the C6
- * (main/gw_c6_time.c). Its quality comes from that path, so the read checks
+ * (main/strm_c6_time.c). Its quality comes from that path, so the read checks
  * below are the S3's only. */
-bool gw_c6_time_sample(int64_t *local_ns, int64_t *tsf_ns);
+bool strm_c6_time_sample(int64_t *local_ns, int64_t *tsf_ns);
 
 bool tsf_fit_read_sample(int64_t *local_ns, int64_t *tsf_ns) {
-  return gw_c6_time_sample(local_ns, tsf_ns);
+  return strm_c6_time_sample(local_ns, tsf_ns);
 }
 #else
 bool tsf_fit_read_sample(int64_t *local_ns, int64_t *tsf_ns) {

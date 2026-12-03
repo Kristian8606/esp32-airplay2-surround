@@ -42,7 +42,7 @@ bool airplay_set_session_active(bool active);
  * bits 9, 11, 14, 18, 19, 20, 30, 38, 40, 41, 46, 47 and 48 (bit 22 off).
  * The high ones announce AirPlay 2 pairing: 38 and 46 for the encrypted,
  * paired control channel, 48 for transient (PIN-less) pairing. */
-#if CONFIG_GATEWAY_AIRPLAY_ARTWORK
+#if CONFIG_STREAMER_AIRPLAY_ARTWORK
 /* Bit 50 requests AirPlay 2's Now Playing plist; bit 15 is classic cover art. */
 #define AIRPLAY_FEATURES_HI (0x1C340 | (1U << 18))
 #define AIRPLAY_ARTWORK_LO (1U << 15)
@@ -73,12 +73,12 @@ bool airplay_set_session_active(bool active);
 #if defined(CONFIG_AIRPLAY_MULTICHANNEL) && CONFIG_AIRPLAY_MULTICHANNEL
 #define AIRPLAY_SUPPORTED_5_1_BUFFER_STREAM \
   (AIRPLAY_SUPPORTED_STEREO_BUFFER_STREAM | AIRPLAY_FMT_AAC_LC_48000_5_1)
-#if defined(CONFIG_AIRPLAY_ROLE_GATEWAY) && CONFIG_AIRPLAY_ROLE_GATEWAY
+#if defined(CONFIG_AIRPLAY_ROLE_STREAMER) && CONFIG_AIRPLAY_ROLE_STREAMER
 /* Read the Streamer's saved limit when a new session negotiates a format. */
-uint64_t airplay_gateway_buffer_formats(void);
+uint64_t airplay_streamer_buffer_formats(void);
 /* Close the current sender's control connection. The RTSP listener stays open. */
-void airplay_gateway_disconnect_sender(void);
-#define AIRPLAY_SUPPORTED_BUFFER_STREAM (airplay_gateway_buffer_formats())
+void airplay_streamer_disconnect_sender(void);
+#define AIRPLAY_SUPPORTED_BUFFER_STREAM (airplay_streamer_buffer_formats())
 #else
 #define AIRPLAY_SUPPORTED_BUFFER_STREAM \
   (AIRPLAY_SUPPORTED_5_1_BUFFER_STREAM | AIRPLAY_FMT_AAC_LC_48000_7_1)

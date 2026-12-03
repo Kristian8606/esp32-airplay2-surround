@@ -41,7 +41,7 @@ controlled from its web page.*
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <a href="images/gateway-amp-problem.png"><img src="images/gateway-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a>
+      <a href="images/streamer-amp-problem.png"><img src="images/streamer-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a>
       <br><sub><b>An amplifier problem</b> on the Streamer: the speaker's tile turns red, says the speaker is silent and links to its Amplifier card</sub>
     </td>
   </tr>
@@ -125,7 +125,7 @@ controlled from its web page.*
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="images/homekit-gateway.jpg"><img src="images/homekit-gateway.jpg" alt="The Streamer in Apple Home with artwork, playback and volume controls" width="300"></a>
+      <a href="images/homekit-streamer.jpg"><img src="images/homekit-streamer.jpg" alt="The Streamer in Apple Home with artwork, playback and volume controls" width="300"></a>
       <br><sub><b>The whole system as one speaker</b> in Apple Home</sub>
     </td>
     <td align="center" width="50%">

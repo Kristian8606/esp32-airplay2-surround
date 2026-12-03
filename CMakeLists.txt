@@ -20,10 +20,10 @@ if(NOT AIRPLAY_PROJECT_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-
         "Invalid VERSION '${AIRPLAY_PROJECT_VERSION}'. Expected e.g. v2.0.0 or v2.0.1-beta1")
 endif()
 
-# The Streamer role comes from sdkconfig.defaults.gateway, on top of the
+# The Streamer role comes from sdkconfig.defaults.streamer, on top of the
 # settings shared with the speakers.
 if(NOT DEFINED SDKCONFIG_DEFAULTS)
-    set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;sdkconfig.defaults.gateway")
+    set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;sdkconfig.defaults.streamer")
 endif()
 # An ESP32-P4 Streamer: the board and chip revision chosen in menuconfig set
 # the ESP-IDF settings they need (console, chip revision, bootloader log).
@@ -53,9 +53,9 @@ include("${CMAKE_SOURCE_DIR}/common/cmake/flash_layout.cmake")
 # An ESP32-P4 Streamer: what common/cmake/p4_board.cmake set must have held;
 # a check, should a setting it does not know about get in the way. The board
 # is kept next to sdkconfig, so that the next run sees a change of board.
-if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)
+if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_STREAMER)
     foreach(airplay_board FIREBEETLE_P4 WAVESHARE_P4_NANO CUSTOM)
-        if(CONFIG_AIRPLAY_GW_BOARD_${airplay_board})
+        if(CONFIG_AIRPLAY_STREAMER_BOARD_${airplay_board})
             set(airplay_board_file "${SDKCONFIG}.board")
             set(airplay_board_was "")
             if(EXISTS "${airplay_board_file}")
@@ -77,7 +77,7 @@ if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)
             "before the partition table. In menuconfig set Bootloader config -> Bootloader log "
             "verbosity to Warning (keep the partition table offset: nvs starts at 0x9000).")
     endif()
-    if(CONFIG_AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO AND CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
+    if(CONFIG_AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO AND CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
         message(FATAL_ERROR "Waveshare ESP32-P4-NANO: its Type-C port is a UART, so with the console "
             "on USB-Serial/JTAG it shows nothing. In menuconfig set Component config -> ESP-STDIO -> "
             "Channel for console output to Default: UART0 (secondary: USB_SERIAL_JTAG).")

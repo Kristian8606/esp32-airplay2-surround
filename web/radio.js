@@ -1,4 +1,4 @@
-/* Web radio controls for the Speakers page (gw_radio.c serves this file).
+/* Web radio controls for the Speakers page (strm_radio.c serves this file).
  * Adds a Radio button to the header while the radio does not play, a player
  * bar above the Room while it plays, and a Stations panel. A station started
  * while AirPlay plays disconnects the AirPlay sender first. Station lists and search: Radio Browser

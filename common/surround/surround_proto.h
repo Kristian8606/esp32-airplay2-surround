@@ -12,7 +12,7 @@
  * Streamer -> speaker messages are the sound_engine.h calls RTSP makes on
  * the Streamer, with the same arguments; the speaker makes the same calls
  * locally. The audio stream travels on a separate TCP connection
- * (gw_relay.c connects to the port in START_RESULT), so a backlog of audio
+ * (strm_relay.c connects to the port in START_RESULT), so a backlog of audio
  * never delays a command. */
 
 #include <assert.h>
@@ -99,7 +99,7 @@ typedef enum {
   SURROUND_MSG_SET_PLAYING = 0x1a,
   SURROUND_MSG_SET_ANCHOR = 0x1b,
   SURROUND_MSG_SET_PLAYOUT_LATENCY = 0x1c,
-  /* Realtime (type 96) ALAC: the UDP packets go through gw_rt_relay.c. */
+  /* Realtime (type 96) ALAC: the UDP packets go through strm_rt_relay.c. */
   SURROUND_MSG_START_STREAM = 0x1d,      /* answered by START_RESULT */
   SURROUND_MSG_SET_CLIENT_CONTROL = 0x1e, /* NACKs go to the Streamer */
   SURROUND_MSG_REALTIME_FLUSH_TO_RTP = 0x1f,
@@ -115,12 +115,12 @@ typedef enum {
   SURROUND_MSG_TIME = 0x31,
   /* Streamer -> speaker: its own settings (Streamer web page) */
   SURROUND_MSG_SET_CONFIG = 0x32,
-  /* Streamer -> speaker: room calibration (gw_calib.c) */
+  /* Streamer -> speaker: room calibration (strm_calib.c) */
   SURROUND_MSG_CAL_PLAY = 0x33,
-  /* Streamer -> speaker: install the firmware the Streamer holds (gw_fw.c).
+  /* Streamer -> speaker: install the firmware the Streamer holds (strm_fw.c).
    * Type and layout are fixed for good (SURROUND_PROTO_FW_UPDATE). */
   SURROUND_MSG_FW_UPDATE = 0x34,
-  /* Streamer -> speaker: REW measuring mode (version 15, gw_rew.c) */
+  /* Streamer -> speaker: REW measuring mode (version 15, strm_rew.c) */
   SURROUND_MSG_SET_MEASURE = 0x35,
 } surround_msg_type_t;
 

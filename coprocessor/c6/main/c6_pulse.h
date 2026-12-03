@@ -6,7 +6,7 @@
  * every SURROUND_TIME_INTERVAL_MS, made in hardware only:
  *
  *   pulse GPTimer, alarm every half period, auto reload
- *     --ETM--> GPIO TOGGLE (CONFIG_GW_C6_WAKEUP_GPIO)
+ *     --ETM--> GPIO TOGGLE (CONFIG_STREAMER_C6_WAKEUP_GPIO)
  *     --ETM--> EN_ALARM of the same timer (the hardware disables the alarm
  *              when it fires; the driver would re-enable it in an interrupt)
  *

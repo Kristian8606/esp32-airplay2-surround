@@ -14,16 +14,16 @@
 /* Capacity advertised to the AirPlay type-103 sender. Speakers advertise
  * their 6 MiB FIFO. The Streamer takes its advertisement from Kconfig and
  * applies TCP backpressure based on the available space in its relay ring. */
-#ifdef CONFIG_AIRPLAY_GW_ADVERTISED_BUFFER_KIB
+#ifdef CONFIG_AIRPLAY_STREAMER_ADVERTISED_BUFFER_KIB
 #define AP2_BUFFERED_AUDIO_ADVERTISED_BYTES \
-  ((uint32_t)CONFIG_AIRPLAY_GW_ADVERTISED_BUFFER_KIB * 1024U)
+  ((uint32_t)CONFIG_AIRPLAY_STREAMER_ADVERTISED_BUFFER_KIB * 1024U)
 #else
 #define AP2_BUFFERED_AUDIO_ADVERTISED_BYTES (6U * 1024U * 1024U)
 #endif
 
 /* AirPlay 2 audio receiver: buffered AAC/ALAC plus realtime ALAC. Implemented
  * twice: the speaker's audio engine (speaker/main/audio/sound_engine.c) and
- * the Streamer's proxy that forwards each call to the speakers (gw_proxy.c). */
+ * the Streamer's proxy that forwards each call to the speakers (strm_proxy.c). */
 typedef struct {
   char codec[32];
   int sample_rate;

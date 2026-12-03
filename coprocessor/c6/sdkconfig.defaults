@@ -9,7 +9,7 @@ CONFIG_ESP_HOSTED_CP=y
 CONFIG_ESP_HOSTED_CP_FOR_MCU=y
 CONFIG_ESP_HOSTED_CP_RPC_V2=y
 CONFIG_ESP_HOSTED_CP_FEAT_WIFI=y
-# Messages to the P4 (1.7, common/gw_c6/gw_c6_proto.h).
+# Messages to the P4 (1.7, common/strm_c6/strm_c6_proto.h).
 CONFIG_ESP_HOSTED_CP_FEAT_PEER_DATA=y
 CONFIG_EH_TRANSPORT_CP_SDIO=y
 # Host power save off on this side too: the WAKEUP line (C6 GPIO2 -> P4

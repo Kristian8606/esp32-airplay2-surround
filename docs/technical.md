@@ -254,23 +254,23 @@ are listed in
 | Helpers | `components/helpers` | session events, bound sockets, captive DNS (`dns_server` in the log), under Apache-2.0; both firmwares |
 | Wi-Fi | `components/wifi` | station on a saved network, setup access point, host name (`wifi` in the log), under Apache-2.0; both firmwares |
 | Live log, firmware update | `components/log_stream`, `components/ota` | the log on `/logs`; update from a `.bin` upload (`ota` in the log), under Apache-2.0; both firmwares |
-| Web pages | `main/web_gateway.c`, `speaker/main/web_speaker.c`, `web/` | each firmware's own pages and APIs on top of the shared web server; `web/theme.css` holds the Warm and Violet colours of every page |
-| Streamer proxy | `main/gw_proxy.c` | implements the audio engine API on the Streamer and forwards each call (`FWD …` in the log) |
-| Speaker registry | `main/gw_speakers.c` | control link on port 7100 (`_apsurround._tcp`), late joins, settings, status, TIME messages, which speaker updates next |
-| Speaker firmware | `main/gw_fw.c`, `speaker/main/spk_update.c` | the image in the Streamer's `storage` partition (`gw_fw`); download, check and install on the speaker (`spk_update`) |
-| Buffered relay | `main/gw_relay.c` | reads the TCP audio stream into a buffer and copies it to every speaker; drops the old track at a FLUSH (`RELAY …`) |
-| Realtime relay | `main/gw_rt_relay.c` | copies UDP audio and sync packets, passes retransmit requests on (`RT RELAY …`) |
+| Web pages | `main/web_streamer.c`, `speaker/main/web_speaker.c`, `web/` | each firmware's own pages and APIs on top of the shared web server; `web/theme.css` holds the Warm and Violet colours of every page |
+| Streamer proxy | `main/strm_proxy.c` | implements the audio engine API on the Streamer and forwards each call (`FWD …` in the log) |
+| Speaker registry | `main/strm_speakers.c` | control link on port 7100 (`_apsurround._tcp`), late joins, settings, status, TIME messages, which speaker updates next |
+| Speaker firmware | `main/strm_fw.c`, `speaker/main/spk_update.c` | the image in the Streamer's `storage` partition (`strm_fw`); download, check and install on the speaker (`spk_update`) |
+| Buffered relay | `main/strm_relay.c` | reads the TCP audio stream into a buffer and copies it to every speaker; drops the old track at a FLUSH (`RELAY …`) |
+| Realtime relay | `main/strm_rt_relay.c` | copies UDP audio and sync packets, passes retransmit requests on (`RT RELAY …`) |
 | Apple clock | `components/apple_clock` | Streamer-only two-way PTP transport, RTT filtering, rate estimation and continuous published line (`apple_clock …`) |
-| Time distribution | `common/surround/tsf_fit.c`, `main/gw_speakers.c`, `speaker/main/spk_time.c` | TSF fits on both sides; maps the same Apple line into TIME and each speaker's local clock |
+| Time distribution | `common/surround/tsf_fit.c`, `main/strm_speakers.c`, `speaker/main/spk_time.c` | TSF fits on both sides; maps the same Apple line into TIME and each speaker's local clock |
 | Speaker clock state | `common/network/ptp_clock.c` | external TIME state, rate carry and conversions for the audio engine; no PTP receiver |
 | Speaker link | `speaker/main/spk_link.c` | finds the Streamer, runs every forwarded call locally (`CMD …`) |
 | Protocol | `common/surround/surround_proto.h` | message types and payloads, versioned |
 | Audio engine | `speaker/main/audio` | FIFO, FDK AAC / ALAC decode, PCM store, I2S playout and servo |
-| Room calibration and Room EQ | `main/gw_calib.c`, `main/gw_mic.c`, `common/surround/cal_chirp.c`, `web/roomeq.html` | microphone capture, chirp search and level / delay suggestions; the sweeps of Room EQ, whose response and filters the browser computes (`gw_calib` in the log); the speaker side plays the chirps and sweeps (`ROOM CAL …`) |
-| Web radio | `main/gw_radio.c`, `web/radio.js` | reads a station, decodes MP3 / AAC, encodes ALAC and sends it to the buffered relay like an Apple sender (`gw_radio` in the log); the stations panel and its Now playing card |
-| USB player | `main/gw_player*.c`, `main/gw_usb.c`, `web/player.js` | reads a file (USB drive or HTTP), decodes it on core 0, encodes one ALAC lane per speaker on core 1 and sends them to the buffered relay in lane mode (`gw_player`, `gw_usb` in the log); the Library and its Now playing card. The speakers take the lanes with **Player streams** (`common/surround/surround_player_formats.h`) |
+| Room calibration and Room EQ | `main/strm_calib.c`, `main/strm_mic.c`, `common/surround/cal_chirp.c`, `web/roomeq.html` | microphone capture, chirp search and level / delay suggestions; the sweeps of Room EQ, whose response and filters the browser computes (`strm_calib` in the log); the speaker side plays the chirps and sweeps (`ROOM CAL …`) |
+| Web radio | `main/strm_radio.c`, `web/radio.js` | reads a station, decodes MP3 / AAC, encodes ALAC and sends it to the buffered relay like an Apple sender (`strm_radio` in the log); the stations panel and its Now playing card |
+| USB player | `main/strm_player*.c`, `main/strm_usb.c`, `web/player.js` | reads a file (USB drive or HTTP), decodes it on core 0, encodes one ALAC lane per speaker on core 1 and sends them to the buffered relay in lane mode (`strm_player`, `strm_usb` in the log); the Library and its Now playing card. The speakers take the lanes with **Player streams** (`common/surround/surround_player_formats.h`) |
 | Speaker EQ | `speaker/main/audio/audio_eq.c`, `web/eq.html` | 24 biquads per output, mono or bi-amp with a Linkwitz-Riley crossover, delay and polarity per output |
-| AirPlay artwork (ESP32-P4) | `main/gw_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_GATEWAY_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
-| Local volume | `main/gw_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
-| USB covers (ESP32-P4) | `main/gw_cover_thumbnail.c`, `main/gw_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |
-| ESP32-C6 (ESP32-P4) | `coprocessor/c6/`, `main/gw_c6_fw.c`, `main/gw_c6_time.c`, `common/gw_c6/` | Wi-Fi through ESP-Hosted; the C6 firmware that sends the TSF and the PTP receive times, installed from the Streamer, and the P4 side that timestamps its pulse |
+| AirPlay artwork (ESP32-P4) | `main/strm_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_STREAMER_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
+| Local volume | `main/strm_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
+| USB covers (ESP32-P4) | `main/strm_cover_thumbnail.c`, `main/strm_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |
+| ESP32-C6 (ESP32-P4) | `coprocessor/c6/`, `main/strm_c6_fw.c`, `main/strm_c6_time.c`, `common/strm_c6/` | Wi-Fi through ESP-Hosted; the C6 firmware that sends the TSF and the PTP receive times, installed from the Streamer, and the P4 side that timestamps its pulse |

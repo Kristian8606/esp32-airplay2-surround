@@ -57,7 +57,7 @@ static_assert(sizeof(((sound_cipher_t *)0)->iv) ==
               "iv size");
 
 static bool s_stream_started; /* START_* done, no STOP yet */
-static uint32_t s_gateway_ip;  /* of the current link, network byte order */
+static uint32_t s_streamer_ip;  /* of the current link, network byte order */
 /* Web page requests (other tasks): drop the link and stay away, or report
  * changed settings to the Streamer. */
 static volatile bool s_suspend;
@@ -138,10 +138,10 @@ static bool first_ipv4(const mdns_ip_addr_t *a, uint32_t *ip) {
   return false;
 }
 
-static bool find_gateway(struct sockaddr_in *out) {
+static bool find_streamer(struct sockaddr_in *out) {
   memset(out, 0, sizeof(*out));
   out->sin_family = AF_INET;
-  const char *host = CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST;
+  const char *host = CONFIG_AIRPLAY_SURROUND_STREAMER_HOST;
   if (host[0]) {
     if (inet_pton(AF_INET, host, &out->sin_addr) != 1) {
       ESP_LOGE(TAG, "Streamer address '%s' is not an IPv4 address", host);
@@ -546,7 +546,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
       PAYLOAD(surround_client_control_t, m);
       AP_LOGI(TAG, "CMD set_client_control: NACKs to the Streamer port %u",
               (unsigned)m.port);
-      sound_engine_set_client_control(s_gateway_ip, m.port);
+      sound_engine_set_client_control(s_streamer_ip, m.port);
       break;
     }
     case SURROUND_MSG_REALTIME_FLUSH_TO_RTP: {
@@ -666,7 +666,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
         sound_engine_stop();
         stream_ended();
       }
-      spk_update_start(s_gateway_ip, &m);
+      spk_update_start(s_streamer_ip, &m);
       break;
     }
     case SURROUND_MSG_STOP:
@@ -826,7 +826,7 @@ static void link_task(void *arg) {
       continue;
     }
     struct sockaddr_in gw;
-    if (!find_gateway(&gw)) {
+    if (!find_streamer(&gw)) {
       AP_LOGI(TAG, "no Streamer found (%s.%s); retrying", SURROUND_MDNS_SERVICE,
               SURROUND_MDNS_PROTO);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
@@ -858,7 +858,7 @@ static void link_task(void *arg) {
 
     ESP_LOGI(TAG, "connected to Streamer %s:%u", ip,
              (unsigned)ntohs(gw.sin_port));
-    s_gateway_ip = gw.sin_addr.s_addr;
+    s_streamer_ip = gw.sin_addr.s_addr;
     s_idle = false;
     s_link_fd = fd;
     if (s_suspend) shutdown(fd, SHUT_RDWR); /* raced with spk_link_suspend() */

@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 #pragma once
-/* Messages to the P4 (1.7), format in common/gw_c6/gw_c6_proto.h.
+/* Messages to the P4 (1.7), format in common/strm_c6/strm_c6_proto.h.
  *
  * One task sends everything, so the order on the link is the order of events:
  *   - HELLO once before the first TICK, and again after every HELLO_REQ;
@@ -16,9 +16,9 @@
 #include <stdint.h>
 
 #include "esp_err.h"
-#include "gw_c6_proto.h"
+#include "strm_c6_proto.h"
 
-/* features: GW_C6_FEAT_* of the parts that started. Needs the parts it lists. */
+/* features: STRM_C6_FEAT_* of the parts that started. Needs the parts it lists. */
 esp_err_t c6_link_start(uint8_t features);
 
 /* Counters for the statistics (1.8). */

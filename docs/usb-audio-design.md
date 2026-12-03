@@ -1,7 +1,7 @@
 # USB sound card: design notes
 
 How the Streamer's USB sound card works and why, for whoever changes
-`main/gw_uac.c`, `main/gw_uac_src.c` and `main/usb_audio/gw_tusb_config.h`.
+`main/strm_uac.c`, `main/strm_uac_src.c` and `main/usb_audio/strm_tusb_config.h`.
 How to use it with REW is in [calibration.md](calibration.md#set-up-with-rew).
 
 The card is experimental: tested on an ESP32-P4 with macOS. Windows, Linux
@@ -21,7 +21,7 @@ switches. The speakers' protocol does not change.
 
 The card is TinyUSB's UAC2 audio class (`espressif/esp_tinyusb`, which
 carries TinyUSB 0.21) with our own descriptor, after TinyUSB's
-`uac2_speaker_fb` example. `main/usb_audio/gw_tusb_config.h` switches the
+`uac2_speaker_fb` example. `main/usb_audio/strm_tusb_config.h` switches the
 audio class on through `CFG_TUSB_CONFIG_FILE`.
 
 Espressif's ready `usb_device_uac` component is not used: it has one rate
@@ -51,7 +51,7 @@ needed on the S3 either. (The 10.14 format is only UAC1's.)
   only add Wi-Fi traffic.
 
 **24 bits.** An earlier version offered 48 kHz at 24 and 16 bits and sent a
-buffered stream over TCP (see the delay below). `GW_UAC_OUT_24` still builds
+buffered stream over TCP (see the delay below). `STRM_UAC_OUT_24` still builds
 the 24-bit setting; the sender keeps its top 16 bits. The S3's controller
 has 256 words of FIFO RAM for every endpoint (`dcd_dwc2.c`): 24-bit stereo
 out (a 178-word RX FIFO) and a stereo microphone in (74 words) do not fit
@@ -59,13 +59,13 @@ together.
 
 ## To the speakers: realtime over UDP
 
-`gw_uac_src.c` is a local realtime sender, as the web radio is a local
+`strm_uac_src.c` is a local realtime sender, as the web radio is a local
 buffered one. It does what RTSP does for an Apple sender's realtime stream
 (stream type, format, key, start, client control), then:
 
 - **Audio:** each ALAC frame, sealed as AirPlay does (ChaCha20-Poly1305),
   goes as one RTP packet over loopback UDP to the Streamer's realtime relay
-  (`gw_rt_relay.c`), which copies it to every speaker.
+  (`strm_rt_relay.c`), which copies it to every speaker.
 - **Sync (D7)** every second (every 0.25 s for the first 2 s): which sample
   plays at which time on the Streamer's clock line, the line TIME carries
   while the card holds the speakers (marked realtime, so the speakers'
@@ -82,7 +82,7 @@ a send that finds it full waits a tick (10 ms) and tries once more.
 ## Clock
 
 **The Streamer is the master.** The speakers already play by the Streamer's
-clock line when a local source plays (`gw_local_src_clock_line`), and the
+clock line when a local source plays (`strm_local_src_clock_line`), and the
 Streamer sends at the nominal rate by its crystal. The UAC2 asynchronous
 feedback endpoint (TinyUSB's FIFO-count method, the FIFO kept at half)
 tells the computer the exact rate, so there is no resampling and no sample
@@ -114,7 +114,7 @@ too late, no skips.
 
 ## No microphone input
 
-The card plays only (`GW_UAC_MIC 0`). With the Streamer's microphone as the
+The card plays only (`STRM_UAC_MIC 0`). With the Streamer's microphone as the
 card's input, the P4 lost about 5 of the output's 8000 packets a second
 (one packet's jump in a sine, a crackle), because every microframe also
 carried the input's packet. Moving TinyUSB to another core did not help,

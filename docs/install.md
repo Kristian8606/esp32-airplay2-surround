@@ -51,11 +51,17 @@ cd ~/esp32-airplay2-surround
 | menuconfig options of both | `components/airplay_options/` |
 
 Both use the shared settings in `sdkconfig.defaults`; the Streamer adds
-`sdkconfig.defaults.gateway`, and ESP-IDF adds `sdkconfig.defaults.esp32s3`
+`sdkconfig.defaults.streamer`, and ESP-IDF adds `sdkconfig.defaults.esp32s3`
 or `sdkconfig.defaults.esp32p4` for the chip. Each is an ordinary ESP-IDF
 project: go into its folder and run `idf.py` as usual. The speaker is its
 own project with its own `build/` and settings: it is always built for the
 ESP32-S3, whatever chip the Streamer was set to. No `set-target` is needed.
+
+An `sdkconfig` from before v4.5.124 has the old option names (`GATEWAY`,
+`AIRPLAY_GW_` …, when the Streamer was the Gateway). The next build renames
+them and keeps every value (`components/airplay_options/sdkconfig.rename`);
+ESP-IDF lists the old names once more at the end of `sdkconfig`, under
+*Deprecated options for backward compatibility*.
 The ESP32-C6
 firmware of the P4 board is in `coprocessor/c6/`; the Streamer carries a
 built copy and installs it on the C6 by itself.
@@ -125,7 +131,7 @@ idf.py -p /dev/cu.usbserial-0001 build flash monitor
 
 `set-target` applies `sdkconfig.defaults.<chip>` (for the P4: Wi-Fi through
 the C6, the board's pins, an 8 MiB relay buffer; see
-[how the P4 Streamer works](p4-gateway-bringup.md)). It starts the settings again from
+[how the P4 Streamer works](p4-streamer-bringup.md)). It starts the settings again from
 the defaults: what you changed in menuconfig is kept only in `sdkconfig.old`.
 Either chip builds into the same `build/` folder.
 

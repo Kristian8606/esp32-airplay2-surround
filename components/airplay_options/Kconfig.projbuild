@@ -1,12 +1,12 @@
 menu "Streamer board (ESP32-P4)"
-    visible if AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
+    visible if AIRPLAY_ROLE_STREAMER && IDF_TARGET_ESP32P4
     # First of this project's menus, right after Partition Table: an
     # ESP32-P4 Streamer picks its board and chip revision here once.
 
-    choice AIRPLAY_GATEWAY_BOARD
+    choice AIRPLAY_STREAMER_BOARD
         prompt "Board"
-        depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
-        default AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        depends on AIRPLAY_ROLE_STREAMER && IDF_TARGET_ESP32P4
+        default AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
         help
             The ESP32-P4 board the Streamer runs on. A listed board fixes the
             pins of what is on the board (the time pulse from the C6, the
@@ -19,13 +19,13 @@ menu "Streamer board (ESP32-P4)"
             chip revision, the bootloader log; common/cmake/p4_board.cmake).
             Custom keeps the console as set under Component config ->
             ESP-STDIO.
-        config AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        config AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
             bool "DFRobot FireBeetle 2 ESP32-P4 (DFR1172)"
             help
                 Wi-Fi through its ESP32-C6 (SDIO, the time pulse on GPIO6),
                 the PDM microphone on the board (CLK 12, DATA 9), the console
                 on the board's USB-C (USB-Serial/JTAG).
-        config AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        config AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
             bool "Waveshare ESP32-P4-NANO"
             help
                 Wi-Fi through its ESP32-C6-MINI-1, wired as on the FireBeetle
@@ -34,7 +34,7 @@ menu "Streamer board (ESP32-P4)"
                 MCLK 13, SCLK 12, LRCK 10, ASDOUT 11; I2C SDA 7, SCL 8). The
                 console is on the Type-C port, a UART (CH343). The Ethernet
                 port is not used yet.
-        config AIRPLAY_GW_BOARD_CUSTOM
+        config AIRPLAY_STREAMER_BOARD_CUSTOM
             bool "Custom"
             help
                 Any other ESP32-P4 board with an ESP32-C6 on SDIO. Every pin
@@ -44,8 +44,8 @@ menu "Streamer board (ESP32-P4)"
 
     choice AIRPLAY_P4_CHIP_REV
         prompt "Chip revision"
-        depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
-        default AIRPLAY_P4_REV_V1 if AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        depends on AIRPLAY_ROLE_STREAMER && IDF_TARGET_ESP32P4
+        default AIRPLAY_P4_REV_V1 if AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
         default AIRPLAY_P4_REV_V3
         help
             One build runs on one family only: v1.x and v3.x differ in
@@ -63,15 +63,15 @@ menu "Streamer board (ESP32-P4)"
                 not fit the 24 KiB before the partition table.
     endchoice
 
-    config AIRPLAY_GW_TIME_PULSE_GPIO
-        int "Time pulse from the C6 (P4 GPIO)" if AIRPLAY_GW_BOARD_CUSTOM
+    config AIRPLAY_STREAMER_TIME_PULSE_GPIO
+        int "Time pulse from the C6 (P4 GPIO)" if AIRPLAY_STREAMER_BOARD_CUSTOM
         default 6
         range 0 SOC_GPIO_IN_RANGE_MAX
-        depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
+        depends on AIRPLAY_ROLE_STREAMER && IDF_TARGET_ESP32P4
         help
             The line on which the C6 co-processor sends its time pulse
             (the WAKEUP line of ESP-Hosted; 6 on the FireBeetle 2 and the
-            Waveshare ESP32-P4-NANO). The C6 side is GW_C6_WAKEUP_GPIO of
+            Waveshare ESP32-P4-NANO). The C6 side is STREAMER_C6_WAKEUP_GPIO of
             the C6 firmware (coprocessor/c6, default 2); a board that uses
             another C6 pin needs that firmware rebuilt
             (coprocessor/c6/update_prebuilt.sh).
@@ -83,7 +83,7 @@ menu "Surround Build Role"
         default AIRPLAY_ROLE_SPEAKER
         help
             Set by the project folder, leave it: the repository folder
-            builds the Streamer (sdkconfig.defaults.gateway), speaker/ the
+            builds the Streamer (sdkconfig.defaults.streamer), speaker/ the
             speakers.
             Streamer: the AirPlay receiver the Apple TV plays to (mDNS,
             pairing, RTSP, PTP), without a decoder or I2S output; a proxy
@@ -93,24 +93,24 @@ menu "Surround Build Role"
             not an AirPlay receiver of its own.
         config AIRPLAY_ROLE_SPEAKER
             bool "Speaker (follows the Streamer, I2S output)"
-        config AIRPLAY_ROLE_GATEWAY
+        config AIRPLAY_ROLE_STREAMER
             bool "Streamer (AirPlay front end, no audio output)"
     endchoice
 
     # The size of the Streamer relay ring and the capacity advertised in
     # AirPlay SETUP can be varied independently during buffering tests.
-    config AIRPLAY_GW_RELAY_RING_KIB
+    config AIRPLAY_STREAMER_RELAY_RING_KIB
         int
-        depends on AIRPLAY_ROLE_GATEWAY
+        depends on AIRPLAY_ROLE_STREAMER
         default 8192 if IDF_TARGET_ESP32P4
         default 4096
-    config AIRPLAY_GW_ADVERTISED_BUFFER_KIB
+    config AIRPLAY_STREAMER_ADVERTISED_BUFFER_KIB
         int
-        depends on AIRPLAY_ROLE_GATEWAY
+        depends on AIRPLAY_ROLE_STREAMER
         default 8192 if IDF_TARGET_ESP32P4
         default 6144
 
-    config AIRPLAY_SURROUND_GATEWAY_HOST
+    config AIRPLAY_SURROUND_STREAMER_HOST
         string "Streamer IPv4 address (empty = find it by mDNS)"
         default ""
         depends on AIRPLAY_ROLE_SPEAKER
@@ -148,7 +148,7 @@ menu "Surround Build Role"
     config AIRPLAY_SURROUND_CAL_MIC
         bool "Room calibration microphone on the Streamer"
         default y
-        depends on AIRPLAY_ROLE_GATEWAY
+        depends on AIRPLAY_ROLE_STREAMER
         help
             A microphone on the Streamer, placed at the listening seat,
             measures every speaker's travel time and level from test chirps
@@ -162,8 +162,8 @@ menu "Surround Build Role"
     choice AIRPLAY_SURROUND_CAL_MIC_TYPE
         prompt "Calibration microphone type"
         depends on AIRPLAY_SURROUND_CAL_MIC
-        default AIRPLAY_SURROUND_CAL_MIC_PDM if AIRPLAY_GW_BOARD_FIREBEETLE_P4
-        default AIRPLAY_SURROUND_CAL_MIC_ES8311 if AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default AIRPLAY_SURROUND_CAL_MIC_PDM if AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
+        default AIRPLAY_SURROUND_CAL_MIC_ES8311 if AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default AIRPLAY_SURROUND_CAL_MIC_INMP441
         config AIRPLAY_SURROUND_CAL_MIC_INMP441
             bool "INMP441 on I2S (SCK, WS, SD)"
@@ -197,49 +197,49 @@ menu "Surround Build Role"
             ES8311 microphone selects it. Leave it to that.
 
     config AIRPLAY_SURROUND_CAL_MIC_PDM_CLK_GPIO
-        int "PDM microphone CLK GPIO" if !AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        int "PDM microphone CLK GPIO" if !AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
         default 12
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_PDM
 
     config AIRPLAY_SURROUND_CAL_MIC_PDM_DATA_GPIO
-        int "PDM microphone DATA GPIO" if !AIRPLAY_GW_BOARD_FIREBEETLE_P4
+        int "PDM microphone DATA GPIO" if !AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4
         default 9
         range 0 SOC_GPIO_IN_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_PDM
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_MCLK_GPIO
-        int "ES8311 MCLK GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 MCLK GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 13
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_SCLK_GPIO
-        int "ES8311 SCLK (bit clock) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 SCLK (bit clock) GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 12
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_LRCK_GPIO
-        int "ES8311 LRCK (word clock) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 LRCK (word clock) GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 10
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_ASDOUT_GPIO
-        int "ES8311 ASDOUT (the codec's ADC data) GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 ASDOUT (the codec's ADC data) GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 11
         range 0 SOC_GPIO_IN_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_SDA_GPIO
-        int "ES8311 I2C SDA GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 I2C SDA GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 7
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
 
     config AIRPLAY_SURROUND_CAL_MIC_ES8311_SCL_GPIO
-        int "ES8311 I2C SCL GPIO" if !AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        int "ES8311 I2C SCL GPIO" if !AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default 8
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_SURROUND_CAL_MIC_ES8311
@@ -303,7 +303,7 @@ menu "AirPlay Receiver"
 
     config AIRPLAY_HOMEKIT
         bool "HomeKit: allow adding the Streamer speaker to Home"
-        depends on AIRPLAY_ROLE_GATEWAY
+        depends on AIRPLAY_ROLE_STREAMER
         default y
         help
             Present the whole surround system as one AirPlay speaker in Apple
@@ -336,16 +336,16 @@ menu "AirPlay Receiver"
 
     config ENABLE_AIRPLAY_ARTWORK
         bool "Advertise artwork support"
-        default y if AIRPLAY_ROLE_GATEWAY
+        default y if AIRPLAY_ROLE_STREAMER
         default n
 
     # The Streamer keeps the picture the sender sends (up to 2 MB) and shows
     # it on the Now playing card. ESP32-P4 only: on the S3 that memory is
     # needed next to the relay buffer, so the S3 drops the picture as before.
-    config GATEWAY_AIRPLAY_ARTWORK
+    config STREAMER_AIRPLAY_ARTWORK
         bool
         default y
-        depends on ENABLE_AIRPLAY_ARTWORK && AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
+        depends on ENABLE_AIRPLAY_ARTWORK && AIRPLAY_ROLE_STREAMER && IDF_TARGET_ESP32P4
 
     menu "Hardware playback buttons"
         config AIRPLAY_HARDWARE_BUTTONS
@@ -785,7 +785,7 @@ endmenu
 menu "RGB Audio/VU LED"
     config ENABLE_RGB_AUDIO_LED
         bool "Enable WS2812 RGB audio/VU LED"
-        default n if AIRPLAY_GW_BOARD_FIREBEETLE_P4 || AIRPLAY_GW_BOARD_WAVESHARE_P4_NANO
+        default n if AIRPLAY_STREAMER_BOARD_FIREBEETLE_P4 || AIRPLAY_STREAMER_BOARD_WAVESHARE_P4_NANO
         default y
         help
             One WS2812 RGB LED shows the AirPlay state and, while playing, a
@@ -864,9 +864,9 @@ menu "USB Player (experimental)"
             radio streams are untouched. Off: those SSRCs are skipped as
             unknown, as today.
 
-    config GATEWAY_USB_PLAYER
+    config STREAMER_USB_PLAYER
         bool "Streamer player (FLAC, WAV, ALAC, AAC, MP3 over HTTP)"
-        depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS
+        depends on AIRPLAY_ROLE_STREAMER && AIRPLAY_SURROUND_PLAYER_STREAMS
         default y
         help
             The Streamer plays music files of its own (FLAC, WAV, ALAC,
@@ -877,10 +877,10 @@ menu "USB Player (experimental)"
             player bar and GET/POST /api/player control it. The speakers
             need Player streams. Experimental; on by default.
 
-    config GATEWAY_USB_PLAYER_USB
+    config STREAMER_USB_PLAYER_USB
         bool "Streamer player: a USB drive"
-        depends on GATEWAY_USB_PLAYER && (IDF_TARGET_ESP32P4 || (!ESP_CONSOLE_USB_SERIAL_JTAG && !ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG))
-        select GATEWAY_USB_PLAYER_USB_COMPONENTS
+        depends on STREAMER_USB_PLAYER && (IDF_TARGET_ESP32P4 || (!ESP_CONSOLE_USB_SERIAL_JTAG && !ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG))
+        select STREAMER_USB_PLAYER_USB_COMPONENTS
         default y
         help
             Mount a FAT32 drive at /usb and play files from it. On the P4
@@ -889,7 +889,7 @@ menu "USB Player (experimental)"
             The drive needs 5 V. Set FAT Filesystem support -> API character
             encoding to UTF-8 for UTF-8 names.
 
-    config GATEWAY_USB_PLAYER_USB_COMPONENTS
+    config STREAMER_USB_PLAYER_USB_COMPONENTS
         bool "Fetch the USB host components (the USB drive turns this on)"
         default n
         help
@@ -898,10 +898,10 @@ menu "USB Player (experimental)"
             options that are always in sdkconfig, so this one has a prompt;
             "Streamer player: a USB drive" selects it. Leave it to that.
 
-    config GATEWAY_USB_AUDIO
+    config STREAMER_USB_AUDIO
         bool "USB sound card (the USB port switched on the player page)"
-        depends on GATEWAY_USB_PLAYER_USB
-        select GATEWAY_USB_AUDIO_COMPONENTS
+        depends on STREAMER_USB_PLAYER_USB
+        select STREAMER_USB_AUDIO_COMPONENTS
         default y
         help
             The drive's USB port can instead be a USB sound card for a
@@ -913,7 +913,7 @@ menu "USB Player (experimental)"
             gives 5 V, connect the computer through a USB power blocker (a
             cable or adapter without VBUS).
 
-    config GATEWAY_USB_AUDIO_COMPONENTS
+    config STREAMER_USB_AUDIO_COMPONENTS
         bool "Fetch TinyUSB (the USB sound card turns this on)"
         default n
         help
@@ -922,9 +922,9 @@ menu "USB Player (experimental)"
             a prompt because the component manager reads only options that
             are always in sdkconfig; "USB sound card" selects it.
 
-    config GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
+    config STREAMER_PLAYER_TEST_RADIO_ONE_CHANNEL
         bool "Test: the web radio sends one channel to all speakers"
-        depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS
+        depends on AIRPLAY_ROLE_STREAMER && AIRPLAY_SURROUND_PLAYER_STREAMS
         default n
         help
             Test only. Instead of stereo ALAC the web radio sends
@@ -935,9 +935,9 @@ menu "USB Player (experimental)"
             silent as with any stereo source. Needs speakers built with
             AIRPLAY_SURROUND_PLAYER_STREAMS. Leave off.
 
-    config GATEWAY_PLAYER_TEST_RADIO_LANES
+    config STREAMER_PLAYER_TEST_RADIO_LANES
         bool "Test: the web radio sends one lane per speaker role"
-        depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS && !GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
+        depends on AIRPLAY_ROLE_STREAMER && AIRPLAY_SURROUND_PLAYER_STREAMS && !STREAMER_PLAYER_TEST_RADIO_ONE_CHANNEL
         default n
         help
             Test only. The web radio goes out in the relay's lane
@@ -947,9 +947,9 @@ menu "USB Player (experimental)"
             mix speaker. Each speaker gets only its own lane. Needs speakers
             built with AIRPLAY_SURROUND_PLAYER_STREAMS. Leave off.
 
-    config GATEWAY_PLAYER_TEST_RADIO_MULTICHANNEL
+    config STREAMER_PLAYER_TEST_RADIO_MULTICHANNEL
         bool "Test: mark that channel as one of a 5.1/7.1 file"
-        depends on GATEWAY_PLAYER_TEST_RADIO_ONE_CHANNEL
+        depends on STREAMER_PLAYER_TEST_RADIO_ONE_CHANNEL
         default n
         help
             Test only. The radio's one channel goes out as a lane of
@@ -957,9 +957,9 @@ menu "USB Player (experimental)"
             surrounds play it too) and the subwoofer applies its LFE gain,
             as with a 5.1/7.1 AAC stream. Leave off.
 
-    config GATEWAY_PLAYER_BENCH
+    config STREAMER_PLAYER_BENCH
         bool "ALAC encoder bench at boot (measurements only)"
-        depends on AIRPLAY_ROLE_GATEWAY
+        depends on AIRPLAY_ROLE_STREAMER
         default n
         help
             A bench for the USB player (docs/player-design.md). About 20 s after boot one task

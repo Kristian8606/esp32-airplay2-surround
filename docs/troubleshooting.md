@@ -41,7 +41,7 @@
 - **ESP32-P4 Streamer**: tested on the FireBeetle 2 and the Waveshare
   ESP32-P4-NANO with the same speakers; another P4 board is **Custom** in
   `menuconfig`, with its own pins and C6 wiring
-  ([P4 boards](install.md#p4-boards), [how the P4 Streamer works](p4-gateway-bringup.md)).
+  ([P4 boards](install.md#p4-boards), [how the P4 Streamer works](p4-streamer-bringup.md)).
 - **USB sound card** (experimental): about 1 s behind, the time a speaker
   has to ask again for a packet lost on Wi-Fi. Stereo at 44.1 kHz / 16 bit,
   no microphone input; tested only on an ESP32-P4 with macOS.
@@ -99,8 +99,8 @@ Every board streams its log to `http://<board-ip>/logs`. Useful lines:
 | `NOW PLAYING \| AAC-LC \| 48000 Hz \| 24-bit (F24) \| 7.1 (8ch) \| Front Right (R)` | speaker | the channel actually played |
 | `stereo sources: silent (role Centre (C))` | speaker | what this role plays from a stereo song |
 | `MC CPU … avg …% of one core` | speaker | decoding time per frame |
-| `gw_usb: drive mounted at /usb: 8.1 GB, …` | Streamer | the USB stick is in and read |
-| `gw_player: track 2 of 5: usb:/Music/…` / `gapless on into track 3` | Streamer | the player's queue |
+| `strm_usb: drive mounted at /usb: 8.1 GB, …` | Streamer | the USB stick is in and read |
+| `strm_player: track 2 of 5: usb:/Music/…` / `gapless on into track 3` | Streamer | the player's queue |
 | `PLAYER playing … (1.18x real time) \| read … decode … encode … send …` | Streamer | the player keeps up when it runs above 1x; where the time goes |
 | `PCM CRC-32 of 10 s from 0.000 s …` | Streamer | a checksum of the decoded samples, to compare with the file (bit for bit) |
 | `PLAYING buffered ALAC … one channel (player lane, both slots)` | speaker | the speaker plays its own channel from the Streamer's player |

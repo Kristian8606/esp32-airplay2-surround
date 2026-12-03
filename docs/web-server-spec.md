@@ -7,7 +7,7 @@ serve a web page for set-up and maintenance on port 80. This part is the
 shared core: it starts the ESP-IDF HTTP server, serves the shared pages
 and APIs (system info, Wi-Fi, device name, restart, firmware update,
 speed test, captive portal), and gives each firmware's own pages and APIs
-(`main/web_gateway.c`, `speaker/main/web_speaker.c`) the helpers they use.
+(`main/web_streamer.c`, `speaker/main/web_speaker.c`) the helpers they use.
 
 The interfaces are `deps/web_server.h` and `deps/web_server_internal.h`.
 Names, types and signatures stay as they are; other code calls them. The
@@ -107,7 +107,7 @@ embedded bytes as they are, in chunks of at most 1024 bytes
 
 ```json
 {"info":{"ip":"192.168.1.98","mac":"14:C1:9F:27:BE:C8","device_name":"ESP32 AirPlay EC8",
-"wifi_connected":true,"role":"gateway","free_heap":2956072,"wifi_ssid":"UniFi",
+"wifi_connected":true,"role":"streamer","free_heap":2956072,"wifi_ssid":"UniFi",
 "wifi_bssid":"8a:78:48:7e:d0:97","wifi_rssi":-35,"wifi_channel":11,"wifi_phy":"11n",
 "firmware_version":"v4.5.61","firmware_build":"v4.5.61 29a5ab1d",
 "reset_reason":"software","uptime_s":1013},"success":true}

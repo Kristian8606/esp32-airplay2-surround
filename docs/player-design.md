@@ -1,12 +1,12 @@
 # USB player: design notes
 
 How the Streamer's own player works and why, for whoever changes
-`main/gw_player*.c`, `main/gw_relay.c` (lane mode), `main/gw_usb.c` and
+`main/strm_player*.c`, `main/strm_relay.c` (lane mode), `main/strm_usb.c` and
 `web/player.js`. How to use it is in [usb-player.md](usb-player.md).
 
 Options: `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS` (the speakers' side, on by
-default), `CONFIG_GATEWAY_USB_PLAYER` (the player) and
-`CONFIG_GATEWAY_USB_PLAYER_USB` (the USB drive). Without them the Streamer
+default), `CONFIG_STREAMER_USB_PLAYER` (the player) and
+`CONFIG_STREAMER_USB_PLAYER_USB` (the USB drive). Without them the Streamer
 and the speakers build as if the player did not exist.
 
 "Mono" below means **one channel: the one of the speaker's role** (only R,
@@ -84,15 +84,15 @@ gets the Streamer's firmware through FW_UPDATE.
   0 = to all). The speaker reads only the 23-bit seq of that word and the
   cipher authenticates bytes 4..11, so the frame reaches the speaker
   unchanged, with no copy and no new format.
-- **Lane mode is only for the Streamer's own sender** (`gw_relay_set_lanes`,
-  fixed at accept, cleared by `gw_relay_stop`). Apple's connection is
+- **Lane mode is only for the Streamer's own sender** (`strm_relay_set_lanes`,
+  fixed at accept, cleared by `strm_relay_stop`). Apple's connection is
   never in lane mode.
 - A speaker gets its frames gathered with `sendmsg`; other lanes' frames are
   skipped at once (`lane_skip`), so a speaker without a lane neither holds
   the buffer's tail nor counts as late.
 - **Nonce:** one key and one 8-byte counter across all lanes, so every
   sub-frame has a unique nonce.
-- The speaker's role comes from `gw_audio_target_t.channel`; a role change
+- The speaker's role comes from `strm_audio_target_t.channel`; a role change
   moves the relay to the new lane at once. The speaker would still play the
   old lane up to the lead (up to 20 s), so the player waits 1 s for more
   speakers and then seeks to where the speakers play
@@ -100,16 +100,16 @@ gets the Streamer's firmware through FW_UPDATE.
 
 ### Senders
 
-`main/gw_local_src.h` keeps `yield`, `clock_line` and `stop` of the radio
-and the player in one place; `gw_proxy.c`, `gw_speakers.c` and
-`gw_calib.c` call it. Each local sender stops the other before it takes the
+`main/strm_local_src.h` keeps `yield`, `clock_line` and `stop` of the radio
+and the player in one place; `strm_proxy.c`, `strm_speakers.c` and
+`strm_calib.c` call it. Each local sender stops the other before it takes the
 speakers, and any Apple sender takes them from either.
 
 ## The encoder: a light ALAC of our own
 
 `esp_alac_enc` (esp_audio_codec 2.6.2) costs 12–15 % of a core per mono
 lane, 121 % for eight lanes at 48/24. The player uses its own light encoder
-instead (`main/gw_bench_alac_lite.c`): a standard ALAC stream with a fixed
+instead (`main/strm_bench_alac_lite.c`): a standard ALAC stream with a fixed
 predictor order (4), one pass, the adaptive coefficients carried from frame
 to frame, 24 bits coded as Apple's reference encoder does (the low byte
 uncompressed, the predictor on the top 16 bits). It follows Apple's
@@ -146,7 +146,7 @@ real time**, with little room to catch up.
   the simple decoder's parser lost very small frames (digital silence,
   14 bytes each). Channel order as the FLAC spec: 6 = FL FR FC LFE BL BR,
   8 = FL FR FC LFE BL BR SL SR.
-- **M4A** (`gw_player_m4a.c`): its own index from `moov` wherever it is (up
+- **M4A** (`strm_player_m4a.c`): its own index from `moov` wherever it is (up
   to 4 MiB): stsd (the ALAC cookie, AAC's AudioSpecificConfig from esds,
   MP3), stts, stsc, stsz, stco/co64, mdhd. Each sample goes straight to
   `esp_audio_dec`; AAC gets an ADTS header from the player. ALAC 5.1 is
@@ -173,12 +173,12 @@ sample. AAC's encoder delay and padding come from iTunSMPB or the edit list;
 speakers to play out, then a new stream starts.
 
 **Hi-res.** 88.2/96 kHz ÷2 and 176.4/192 kHz ÷4 (two stages) to 44.1/48 kHz
-(`gw_player_decim.c`): half-band Kaiser filters (β 11.2), 87 taps for
+(`strm_player_decim.c`): half-band Kaiser filters (β 11.2), 87 taps for
 96→48, 155 for 88.2→44.1, 35 for the first ÷4 stage; flat within
 0.0001 dB to 20 kHz, aliasing into 0–20 kHz below −109.7 dB. The result is
 calculated, so its lanes are ALAC 24. 44.1/48 kHz files pass untouched.
 
-**Tags and covers** (`gw_player_tags.c`): FLAC Vorbis comments and PICTURE,
+**Tags and covers** (`strm_player_tags.c`): FLAC Vorbis comments and PICTURE,
 ID3v2.3/2.4 (text from Latin-1, UTF-16 and UTF-8; not v2.2 or
 unsynchronisation), M4A `ilst`. Without an embedded cover, `cover.jpg`,
 `folder.jpg` or `front.jpg` (also upper case and `.png`) from the folder.
@@ -191,7 +191,7 @@ Up to 500 entries in the queue.
 
 ## Tasks and memory
 
-- **Core 0, `gw_player_dec`:** reading, M4A/FLAC frames, decoding, encoder
+- **Core 0, `strm_player_dec`:** reading, M4A/FLAC frames, decoding, encoder
   delay and seek trimming; the hi-res filters for FLAC, WAV, MP3 and AAC.
 - **Core 1, the player** (next to lwIP and the relay): the channels to
   lanes, the hi-res filters for ALAC, the encoders, sending. The decoder on
@@ -232,7 +232,7 @@ the lead at up to 2× real time.
 ## The USB drive
 
 - `espressif/usb` and `usb_host_msc`, fetched only with
-  `CONFIG_GATEWAY_USB_PLAYER_USB`. `gw_usb.c` installs the USB host once,
+  `CONFIG_STREAMER_USB_PLAYER_USB`. `strm_usb.c` installs the USB host once,
   with MSC as its client; a FAT32 drive mounts on `/usb` when plugged in and
   is released when pulled, without a restart (the player stops first if it
   plays from it).
@@ -251,7 +251,7 @@ the lead at up to 2× real time.
 
 ## The web page
 
-`web/player.js`, served by `gw_player.c` at `/player.js` and included by
+`web/player.js`, served by `strm_player.c` at `/player.js` and included by
 `speakers.html` next to `radio.js` (404, and the page as before, without the
 player). `GET /api/player` gives the state, the track, tags, cover id, queue
 and per-lane traffic; `POST /api/player` takes `play` (a URL, a list or a
@@ -260,11 +260,11 @@ and `volume`; `GET /api/player/files?path=…` lists a folder (up to 400
 entries, folders first, hidden and `._` files left out);
 `GET /api/player/cover?id=N` gives the cover. With a 5.1/7.1 file
 `/api/speakers` adds each speaker's channel and label
-(`gw_player_lane_status`), since a lane's format says only "one channel".
+(`strm_player_lane_status`), since a lane's format says only "one channel".
 
 ## Measuring
 
-- `CONFIG_GATEWAY_PLAYER_BENCH` (`main/gw_bench.c`, off by default): about
+- `CONFIG_STREAMER_PLAYER_BENCH` (`main/strm_bench.c`, off by default): about
   20 s after boot one task times the ALAC encoders and prints `BENCH` lines.
 - `tools/bench_usb_msc/`: a small separate app for a USB drive's read
   speed.

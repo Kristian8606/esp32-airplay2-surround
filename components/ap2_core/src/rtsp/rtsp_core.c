@@ -16,8 +16,8 @@
 #include "ap2_tlv8.h"
 #include "apple_clock.h"
 #include "sound_engine.h"
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
-#include "gw_airplay_artwork.h"
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
+#include "strm_airplay_artwork.h"
 #endif
 #include "rtsp_core_internal.h"
 #include "rtsp_events.h"
@@ -287,8 +287,8 @@ static void session_end(void) {
   sound_engine_stop();
   s.stream = false;
   s.holder = NULL;
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
-  gw_airplay_artwork_clear();
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
+  strm_airplay_artwork_clear();
 #endif
   apple_clock_release();
   rtsp_remote_detach();
@@ -317,9 +317,9 @@ bool rtsp_core_idle(void) {
   return idle;
 }
 
-#if defined(CONFIG_AIRPLAY_ROLE_GATEWAY) && CONFIG_AIRPLAY_ROLE_GATEWAY && \
+#if defined(CONFIG_AIRPLAY_ROLE_STREAMER) && CONFIG_AIRPLAY_ROLE_STREAMER && \
     defined(CONFIG_AIRPLAY_MULTICHANNEL) && CONFIG_AIRPLAY_MULTICHANNEL
-void airplay_gateway_disconnect_sender(void) {
+void airplay_streamer_disconnect_sender(void) {
   rtsp_port_lock();
   rtsp_conn_t *sender = s.holder;
   if (sender && !sender->closing) {
@@ -977,11 +977,11 @@ static void do_set_parameter(rtsp_conn_t *c, rtsp_msg_t *m,
   double volume = 0.0;
 
   if (!rtsp_content_type_is(type, CT_TEXT_PARAMETERS)) {
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
     /* Only the active sender can replace the cover. Transfer the reader's
      * PSRAM buffer so receiving artwork does not require a second copy. */
     if (holds(c) && !c->remote_only && rtsp_content_type_is_image(type) &&
-        gw_airplay_artwork_receive(m->body, m->body, m->body_len)) {
+        strm_airplay_artwork_receive(m->body, m->body, m->body_len)) {
       m->body = NULL;
       RTSP_LOGI("AirPlay artwork: %zu bytes via SET_PARAMETER", m->body_len);
     }
@@ -1060,19 +1060,19 @@ static void do_feedback(rtsp_conn_t *c, reply_t *r) {
 }
 
 static void do_command(rtsp_conn_t *c, rtsp_msg_t *m) {
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
   if (holds(c) && !c->remote_only) {
     const uint8_t *data;
     size_t size;
     bool replace;
-    if (gw_airplay_artwork_plist(m->body, m->body_len, &data, &size, &replace)) {
+    if (strm_airplay_artwork_plist(m->body, m->body_len, &data, &size, &replace)) {
       if (data && size <= RTSP_ARTWORK_MAX) {
-        if (gw_airplay_artwork_receive(m->body, data, size)) {
+        if (strm_airplay_artwork_receive(m->body, data, size)) {
           m->body = NULL;
           RTSP_LOGI("AirPlay artwork: %zu bytes via POST /command", size);
         }
       } else if (replace) {
-        gw_airplay_artwork_clear();
+        strm_airplay_artwork_clear();
       }
       return;
     }

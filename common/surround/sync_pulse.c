@@ -13,7 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hal/gpio_ll.h"
-#if CONFIG_AIRPLAY_ROLE_GATEWAY
+#if CONFIG_AIRPLAY_ROLE_STREAMER
 #include "apple_clock.h"
 typedef apple_clock_line_t pulse_clock_t;
 #else
@@ -53,7 +53,7 @@ static int64_t next_edge_us(int64_t min_lead_us, uint64_t *second,
                             pulse_clock_t *ps) {
   const int64_t now_us = esp_timer_get_time();
   uint64_t remote_now = 0;
-#if CONFIG_AIRPLAY_ROLE_GATEWAY
+#if CONFIG_AIRPLAY_ROLE_STREAMER
   apple_clock_get(ps);
   if (!ps->ready) return 0;
   const int64_t apple_now = apple_clock_at(ps, now_us * 1000LL);
@@ -68,7 +68,7 @@ static int64_t next_edge_us(int64_t min_lead_us, uint64_t *second,
   uint64_t sec = remote_now / NS_PER_S + 1U;
   for (;;) {
     uint64_t local_ns = 0;
-#if CONFIG_AIRPLAY_ROLE_GATEWAY
+#if CONFIG_AIRPLAY_ROLE_STREAMER
     if (!apple_clock_to_local(ps, ps->grandmaster_clock_id, sec * NS_PER_S,
                                &local_ns)) return 0;
 #else
@@ -126,7 +126,7 @@ static void pulse_task(void *arg) {
     if (late_us > late_max_us) late_max_us = late_us;
     late_sum_us += late_us;
     if (++pulses % PULSE_LOG_EVERY == 0U) {
-#if CONFIG_AIRPLAY_ROLE_GATEWAY
+#if CONFIG_AIRPLAY_ROLE_STREAMER
       const int64_t offset_ns = ps.base_apple_ns - ps.base_local_ns;
       const bool locked = ps.ready;
 #else

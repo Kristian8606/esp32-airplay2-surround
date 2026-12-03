@@ -194,7 +194,7 @@ rtsp_read_result_t rtsp_reader_feed(rtsp_reader_t *reader, const uint8_t *data,
       return RTSP_READ_MESSAGE;
     }
     const char *type = rtsp_msg_header(m, "Content-Type");
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
     const char *uri = m->start[1];
     const bool image = type && strncasecmp(type, "image/", 6) == 0 &&
                        strcmp(m->start[0], "SET_PARAMETER") == 0;

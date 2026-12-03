@@ -7,7 +7,7 @@ co-processor over SDIO. Project name `airplay-gw-c6`, version in `VERSION`.
 On top of that it keeps the time for the Streamer: a pulse on the WAKEUP line
 every 125 ms, the AP's TSF at each edge and receive timestamps of PTP packets,
 all sent to the P4 over ESP-Hosted peer data (format in
-`common/gw_c6/gw_c6_proto.h`).
+`common/strm_c6/strm_c6_proto.h`).
 
 ```bash
 idf.py set-target esp32c6      # first time only

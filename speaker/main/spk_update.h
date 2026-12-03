@@ -12,9 +12,9 @@
 
 #include "surround_proto.h"
 
-/* gateway_ip in network byte order (the link's peer). Ignored while an
+/* streamer_ip in network byte order (the link's peer). Ignored while an
  * install is already running. */
-void spk_update_start(uint32_t gateway_ip, const surround_fw_update_t *m);
+void spk_update_start(uint32_t streamer_ip, const surround_fw_update_t *m);
 
 /* An install is running: this speaker sits out any stream. */
 bool spk_update_running(void);

@@ -1,6 +1,6 @@
 menu "Streamer C6"
 
-    config GW_C6_WAKEUP_GPIO
+    config STREAMER_C6_WAKEUP_GPIO
         int "Time pulse GPIO (the WAKEUP line to the P4)"
         default 2
         range 0 30

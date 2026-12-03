@@ -4,19 +4,19 @@
 #include "ap2_pairings.h"
 #include "audio_diag.h"
 #include "amp_control.h"
-#include "gw_fw.h"
-#include "gw_local_volume.h"
-#if CONFIG_GATEWAY_PLAYER_BENCH
-#include "gw_bench.h"
+#include "strm_fw.h"
+#include "strm_local_volume.h"
+#if CONFIG_STREAMER_PLAYER_BENCH
+#include "strm_bench.h"
 #endif
-#if CONFIG_GATEWAY_USB_PLAYER_USB
-#include "gw_usb.h"
-#if CONFIG_GATEWAY_USB_AUDIO
-#include "gw_uac.h"
+#if CONFIG_STREAMER_USB_PLAYER_USB
+#include "strm_usb.h"
+#if CONFIG_STREAMER_USB_AUDIO
+#include "strm_uac.h"
 #endif
 #endif
 #include "apple_clock.h"
-#include "gw_speakers.h"
+#include "strm_speakers.h"
 #include "ap2_hap.h"
 #include "log_stream.h"
 #include "led.h"
@@ -29,8 +29,8 @@
 #include "web_server.h"
 #include "wifi.h"
 #ifdef CONFIG_ESP_HOSTED_HOST
-#include "gw_c6_fw.h"
-#include "gw_c6_time.h"
+#include "strm_c6_fw.h"
+#include "strm_c6_time.h"
 #endif
 #include "esp_app_desc.h"
 #include "esp_log.h"
@@ -91,7 +91,7 @@ void app_main(void) {
    * pulse edge before the capture is set up. Without it the Streamer runs,
    * the speakers just get no TIME. The Apple clock then takes each Sync's
    * time from the C6's record of it, where there is one. */
-  if (gw_c6_time_start() == ESP_OK) apple_clock_set_rx_time_hook(gw_c6_time_ptp_rx);
+  if (strm_c6_time_start() == ESP_OK) apple_clock_set_rx_time_hook(strm_c6_time_ptp_rx);
 #endif
   print_firmware_banner();
   log_memory_state("boot");
@@ -106,10 +106,10 @@ void app_main(void) {
 #ifdef CONFIG_ESP_HOSTED_HOST
   /* Does the C6 run the firmware this build carries? If not, it is
    * installed, and the Streamer restarts with the C6. */
-  (void)gw_c6_fw_start();
+  (void)strm_c6_fw_start();
 #endif
   ESP_ERROR_CHECK(settings_init());
-  gw_local_volume_init();
+  strm_local_volume_init();
   ESP_ERROR_CHECK(log_stream_init());
 
   const bool provisioning_only = !settings_has_wifi_credentials();
@@ -160,24 +160,24 @@ void app_main(void) {
 #endif
     ESP_ERROR_CHECK(rtsp_server_start());
     /* Speaker firmware to hand out; without it speakers update by hand. */
-    (void)gw_fw_init();
+    (void)strm_fw_init();
     /* Without the listener AirPlay still works; speakers just cannot join. */
-#if CONFIG_GATEWAY_PLAYER_BENCH
-    gw_bench_start(); /* the player's measurements, off by default */
+#if CONFIG_STREAMER_PLAYER_BENCH
+    strm_bench_start(); /* the player's measurements, off by default */
 #endif
-#if CONFIG_GATEWAY_USB_PLAYER_USB
-#if CONFIG_GATEWAY_USB_AUDIO
-    /* The port is the drive's or the sound card's, as saved (gw_uac.h). */
-    if (gw_usb_port_mode() == GW_USB_PORT_CARD) {
-      gw_usb_set_card();
-      if (gw_uac_start() != ESP_OK) ESP_LOGE(TAG, "USB sound card unavailable");
+#if CONFIG_STREAMER_USB_PLAYER_USB
+#if CONFIG_STREAMER_USB_AUDIO
+    /* The port is the drive's or the sound card's, as saved (strm_uac.h). */
+    if (strm_usb_port_mode() == STRM_USB_PORT_CARD) {
+      strm_usb_set_card();
+      if (strm_uac_start() != ESP_OK) ESP_LOGE(TAG, "USB sound card unavailable");
     } else
 #endif
-    if (gw_usb_start() != ESP_OK) ESP_LOGE(TAG, "USB host unavailable: the player has no drive");
+    if (strm_usb_start() != ESP_OK) ESP_LOGE(TAG, "USB host unavailable: the player has no drive");
 #endif
-    esp_err_t gw_err = gw_speakers_start();
-    if (gw_err != ESP_OK) {
-      ESP_LOGE(TAG, "Speaker control link unavailable: %s", esp_err_to_name(gw_err));
+    esp_err_t strm_err = strm_speakers_start();
+    if (strm_err != ESP_OK) {
+      ESP_LOGE(TAG, "Speaker control link unavailable: %s", esp_err_to_name(strm_err));
     }
     esp_err_t buttons_err = playback_buttons_init();
     if (buttons_err != ESP_OK) {

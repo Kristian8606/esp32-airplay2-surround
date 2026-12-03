@@ -2,8 +2,8 @@
 
 #include "ap2_plist.h"
 #include "sdkconfig.h"
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
-#include "gw_airplay_artwork.h"
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
+#include "strm_airplay_artwork.h"
 #endif
 
 /* Layout of a binary plist: "bplist00", the objects, a table with the offset
@@ -377,9 +377,9 @@ bool ap2_bplist_data_deep(const uint8_t *plist, size_t plist_len,
   bp_search_t search = {&doc, key, strlen(key), out_data, out_capacity, out_len, 0};
   return search_dict(&search, &root, 0);
 }
-#if defined(CONFIG_GATEWAY_AIRPLAY_ARTWORK) && CONFIG_GATEWAY_AIRPLAY_ARTWORK
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
 
-bool gw_airplay_artwork_plist(const uint8_t *plist, size_t len,
+bool strm_airplay_artwork_plist(const uint8_t *plist, size_t len,
                              const uint8_t **data, size_t *size, bool *replace) {
   bp_doc_t doc;
   bp_obj_t root, update, info, value;

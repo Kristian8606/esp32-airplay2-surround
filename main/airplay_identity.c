@@ -60,7 +60,7 @@ void airplay_get_firmware_revision(char *out, size_t len) {
 }
 
 #if CONFIG_AIRPLAY_MULTICHANNEL
-uint64_t airplay_gateway_buffer_formats(void) {
+uint64_t airplay_streamer_buffer_formats(void) {
   return AIRPLAY_SUPPORTED_5_1_BUFFER_STREAM |
          (settings_airplay_71_enabled() ? AIRPLAY_FMT_AAC_LC_48000_7_1 : 0U);
 }

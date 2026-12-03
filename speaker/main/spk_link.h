@@ -6,7 +6,7 @@
 
 /* Speaker: the control link to the Streamer.
  *
- * Finds the Streamer (CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST, else mDNS
+ * Finds the Streamer (CONFIG_AIRPLAY_SURROUND_STREAMER_HOST, else mDNS
  * _apsurround._tcp), connects, sends HELLO and makes every forwarded
  * sound_engine call locally. Reconnects whenever the link drops; a stream
  * in progress is stopped first. Call after sound_engine_init(). */

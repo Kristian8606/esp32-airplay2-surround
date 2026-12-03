@@ -17,7 +17,7 @@
 
 static const char *TAG = "c6_pulse";
 
-#define PIN CONFIG_GW_C6_WAKEUP_GPIO
+#define PIN CONFIG_STREAMER_C6_WAKEUP_GPIO
 
 static gptimer_handle_t s_timer;
 static bool s_on;

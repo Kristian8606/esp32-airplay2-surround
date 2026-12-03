@@ -547,12 +547,12 @@ const FWS={pending:' · will update',updating:' · updating…',failed:' · upda
 let fwUploading=false,fwWasBusy=false,fwGwRestart=false;
 /* The Streamer's running build, the speaker build it stores, whether every
  * speaker runs that one, and the file chosen in each row: {f,kind,build}. */
-let fwGw=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={gateway:null,speaker:null};
+let fwGw=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
 function mb(b){return (b/1048576).toFixed(2)+' MB';}
 function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
  * project_name at +48, app_elf_sha256 at +144. The build is the id a
- * firmware reports (firmware_id.c, cut like gw_fw.c); the project name
+ * firmware reports (firmware_id.c, cut like strm_fw.c); the project name
  * (airplay-streamer_<version>, or airplay-gateway_ up to v4.5.122,
  * or airplay-speaker_<version>) says which. */
 async function fwInfoOf(f){
@@ -561,21 +561,21 @@ async function fwInfoOf(f){
   const str=(o,n)=>{let t='';for(let i=o;i<o+n&&b[i];i++)t+=String.fromCharCode(b[i]);return t;};
   const v=str(48,32),pr=str(80,32);
   const h=Array.from(b.slice(176,180),x=>x.toString(16).padStart(2,'0')).join('');
-  const kind=/^airplay-(gateway|streamer)_/.test(pr)?'gateway':/^airplay-speaker_/.test(pr)?'speaker':null;
+  const kind=/^airplay-(gateway|streamer)_/.test(pr)?'streamer':/^airplay-speaker_/.test(pr)?'speaker':null;
   return {kind,build:(v+' '+h).slice(0,23)};}catch(e){return {kind:null,build:null};}
 }
-const FWR={gateway:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
+const FWR={streamer:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
 /* The chosen file of a row: whether it can go, and the line under the row. */
 function fwCheck(row){
  const x=fwSel[row];if(!x)return null;
  if(!x.kind)return {ok:false,t:'Not a firmware of this project.'};
  if(x.kind!==row)return {ok:false,t:'This is the '+FWR[row].other+'.'};
- if(row==='gateway'&&fwGw&&x.build===fwGw.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
+ if(row==='streamer'&&fwGw&&x.build===fwGw.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
  if(row==='speaker'&&fwAllCurrent&&fwStored!==null&&x.build===fwStored)return {ok:false,same:true,t:x.build+' · every speaker already runs it.'};
- return {ok:true,t:x.build+(row==='gateway'?' · the Streamer restarts, the music stops for a moment.':' · the speakers install it one by one.')};
+ return {ok:true,t:x.build+(row==='streamer'?' · the Streamer restarts, the music stops for a moment.':' · the speakers install it one by one.')};
 }
 function fwButton(){
- ['gateway','speaker'].forEach(row=>{
+ ['streamer','speaker'].forEach(row=>{
   const id=FWR[row].id,c=fwCheck(row),x=fwSel[row],fn=document.getElementById('fw-'+id+'-fn');
   document.getElementById('fw-'+id+'-up').disabled=fwUploading||fwGwRestart||!(c&&c.ok);
   fn.textContent=x?x.f.name+' · '+c.t:'';fn.className='fwc-fn'+(c&&!c.ok&&!c.same?' err':'');
@@ -624,7 +624,7 @@ function fwWaitGateway(){
   setTimeout(tick,2000);};
  setTimeout(tick,3000);
 }
-['gateway','speaker'].forEach(row=>{const id=FWR[row].id,inp=document.getElementById('fw-'+id+'-file');
+['streamer','speaker'].forEach(row=>{const id=FWR[row].id,inp=document.getElementById('fw-'+id+'-file');
  document.getElementById('fw-'+id+'-pick').onclick=()=>inp.click();
  inp.onchange=async()=>{const f=inp.files[0];if(!f){fwSel[row]=null;fwButton();return;}const i=await fwInfoOf(f);fwSel[row]={f,kind:i.kind,build:i.build};fwButton();};});
 function fwDone(){fwUploading=false;accBusy('fwbox',false,false);document.getElementById('fw-bar').style.width='0';fwButton();}
@@ -638,7 +638,7 @@ document.getElementById('fw-sp-up').onclick=async()=>{
  fwSel.speaker=null;document.getElementById('fw-sp-file').value='';fwButton();setTimeout(fwLoad,1500);load();
 };
 document.getElementById('fw-gw-up').onclick=async()=>{
- const c=fwCheck('gateway');if(!c||!c.ok)return;const x=fwSel.gateway,msg=document.getElementById('fw-msg');
+ const c=fwCheck('streamer');if(!c||!c.ok)return;const x=fwSel.streamer,msg=document.getElementById('fw-msg');
  fwUploading=true;fwButton();accBusy('fwbox',true,false);msg.className='cal-msg';msg.textContent='Uploading the Streamer firmware '+x.f.name+'…';
  const r=await fwSend('/api/ota/update',x.f,'Streamer');
  if(r.status!==200){fwDone();msg.className='cal-msg err';msg.textContent='Streamer update failed: '+((r.text||'').trim()||('HTTP '+r.status))+'. It keeps running its firmware.';chipSet('fw-chip','c-bad','Streamer update failed');return;}

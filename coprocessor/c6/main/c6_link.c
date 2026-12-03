@@ -17,11 +17,11 @@
 
 static const char *TAG = "c6_link";
 
-static_assert(C6_TSF_FLAG_CONNECTED == GW_C6_TICK_CONNECTED &&
-                  C6_TSF_FLAG_VALID == GW_C6_TICK_TSF_VALID &&
-                  C6_TSF_FLAG_RESTART == GW_C6_TICK_RESTART,
+static_assert(C6_TSF_FLAG_CONNECTED == STRM_C6_TICK_CONNECTED &&
+                  C6_TSF_FLAG_VALID == STRM_C6_TICK_TSF_VALID &&
+                  C6_TSF_FLAG_RESTART == STRM_C6_TICK_RESTART,
               "TICK flags are the c6_tsf flags");
-static_assert(sizeof(((c6_ptp_rec_t *)0)->src_id) == sizeof(((gw_c6_ptp_rec_t *)0)->src_id),
+static_assert(sizeof(((c6_ptp_rec_t *)0)->src_id) == sizeof(((strm_c6_ptp_rec_t *)0)->src_id),
               "sourcePortIdentity size");
 
 #define BIT_PTP 0x01   /* c6_ptp has records */
@@ -55,8 +55,8 @@ static bool send(uint32_t msg_id, const void *data, size_t len) {
 
 static bool send_hello(void) {
   const esp_app_desc_t *app = esp_app_get_description();
-  gw_c6_hello_t h = {
-      .proto = GW_C6_PROTO,
+  strm_c6_hello_t h = {
+      .proto = STRM_C6_PROTO,
       .features = s_features,
       .clock_hz = C6_CLOCK_HZ,
       .pulse_period = (uint32_t)c6_pulse_period_ticks(),
@@ -64,7 +64,7 @@ static bool send_hello(void) {
   strlcpy(h.name, app->project_name, sizeof(h.name));
   strlcpy(h.version, app->version, sizeof(h.version));
   strlcpy(h.idf_ver, app->idf_ver, sizeof(h.idf_ver));
-  if (!send(GW_C6_MSG_HELLO, &h, sizeof(h))) {
+  if (!send(STRM_C6_MSG_HELLO, &h, sizeof(h))) {
     return false;
   }
   COUNT(hello, 1);
@@ -72,14 +72,14 @@ static bool send_hello(void) {
 }
 
 /* Up to max waiting records, in the wire format. */
-static uint8_t take_ptp(gw_c6_ptp_rec_t *out, uint8_t max) {
-  if (!(s_features & GW_C6_FEAT_PTP)) {
+static uint8_t take_ptp(strm_c6_ptp_rec_t *out, uint8_t max) {
+  if (!(s_features & STRM_C6_FEAT_PTP)) {
     return 0;
   }
-  c6_ptp_rec_t r[GW_C6_MAX_PTP];
-  size_t n = c6_ptp_take(r, max < GW_C6_MAX_PTP ? max : GW_C6_MAX_PTP);
+  c6_ptp_rec_t r[STRM_C6_MAX_PTP];
+  size_t n = c6_ptp_take(r, max < STRM_C6_MAX_PTP ? max : STRM_C6_MAX_PTP);
   for (size_t i = 0; i < n; i++) {
-    out[i].dir = GW_C6_DIR_RX;
+    out[i].dir = STRM_C6_DIR_RX;
     out[i].type = r[i].type;
     out[i].seq = r[i].seq;
     memcpy(out[i].src_id, r[i].src_id, sizeof(out[i].src_id));
@@ -90,12 +90,12 @@ static uint8_t take_ptp(gw_c6_ptp_rec_t *out, uint8_t max) {
 
 static void send_tick(uint64_t edge, uint32_t seq) {
   struct __attribute__((packed)) {
-    gw_c6_tick_t t;
-    gw_c6_ptp_rec_t ptp[GW_C6_MAX_PTP];
+    strm_c6_tick_t t;
+    strm_c6_ptp_rec_t ptp[STRM_C6_MAX_PTP];
   } m = {
-      .t = {.proto = GW_C6_PROTO, .seq = (uint16_t)seq, .edge_c6_ticks = edge},
+      .t = {.proto = STRM_C6_PROTO, .seq = (uint16_t)seq, .edge_c6_ticks = edge},
   };
-  if (s_features & GW_C6_FEAT_TSF) {
+  if (s_features & STRM_C6_FEAT_TSF) {
     int64_t tsf = 0;
     uint32_t span = 0;
     uint8_t flags = 0;
@@ -103,12 +103,12 @@ static void send_tick(uint64_t edge, uint32_t seq) {
       m.t.edge_tsf_ns = (uint64_t)tsf;
       m.t.tsf_span_ns = span;
     } else {
-      flags &= (uint8_t)~GW_C6_TICK_TSF_VALID;
+      flags &= (uint8_t)~STRM_C6_TICK_TSF_VALID;
     }
     m.t.flags = flags;
   }
-  m.t.n_ptp = take_ptp(m.ptp, GW_C6_MAX_PTP);
-  if (send(GW_C6_MSG_TICK, &m, sizeof(m.t) + m.t.n_ptp * sizeof(m.ptp[0]))) {
+  m.t.n_ptp = take_ptp(m.ptp, STRM_C6_MAX_PTP);
+  if (send(STRM_C6_MSG_TICK, &m, sizeof(m.t) + m.t.n_ptp * sizeof(m.ptp[0]))) {
     COUNT(ticks, 1);
     COUNT(ptp_recs, m.t.n_ptp);
   }
@@ -117,14 +117,14 @@ static void send_tick(uint64_t edge, uint32_t seq) {
 static void send_ptp(void) {
   for (;;) {
     struct __attribute__((packed)) {
-      gw_c6_ptp_t p;
-      gw_c6_ptp_rec_t ptp[GW_C6_MAX_PTP];
-    } m = {.p = {.proto = GW_C6_PROTO}};
-    m.p.n_ptp = take_ptp(m.ptp, GW_C6_MAX_PTP);
+      strm_c6_ptp_t p;
+      strm_c6_ptp_rec_t ptp[STRM_C6_MAX_PTP];
+    } m = {.p = {.proto = STRM_C6_PROTO}};
+    m.p.n_ptp = take_ptp(m.ptp, STRM_C6_MAX_PTP);
     if (m.p.n_ptp == 0) {
       return;
     }
-    if (send(GW_C6_MSG_PTP, &m, sizeof(m.p) + m.p.n_ptp * sizeof(m.ptp[0]))) {
+    if (send(STRM_C6_MSG_PTP, &m, sizeof(m.p) + m.p.n_ptp * sizeof(m.ptp[0]))) {
       COUNT(ptp_msgs, 1);
       COUNT(ptp_recs, m.p.n_ptp);
     }
@@ -144,7 +144,7 @@ static void on_hello_req(uint32_t msg_id, const uint8_t *data, size_t len, void 
 static void register_req(void) {
   esp_err_t err = ESP_FAIL;
   for (int i = 0; i < 100; i++) {
-    err = eh_cp_feat_peer_data_register_callback(GW_C6_MSG_HELLO_REQ, on_hello_req, NULL);
+    err = eh_cp_feat_peer_data_register_callback(STRM_C6_MSG_HELLO_REQ, on_hello_req, NULL);
     if (err == ESP_OK) {
       return;
     }
@@ -157,7 +157,7 @@ static void register_req(void) {
 static TickType_t until_next_edge(void) {
   uint64_t edge = 0;
   uint64_t period = c6_pulse_period_ticks();
-  if (!(s_features & GW_C6_FEAT_PULSE) || !period || !c6_pulse_last_edge(&edge, NULL)) {
+  if (!(s_features & STRM_C6_FEAT_PULSE) || !period || !c6_pulse_last_edge(&edge, NULL)) {
     return pdMS_TO_TICKS(SURROUND_TIME_INTERVAL_MS);
   }
   uint64_t now = c6_clock_now();
@@ -180,7 +180,7 @@ static void link_task(void *arg) {
     }
     uint64_t edge;
     uint32_t seq;
-    if ((s_features & GW_C6_FEAT_PULSE) && c6_pulse_last_edge(&edge, &seq) &&
+    if ((s_features & STRM_C6_FEAT_PULSE) && c6_pulse_last_edge(&edge, &seq) &&
         (!have_seq || seq != last_seq)) {
       if (have_seq && seq > last_seq + 1) {
         COUNT(ticks_missed, seq - last_seq - 1);
@@ -204,7 +204,7 @@ esp_err_t c6_link_start(uint8_t features) {
     ESP_LOGE(TAG, "task not created");
     return ESP_ERR_NO_MEM;
   }
-  if (features & GW_C6_FEAT_PTP) {
+  if (features & STRM_C6_FEAT_PTP) {
     c6_ptp_set_notify(s_task, BIT_PTP);
   }
   ESP_LOGI(TAG, "messages to the P4 on (features 0x%02x)", features);

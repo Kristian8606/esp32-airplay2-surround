@@ -1,6 +1,6 @@
 #include "playback_buttons.h"
 #include "rtsp_remote.h"
-#include "gw_local_volume.h"
+#include "strm_local_volume.h"
 #include "driver/gpio.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -11,8 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "airplay_log.h"
-#if CONFIG_GATEWAY_USB_PLAYER
-#include "gw_player.h"
+#if CONFIG_STREAMER_USB_PLAYER
+#include "strm_player.h"
 #endif
 
 #define BUTTON_STACK_BYTES 4096
@@ -63,7 +63,7 @@ static const char *gpio_conflict(int pin) {
 #if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG_ENABLED) || defined(CONFIG_ESP_CONSOLE_USB_CDC)
   if (pin == 19 || pin == 20) return "USB console";
 #endif
-#ifdef CONFIG_GATEWAY_USB_PLAYER_USB
+#ifdef CONFIG_STREAMER_USB_PLAYER_USB
   if (pin == 19 || pin == 20) return "USB drive";
 #endif
 #endif
@@ -83,8 +83,8 @@ static const char *gpio_conflict(int pin) {
     return "Wi-Fi co-processor";
 #endif
 #endif
-#ifdef CONFIG_AIRPLAY_GW_TIME_PULSE_GPIO
-  if (pin == CONFIG_AIRPLAY_GW_TIME_PULSE_GPIO) return "time pulse from the C6";
+#ifdef CONFIG_AIRPLAY_STREAMER_TIME_PULSE_GPIO
+  if (pin == CONFIG_AIRPLAY_STREAMER_TIME_PULSE_GPIO) return "time pulse from the C6";
 #endif
   return NULL;
 }
@@ -125,9 +125,9 @@ static void button_worker(void *arg) {
       if (!b->armed) continue;
       b->armed = false;
       if (b->command >= RTSP_REMOTE_VOLUME_DOWN &&
-          gw_local_volume_step(b->command == RTSP_REMOTE_VOLUME_UP)) continue;
-#if CONFIG_GATEWAY_USB_PLAYER
-      if (gw_player_button(b->command)) continue; /* the player has the speakers */
+          strm_local_volume_step(b->command == RTSP_REMOTE_VOLUME_UP)) continue;
+#if CONFIG_STREAMER_USB_PLAYER
+      if (strm_player_button(b->command)) continue; /* the player has the speakers */
 #endif
       uint32_t id = 0;
       esp_err_t err = rtsp_remote_enqueue(b->command, &id);

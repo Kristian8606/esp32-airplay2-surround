@@ -427,7 +427,7 @@ esp_err_t web_server_start(uint16_t port) {
   config.server_port = port;
   config.task_priority = 3;
   config.stack_size = 8192; /* internal RAM (default): handlers write flash */
-#if defined(CONFIG_AIRPLAY_ROLE_GATEWAY) && CONFIG_AIRPLAY_ROLE_GATEWAY
+#if defined(CONFIG_AIRPLAY_ROLE_STREAMER) && CONFIG_AIRPLAY_ROLE_STREAMER
   /* The P4 Streamer registers about 55 routes with AirPlay formats, OTA,
    * radio, USB playback, the REW mode, the C6 controls and the log
    * WebSocket enabled; some room for the next ones. */

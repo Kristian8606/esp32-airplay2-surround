@@ -150,7 +150,7 @@ When the TAS does not answer, or a fault keeps it silent, the card turns
 **Amplifier problem: the speaker is silent**, with a **Set amplifier** link
 to this card.
 
-<p align="center"><a href="../images/gateway-amp-problem.png"><img src="../images/gateway-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a></p>
+<p align="center"><a href="../images/streamer-amp-problem.png"><img src="../images/streamer-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a></p>
 
 ## Choosing the level
 
