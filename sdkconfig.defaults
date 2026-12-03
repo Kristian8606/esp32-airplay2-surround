@@ -74,9 +74,8 @@ CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
 # Keep I2S DMA EOF timing alive while flash cache is temporarily disabled.
 CONFIG_I2S_ISR_IRAM_SAFE=y
 
-# Amplifier power control
+# Amplifier power control (its GPIO: the Kconfig default, 1 on a speaker)
 CONFIG_AIRPLAY_AMP_CONTROL=y
-CONFIG_AIRPLAY_AMP_GPIO=21
 CONFIG_AIRPLAY_AMP_ACTIVE_HIGH=y
 CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC=300
 

@@ -61,10 +61,10 @@ works exactly as before.
 | GPIO 5 | SCLK | I2S bit clock |
 | GPIO 6 | LRCLK | I2S word clock |
 | GPIO 4 | SDIN | I2S data |
-| GPIO 21 | PDN | on/off; keep the 10 kΩ pull-down to GND |
+| GPIO 1 | PDN | on/off; keep the 10 kΩ pull-down to GND |
 | GPIO 8 | SDA | I2C data, 4.7 kΩ to 3.3 V |
-| GPIO 18 | SCL | I2C clock, 4.7 kΩ to 3.3 V |
-| GPIO 17 | ADR/FAULT | optional: the TAS pulls it low on a fault |
+| GPIO 9 | SCL | I2C clock, 4.7 kΩ to 3.3 V |
+| GPIO 2 | ADR/FAULT | optional: the TAS pulls it low on a fault |
 | 3.3V | DVDD | |
 | GND | GND | one common ground with the ESP |
 | — | PVDD | the amplifier's supply |
@@ -94,12 +94,12 @@ Control**:
 | Option | Default | |
 |---|---|---|
 | **TAS5805M amplifier (I2C)** | off | switch it on |
-| TAS5805M I2C SDA / SCL GPIO | 8 / 18 | |
-| TAS5805M ADR/FAULT GPIO | 17 | −1 when it is not wired |
+| TAS5805M I2C SDA / SCL GPIO | 8 / 9 | |
+| TAS5805M ADR/FAULT GPIO | 2 | −1 when it is not wired |
 | **Use the ESP's internal I2C pull-ups** | off | on for a board without the two 4.7 kΩ resistors; I2C then runs at 50 kHz. Works with short wires; the resistors are the proper fix. |
 | TAS5805M I2C clock | 100 kHz | 50 kHz with the internal pull-ups, 400 kHz possible |
 | TAS5805M supply voltage PVDD (mV) | 12000 | your board's PVDD; too low is the safe side. It can also be corrected later on the speaker's page. |
-| Amplifier control GPIO | 21 | the TAS's PDN |
+| Amplifier control GPIO | 1 | the TAS's PDN |
 
 Then build as always (`idf.py build` in `speaker/`). The boot log shows
 `AMPLIFIER: TAS5805M build`.
@@ -131,7 +131,7 @@ admin password, when one is set.
 
 | Field | What it is for |
 |---|---|
-| **Amplifier** | **TAS5805M** or **I2S DAC + amplifier (TPA, MAX98357A…)**. With the second the speaker drives only the amplifier enable pin (GPIO 21), as without this option. A change restarts the speaker. |
+| **Amplifier** | **TAS5805M** or **I2S DAC + amplifier (TPA, MAX98357A…)**. With the second the speaker drives only the amplifier enable pin (GPIO 1), as without this option. A change restarts the speaker. |
 | **State** | what the TAS does now: **Play** (plays), **Sleep** (no session: resting, set up, ready at once), **Hi-Z** (outputs off for a moment, for example while the clocks stop). *(idle)*: no session right now. *Not found*: the TAS does not answer. |
 | **I2C address** | where the TAS answered (0x2C to 0x2F) |
 | **PVDD** | the supply the level is worked out for: *(build)* from `menuconfig`, *(corrected)* saved under Advanced |
@@ -193,7 +193,7 @@ I2S channel, which the ESP fills with the subwoofer's sound.
 ## Faults
 
 The speaker reads the TAS's fault registers every second while it plays,
-and at once when the FAULT pin (GPIO 17) goes low. A fault counts only
+and at once when the FAULT pin (GPIO 2) goes low. A fault counts only
 when two reads in a row show it, so one disturbed read never shows a
 fault.
 
@@ -213,7 +213,7 @@ fault.
 |---|---|---|
 | `I2C idle: SDA=0 SCL=0, both must be 1` | the I2C lines are held low or float | the 4.7 kΩ pull-ups to 3.3 V (or switch on the internal ones), DVDD, ground, the wires |
 | `probe device timeout` | the same: a line cannot go high | as above |
-| `attempt 1/3: no TAS5805M at 0x2C-0x2F` and `I2C scan 0x08-0x77: nothing answers` | the bus works, but nothing answers on it | DVDD 3.3 V at the TAS, PDN going high (GPIO 21), ground, SDA/SCL wires right up to the chip |
+| `attempt 1/3: no TAS5805M at 0x2C-0x2F` and `I2C scan 0x08-0x77: nothing answers` | the bus works, but nothing answers on it | DVDD 3.3 V at the TAS, PDN going high (GPIO 1), ground, SDA/SCL wires right up to the chip |
 | `I2C scan …: 0x..` (another address) | something else answers | the ADR/FAULT resistor and its contact |
 | `fault registers: not readable` … `readable again after N bad reads` | I2C failed for a while, then came back | a loose wire (this is what a loose contact looks like), or a weak bus: add the 4.7 kΩ pull-ups |
 | `TAS5805M did not answer after 3 attempts` | no TAS found: the speaker stays silent | the lines above; after a fix press **Try again** |

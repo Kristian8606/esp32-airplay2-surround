@@ -134,6 +134,7 @@ menu "Surround Build Role"
 
     config AIRPLAY_SURROUND_SYNC_PULSE_GPIO
         int "Sync test pulse GPIO"
+        default 3 if AIRPLAY_ROLE_SPEAKER
         default 50 if IDF_TARGET_ESP32P4
         default 9
         range 0 SOC_GPIO_OUT_RANGE_MAX
@@ -526,6 +527,7 @@ menu "Amplifier Power Control"
 
     config AIRPLAY_AMP_GPIO
         int "Amplifier control GPIO"
+        default 1 if AIRPLAY_ROLE_SPEAKER
         default 21
         range 0 SOC_GPIO_OUT_RANGE_MAX
         depends on AIRPLAY_AMP_CONTROL
@@ -575,12 +577,12 @@ menu "Amplifier Power Control"
 
     config SPK_TAS5805M_SCL_GPIO
         int "TAS5805M I2C SCL GPIO"
-        default 18
+        default 9
         range 0 SOC_GPIO_OUT_RANGE_MAX
 
     config SPK_TAS5805M_FAULT_GPIO
         int "TAS5805M ADR/FAULT GPIO (-1 = not wired)"
-        default 17
+        default 2
         range -1 SOC_GPIO_IN_RANGE_MAX
         help
             The TAS5805M's ADR/FAULT pin, when it is also wired to the ESP.

@@ -359,7 +359,7 @@ default slope) is what fits.
 ## Measuring sync
 
 1. Enable **Surround Build Role → Sync test pulse** on the Streamer and on two
-   speakers (GPIO 9 by default). Each board raises the pin for 10 ms at every
+   speakers (GPIO 9 on the Streamer, GPIO 3 on a speaker). Each board raises the pin for 10 ms at every
    whole second of the Apple TV's clock, as it sees it, and logs
    `PULSE … interrupt late avg … max …`.
 2. Put the three pins on an oscilloscope, trigger on the Streamer, play

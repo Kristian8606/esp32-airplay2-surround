@@ -336,7 +336,7 @@ Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
 | Part | Notes |
 |---|---|
-| **ESP32-S3 board with 8 MB flash and 8 MB PSRAM** (N8R8), e.g. ESP32-S3-DevKitC-1 N8R8, or with 16 MB flash (N16R8, see the note at the top) | PSRAM is required: the stream buffer alone takes 6 MB. Boards without PSRAM (or with 2 MB) will not work. |
+| **ESP32-S3 board with 8 MB flash and 8 MB PSRAM** (N8R8), e.g. ESP32-S3-DevKitC-1 N8R8 or a **Seeed Studio XIAO ESP32S3**, or with 16 MB flash (N16R8, see the note at the top) | PSRAM is required: the stream buffer alone takes 6 MB. Boards without PSRAM (or with 2 MB) will not work. A DevKitC and a XIAO use the same pins ([XIAO ESP32S3](docs/hardware.md#seeed-studio-xiao-esp32s3)). |
 | **Audio output**, one of: | |
 | &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds ([wiring](docs/hardware.md#option-a--i2s-amplifier-max98357a)). |
 | &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel** ([wiring](docs/hardware.md#option-b--dac--any-amplifier)). |

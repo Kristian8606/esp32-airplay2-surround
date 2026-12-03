@@ -6,8 +6,11 @@ The Streamer needs no wiring (only the optional calibration microphone, see
 [What you need](../README.md#the-streamer)). Everything below is for the speakers.
 
 > [!NOTE]
-> The GPIOs below are the defaults and can be changed in `menuconfig`
-> (see [Installation](install.md#installation)). Wiring options may be extended in
+> The GPIOs below are the defaults. An ESP32-S3 DevKitC and a **Seeed Studio
+> XIAO ESP32S3** use the same ones ([below](#seeed-studio-xiao-esp32s3)), so one
+> speaker firmware fits both. Another board: change the pins in `menuconfig`
+> (see [Installation](install.md#installation)); such a speaker then has a
+> firmware of its own and is updated on its own page. Wiring options may be extended in
 > future versions; this section will be updated.
 
 ## Option A — I2S amplifier (MAX98357A)
@@ -98,9 +101,9 @@ amplifies, with a level setting, its protections and quiet power states.
 | ESP32-S3 | TAS5805M |
 |---|---|
 | GPIO 5 / 6 / 4 | SCLK / LRCLK / SDIN |
-| GPIO 21 | PDN (10 kΩ pull-down to GND) |
-| GPIO 8 / 18 | SDA / SCL (4.7 kΩ to 3.3 V each) |
-| GPIO 17 (optional) | ADR/FAULT |
+| GPIO 1 | PDN (10 kΩ pull-down to GND) |
+| GPIO 8 / 9 | SDA / SCL (4.7 kΩ to 3.3 V each) |
+| GPIO 2 (optional) | ADR/FAULT |
 | 3.3V / GND | DVDD / GND |
 
 Everything about it, from the wiring and `menuconfig` to the speaker's
@@ -109,11 +112,40 @@ Amplifier card, the level, the faults and troubleshooting:
 
 <br clear="right">
 
+## Seeed Studio XIAO ESP32S3
+
+The DevKitC and the XIAO ESP32S3 use the **same GPIOs**, so one speaker
+firmware fits both and the Streamer updates every speaker, whatever its
+board; nothing is set in menuconfig. The wiring of Options A–C stays, on
+these pads:
+
+| Function | GPIO | XIAO pad |
+|---|---|---|
+| I2S BCLK / LRCK / DATA | 5 / 6 / 4 | D4 / D5 / D3 |
+| Amplifier enable (TAS5805M PDN, PCM5102A XSMT) | 1 | D0 |
+| TAS5805M SDA / SCL | 8 / 9 | D9 / D10 |
+| TAS5805M ADR/FAULT | 2 | D1 |
+| Wired latency measurement (ADC loopback) | 7 | D8 |
+| WS2812 RGB VU LED | 38 | none: the XIAO has no RGB LED and no pad for GPIO38, so nothing lights |
+| Sync test pulse | 3 | D2 |
+
+Left free: 43 (D6), where the ESP32-S3 writes its boot log, and GPIO21,
+the XIAO's orange LED.
+
+> [!IMPORTANT]
+> **Speakers wired before v4.5.126 on a DevKitC** move three wires to the
+> new pins: amplifier enable **21 → 1**, TAS5805M SCL **18 → 9**, FAULT
+> **17 → 2** (and the sync test pulse 9 → 3). I2S, SDA, the ADC loopback
+> and the LED stay. Or keep the old wiring and set the old pins in
+> menuconfig; such a speaker then has a firmware of its own and is updated
+> on its own page. Power the XIAO from its 5V pad or USB-C; its 3V3
+pad gives up to 700 mA for a DAC or the TAS5805M's DVDD.
+
 ## Optional extras (speakers)
 
 | Function | Default GPIO | Notes |
 |---|---|---|
-| Amplifier enable / standby | 21 | switches the amplifier on while audio plays; active high or low |
+| Amplifier enable / standby | 1 | switches the amplifier on while audio plays; active high or low |
 | WS2812 RGB VU LED | 38 | the on-board LED of many DevKitC boards |
 | Wired latency measurement (ADC loopback) | 7 | DAC output → coupling capacitor + bias divider → ADC pin |
 | Sync test pulse (also on the Streamer) | 9 | for an oscilloscope, see [Measuring sync](calibration.md#measuring-sync) |
