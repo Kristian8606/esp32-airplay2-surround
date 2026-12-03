@@ -6,16 +6,16 @@
 #include "esp_err.h"
 #include "esp_http_server.h"
 
-/* Web radio on the Gateway: an addition beside AirPlay, not a change to it.
+/* Web radio on the Streamer: an addition beside AirPlay, not a change to it.
  *
  * Starting the radio ends the AirPlay session the way the room calibration
  * does (rtsp_server_stop) and starts the AirPlay listener again at once, so
- * the Gateway stays an AirPlay receiver. The radio then plays to the speakers
- * as a buffered (type 103) sender inside the Gateway: it reads the station
+ * the Streamer stays an AirPlay receiver. The radio then plays to the speakers
+ * as a buffered (type 103) sender inside the Streamer: it reads the station
  * (HTTP/HTTPS, MP3 or AAC), encodes ALAC (48 kHz streams as 48 kHz / 24 bit,
  * others in their own rate at 16 bit), and makes the same sound_engine calls
  * RTSP makes, so the speakers get the same messages and the relay the same
- * frames as from an Apple sender. The speakers' clock line is the Gateway's
+ * frames as from an Apple sender. The speakers' clock line is the Streamer's
  * own clock while the radio plays.
  *
  * AirPlay wins: the first sound_engine call of a sender while the radio
@@ -42,7 +42,7 @@ bool gw_radio_active(void);
 void gw_radio_yield(void);
 
 /* gw_speakers.c: while the radio holds the speakers, the line its TIME
- * messages carry (the Gateway's own clock); false otherwise. */
+ * messages carry (the Streamer's own clock); false otherwise. */
 bool gw_radio_clock_line(apple_clock_line_t *out);
 
 /* GET /api/radio (status), POST /api/radio/start {"url","name","logo","vol"},

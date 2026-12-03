@@ -28,7 +28,7 @@ void amp_control_clocks_stopped(void);
 void amp_control_request(void);
 void amp_control_request_from_isr(void);
 
-/* Amplifier alerts for the Gateway (STATUS flags): an error that keeps it
+/* Amplifier alerts for the Streamer (STATUS flags): an error that keeps it
  * silent (it did not answer, a fault), and a warning (over-temperature
  * warning). Any task, never blocks. 0 for the GPIO backend. */
 #define AMP_ALERT_FAULT 0x01U

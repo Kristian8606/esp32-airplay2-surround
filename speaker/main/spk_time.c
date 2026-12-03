@@ -16,7 +16,7 @@ static const char *TAG = "spk_time";
 #define SPK_TIME_WARN_MS      10000
 #define SPK_TIME_LOG_MS       10000
 #define SPK_TIME_GAP_LOG_MS   1000 /* a longer gap between TIMEs is logged */
-/* The Gateway's instant lies in the past by the message's transport time.
+/* The Streamer's instant lies in the past by the message's transport time.
  * Outside this window the two TSF readings do not belong together. */
 #define SPK_TIME_MIN_DELAY_NS (-5000000LL)
 #define SPK_TIME_MAX_DELAY_NS 2000000000LL

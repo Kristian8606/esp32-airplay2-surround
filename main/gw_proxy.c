@@ -1,8 +1,8 @@
-/* Gateway build: the sound_engine.h API without a decoder or I2S output.
+/* Streamer build: the sound_engine.h API without a decoder or I2S output.
  *
  * RTSP (rtsp_handlers.c, rtsp_server.c, rtsp_conn.c) is built unchanged and
  * calls these functions exactly as on a speaker. Each call keeps the state
- * the Gateway must answer RTSP from by itself (port, idle, sample rate,
+ * the Streamer must answer RTSP from by itself (port, idle, sample rate,
  * volume), is logged with a "FWD" prefix and is forwarded with the same
  * arguments to the speakers (gw_speakers.c), which make the same call.
  * The buffered audio stream is accepted by gw_relay.c, the realtime UDP
@@ -229,7 +229,7 @@ void sound_engine_stop(void) {
 uint16_t sound_engine_get_buffered_port(void) { return s.buffered_port; }
 
 /* RTSP calls this inside a critical section (rtsp_conn.c volume_lock), where
- * a speaker only stores an atomic. So does the Gateway: no log, lock or
+ * a speaker only stores an atomic. So does the Streamer: no log, lock or
  * socket here; the speakers task forwards it (gw_speakers_post_volume). */
 void sound_engine_set_volume_q15(int32_t volume_q15) {
   if (volume_q15 < 0) volume_q15 = 0;
@@ -290,7 +290,7 @@ void sound_engine_set_immediate_flush(uint32_t until_seq, uint32_t until_ts) {
   const surround_immediate_flush_t m = {.until_seq = until_seq,
                                         .until_ts = until_ts};
   gw_speakers_send(SURROUND_MSG_IMMEDIATE_FLUSH, &m, sizeof(m));
-  /* The old track waiting in the Gateway's buffer is not sent at all. */
+  /* The old track waiting in the Streamer's buffer is not sent at all. */
   gw_relay_flush(until_seq);
 }
 
@@ -347,7 +347,7 @@ bool sound_engine_set_realtime_anchor_local(
     uint64_t remote_ptp_ns, uint64_t candidate_local_ns, uint32_t rtp_time,
     sound_realtime_anchor_result_t *result) {
   gw_local_src_yield();
-  /* RTSP converted the anchor with the Gateway's clock; each speaker
+  /* RTSP converted the anchor with the Streamer's clock; each speaker
    * converts the sender time again with its own. */
   AP_LOGI(TAG,
           "FWD set_realtime_anchor_local clock=%016" PRIx64 " epoch=%" PRIu32
@@ -367,7 +367,7 @@ bool sound_engine_set_realtime_anchor_local(
 void sound_engine_set_client_control(uint32_t client_ip,
                                        uint16_t client_control_port) {
   gw_local_src_yield();
-  /* The speakers send their NACKs to the Gateway, which passes them on. */
+  /* The speakers send their NACKs to the Streamer, which passes them on. */
   gw_rt_relay_set_sender_control(client_ip, client_control_port);
   const surround_client_control_t m = {.port = gw_rt_relay_control_port()};
   AP_LOGI(TAG,

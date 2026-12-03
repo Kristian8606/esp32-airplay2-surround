@@ -79,7 +79,7 @@ static const char *TAG = "gw_relay";
 #define GW_RELAY_SLOW_DROP_MS   10000
 #define GW_RELAY_SLOW_FIFO_KIB  64U
 /* Send pacing. The sender sends a new track's audio as fast as the network
- * takes it (~300 KB/s per speaker seen), and the Gateway sends it again to
+ * takes it (~300 KB/s per speaker seen), and the Streamer sends it again to
  * every speaker: with five speakers the Wi-Fi was busy enough that the
  * sender's PTP Syncs arrived late. The speakers keep up to ~90 s of audio,
  * so the relay sends at most GW_RELAY_PACE_FACTOR times real time (plus a
@@ -97,7 +97,7 @@ static const char *TAG = "gw_relay";
  * ~55 s and then the next track ~57 s late: paced, the speakers stayed
  * silent that long again (11-19). Only for a sender on the Apple clock,
  * not in lane mode, and for the USB sound card (gw_uac_src.c), whose line is
- * the Gateway's own time: with its short lead (2 s), a Wi-Fi stall towards
+ * the Streamer's own time: with its short lead (2 s), a Wi-Fi stall towards
  * the speakers otherwise left a growing backlog of frames they only drop
  * (4.7 MB in a test on a busy channel, a crackle every few seconds). */
 #define GW_RELAY_LATE_SKIP_NS (500LL * 1000000LL)
@@ -225,7 +225,7 @@ static struct {
   bool was_playing;
   int64_t playing_since_us;
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-  /* This sender connection is the Gateway's own player in lane mode
+  /* This sender connection is the Streamer's own player in lane mode
    * (latched at accept from s_lanes_next): every frame carries its lane in
    * the RTP header and each speaker gets only its own. */
   bool lanes;
@@ -488,7 +488,7 @@ static void take_flush(void) {
 /* Take the anchor posted by gw_relay_set_anchor(): its local time from the
  * Apple clock, again every GW_RELAY_ANCHOR_REFRESH_US (the line moves). No
  * anchor while paused, in lane mode, or for a sender not on the Apple clock
- * (the Gateway's own player and radio). */
+ * (the Streamer's own player and radio). */
 static void take_anchor(int64_t now_us) {
   taskENTER_CRITICAL(&s_anchor_mux);
   const uint32_t gen = s_anchor_req.gen;

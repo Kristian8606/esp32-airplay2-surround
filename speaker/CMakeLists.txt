@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 
 # Speaker project: `idf.py build flash` in this folder builds the speaker
 # firmware. Its own code is in main/ and components/ (FDK AAC) here; the
-# code shared with the Gateway is ../common, the menuconfig options are in
+# code shared with the Streamer is ../common, the menuconfig options are in
 # ../components. The role (Speaker) is the Kconfig default.
 
 set(AIRPLAY_ROOT "${CMAKE_CURRENT_LIST_DIR}/..")
@@ -18,10 +18,10 @@ if(NOT AIRPLAY_PROJECT_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-
 endif()
 
 # ../components: the menuconfig options and the components shared with the
-# Gateway, the AirPlay core (ap2_core, apple_clock) among them.
+# Streamer, the AirPlay core (ap2_core, apple_clock) among them.
 set(EXTRA_COMPONENT_DIRS "${AIRPLAY_ROOT}/components")
 
-# The settings shared with the Gateway, then this folder's own.
+# The settings shared with the Streamer, then this folder's own.
 if(NOT DEFINED SDKCONFIG_DEFAULTS)
     set(SDKCONFIG_DEFAULTS "${AIRPLAY_ROOT}/sdkconfig.defaults;sdkconfig.defaults")
 endif()

@@ -1,11 +1,11 @@
 #pragma once
 
-/* The Gateway's USB host (docs/player-design.md;
+/* The Streamer's USB host (docs/player-design.md;
  * CONFIG_GATEWAY_USB_PLAYER_USB). One place installs the USB host library
  * and runs its events, so other classes (a UMIK-1 microphone)
  * can join as clients later; hubs are on. The first client is mass storage:
  * a FAT32 drive is mounted at /usb when it is plugged in and let go when it
- * is pulled out, while the Gateway runs. */
+ * is pulled out, while the Streamer runs. */
 
 #include <stdbool.h>
 #include <stdint.h>

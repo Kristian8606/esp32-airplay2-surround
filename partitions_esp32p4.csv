@@ -1,4 +1,4 @@
-# P4 Gateway, 16 MB flash (FireBeetle 2 ESP32-P4). The same layout as
+# P4 Streamer, 16 MB flash (FireBeetle 2 ESP32-P4). The same layout as
 # partitions.csv (S3, 8 MB) up to ota_0, then larger: the P4 app carries the
 # C6 firmware (about 1.2 MB), and storage holds the speakers' S3 firmware.
 # Name,   Type, SubType,  Offset,   Size,    Flags

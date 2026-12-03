@@ -1,6 +1,6 @@
 #pragma once
 
-/* P4 Gateway <-> its C6 co-processor: messages over ESP-Hosted peer data
+/* P4 Streamer <-> its C6 co-processor: messages over ESP-Hosted peer data
  * (custom RPC: esp_hosted_send_custom_data / esp_hosted_register_custom_callback
  * on the P4, eh_cp_feat_peer_data_send / _register_callback on the C6).
  *

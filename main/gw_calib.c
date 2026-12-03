@@ -1220,7 +1220,7 @@ static bool connected_role(const uint8_t mac[6], int8_t *channel) {
   return found;
 }
 
-/* ---- The level limit of each speaker, in the Gateway's NVS ---- */
+/* ---- The level limit of each speaker, in the Streamer's NVS ---- */
 #define CAL_CAP_NS "gw_calib"
 
 static void cap_key(const uint8_t mac[6], char key[16]) {

@@ -6,7 +6,7 @@
 #include "esp_err.h"
 #include "sdkconfig.h"
 
-/* Gateway side of the AirPlay 2 buffered (type 103) audio TCP stream.
+/* Streamer side of the AirPlay 2 buffered (type 103) audio TCP stream.
  *
  * The sender connects to the listener and streams frames of
  * [2-byte big-endian length incl. itself][12-byte RTP header][encrypted body].
@@ -28,7 +28,7 @@
  * the audio from then on for up to ~1 s so it does not miss the start. */
 
 /* The audio buffer (5 MiB of PSRAM with its index), allocated once and kept.
- * Called at start-up, before the Gateway's own senders and the room
+ * Called at start-up, before the Streamer's own senders and the room
  * calibration take PSRAM: allocated by the first stream instead, it sits
  * wherever their buffers left room and splits the PSRAM that is free once
  * they are gone (the calibration's recording needs ~2 MiB in one block).
@@ -45,7 +45,7 @@ bool gw_relay_is_idle(void);
 /* The sender plays (gw_proxy.c, from SET_PLAYING / PAUSE / STOP). Only while
  * it plays must every speaker take audio: one that took none for
  * GW_RELAY_STALL_DROP_MS while the others took theirs, and whose audio fills
- * the Gateway's buffer (less than GW_RELAY_STALL_ROOM_BYTES free), is dropped
+ * the Streamer's buffer (less than GW_RELAY_STALL_ROOM_BYTES free), is dropped
  * from the stream (connected again after GW_RELAY_STALL_RETRY_MS), so it
  * does not hold back the rest until their buffers run dry. Until the buffer
  * fills it is waited for, and a short Wi-Fi gap stays unheard. While paused
@@ -72,7 +72,7 @@ void gw_relay_clear_anchor(void);
 void gw_relay_deferred_flush(uint32_t from_seq);
 
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-/* USB player: the next sender connection is the Gateway's own player in
+/* USB player: the next sender connection is the Streamer's own player in
  * lane mode (one sub-frame per lane, lane in the RTP header CC bits; each
  * speaker gets only its role's lane). Call before connecting; cleared by
  * gw_relay_stop(). An Apple sender's connection is never in lane mode. */

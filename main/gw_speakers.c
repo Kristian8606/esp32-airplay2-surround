@@ -50,7 +50,7 @@ static const char *TAG = "gw_speakers";
 #define GW_TIME_LOG_MS        10000
 /* A speaker playing calibration chirps answers within this time. */
 #define GW_CAL_LINK_GRACE_US  (15LL * 1000000LL)
-/* Firmware from the Gateway: tries per speaker and image, how long one
+/* Firmware from the Streamer: tries per speaker and image, how long one
  * install may take (counted only while nothing plays: the speaker restarts
  * only between streams), and how long nothing must have played (a track
  * change is a STOP and a new SETUP 50 ms apart). A speaker that went away
@@ -136,7 +136,7 @@ static tsf_fit_t s_tsf_shared;
 static uint8_t s_bssid[6];
 static int64_t s_bssid_read_us;
 static int64_t s_time_log_us;
-/* Firmware from the Gateway, under s_lock: tries per speaker for the
+/* Firmware from the Streamer, under s_lock: tries per speaker for the
  * current image, and the one install under way. */
 typedef struct {
   uint8_t mac[6];
@@ -301,7 +301,7 @@ static int64_t link_timeout_us(const gw_speaker_t *sp) {
                           : SURROUND_LINK_TIMEOUT_MS) * 1000LL;
 }
 
-/* ---- Firmware from the Gateway (gw_fw.c); caller holds s_lock ---- */
+/* ---- Firmware from the Streamer (gw_fw.c); caller holds s_lock ---- */
 
 static fw_try_t *fw_tries(const uint8_t mac[6], uint32_t generation) {
   fw_try_t *t = NULL;
@@ -729,7 +729,7 @@ static void time_tick(int64_t now_us) {
   memcpy(m.bssid, s_bssid, sizeof(m.bssid));
 
   apple_clock_line_t al;
-  /* While the web radio plays, its line (the Gateway's own clock). */
+  /* While the web radio plays, its line (the Streamer's own clock). */
   if (!gw_local_src_clock_line(&al)) apple_clock_get(&al);
   int64_t tsf_b_ns = 0;
   if (al.ready &&
@@ -1094,7 +1094,7 @@ esp_err_t gw_speakers_start(void) {
   esp_err_t err = mdns_service_add(name, SURROUND_MDNS_SERVICE,
                                    SURROUND_MDNS_PROTO, bound, txt, 1);
   if (err != ESP_OK) {
-    /* Speakers can still reach the Gateway by a configured address. */
+    /* Speakers can still reach the Streamer by a configured address. */
     ESP_LOGE(TAG, "mDNS %s.%s not advertised: %s", SURROUND_MDNS_SERVICE,
              SURROUND_MDNS_PROTO, esp_err_to_name(err));
   }

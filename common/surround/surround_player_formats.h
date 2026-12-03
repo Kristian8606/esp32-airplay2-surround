@@ -1,6 +1,6 @@
 #pragma once
 
-/* USB player (docs/player-design.md): the formats the Gateway's
+/* USB player (docs/player-design.md): the formats the Streamer's
  * own player sends, one per speaker lane. Each lane carries one channel
  * (the speaker's role); the speaker writes it to both output slots, so its
  * stereo route, EQ and bi-amp see what a LEFT/RIGHT route gives today.

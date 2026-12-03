@@ -26,7 +26,7 @@ extern const uint8_t gw_c6_fw_end_sym[] asm("_binary_gw_c6_fw_bin_end");
 #define CHUNK 1400               /* as tested in 0.2: ~140 KB/s */
 /* After OTAEnd (and OTAActivate) the C6 has its new boot partition set and
  * restarts; ESP-Hosted would then restart the P4 through an abort on the
- * lost link. The Gateway restarts first, cleanly, and resets the C6 again as
+ * lost link. The Streamer restarts first, cleanly, and resets the C6 again as
  * ESP-Hosted starts. */
 #define RESTART_DELAY_MS 300
 #define NVS_NS "gw_c6"
@@ -204,7 +204,7 @@ esp_err_t gw_c6_fw_start(void) {
     return ESP_ERR_INVALID_STATE;
   }
   strlcpy(s_st.image_version, s_img.version, sizeof(s_st.image_version));
-  /* The Gateway's own restarts (after an install) keep the count; switching
+  /* The Streamer's own restarts (after an install) keep the count; switching
    * it on, or its reset pin, starts it again. */
   const esp_reset_reason_t rr = esp_reset_reason();
   if ((rr == ESP_RST_POWERON || rr == ESP_RST_EXT) && tries_get() != 0) {

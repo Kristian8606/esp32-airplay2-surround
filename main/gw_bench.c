@@ -1,5 +1,5 @@
 /* USB player: measurements only (CONFIG_GATEWAY_PLAYER_BENCH,
- * off by default). Nothing here changes what the Gateway does: one task
+ * off by default). Nothing here changes what the Streamer does: one task
  * runs once, some seconds after boot, logs its results with the tag
  * "BENCH" and ends. See docs/player-design.md.
  *

@@ -1,12 +1,12 @@
 #pragma once
 
 /* REW measuring mode (docs/calibration.md, Set up with REW): REW on a Mac
- * measures through AirPlay to the Gateway as usual, and only the marked
+ * measures through AirPlay to the Streamer as usual, and only the marked
  * speaker (or one of its drivers) plays the source's L+R; every other
  * speaker is silent but stays in the stream and in sync.
  *
  * Nothing is saved: the mode ends with stop, 15 minutes after the last
- * action, a Gateway restart, or when the web radio or the USB player
+ * action, a Streamer restart, or when the web radio or the USB player
  * starts. It does not start while one of them plays or a calibration runs,
  * and a calibration does not start while it is on.
  *

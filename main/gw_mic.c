@@ -150,7 +150,7 @@ static void fit_line(void) {
 
 #if CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
 /* The ES8311 over I2C (esp_codec_dev): set up once, then started for each
- * recording once the I2S clocks run (it takes MCLK from the Gateway) and
+ * recording once the I2S clocks run (it takes MCLK from the Streamer) and
  * suspended after it. */
 static i2c_master_bus_handle_t s_i2c;
 static const audio_codec_if_t *s_codec;
@@ -185,7 +185,7 @@ static esp_err_t codec_open(void) {
       .gpio_if = gpio,
       .codec_mode = ESP_CODEC_DEV_WORK_MODE_ADC,
       .pa_pin = -1,          /* the board's speaker amplifier stays off */
-      .master_mode = false,  /* the Gateway gives MCLK, SCLK and LRCK */
+      .master_mode = false,  /* the Streamer gives MCLK, SCLK and LRCK */
       .use_mclk = true,
       .digital_mic = false,  /* an analog microphone on MIC1P/N */
       .no_dac_ref = true,    /* nothing of the DAC in the right slot */

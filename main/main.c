@@ -1,4 +1,4 @@
-/* Surround Gateway firmware: the AirPlay receiver the Apple TV plays to. */
+/* Surround Streamer firmware: the AirPlay receiver the Apple TV plays to. */
 #include "sound_engine.h"
 #include "homekit_reset.h"
 #include "ap2_pairings.h"
@@ -88,7 +88,7 @@ static esp_err_t apple_clock_start_when_ready(void) {
 void app_main(void) {
 #ifdef CONFIG_ESP_HOSTED_HOST
   /* First: the C6 (reset as ESP-Hosted starts) must not send its first time
-   * pulse edge before the capture is set up. Without it the Gateway runs,
+   * pulse edge before the capture is set up. Without it the Streamer runs,
    * the speakers just get no TIME. The Apple clock then takes each Sync's
    * time from the C6's record of it, where there is one. */
   if (gw_c6_time_start() == ESP_OK) apple_clock_set_rx_time_hook(gw_c6_time_ptp_rx);
@@ -105,7 +105,7 @@ void app_main(void) {
   ESP_ERROR_CHECK(e);
 #ifdef CONFIG_ESP_HOSTED_HOST
   /* Does the C6 run the firmware this build carries? If not, it is
-   * installed, and the Gateway restarts with the C6. */
+   * installed, and the Streamer restarts with the C6. */
   (void)gw_c6_fw_start();
 #endif
   ESP_ERROR_CHECK(settings_init());

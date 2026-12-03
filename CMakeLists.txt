@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
-# This folder is the Gateway project: `idf.py build flash` here builds the
-# Gateway. Its own code is in main/; common/ holds the code shared with the
+# This folder is the Streamer project: `idf.py build flash` here builds the
+# Streamer. Its own code is in main/; common/ holds the code shared with the
 # speaker firmware (the project in speaker/), components/ the menuconfig
 # options of both.
 
@@ -20,12 +20,12 @@ if(NOT AIRPLAY_PROJECT_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-
         "Invalid VERSION '${AIRPLAY_PROJECT_VERSION}'. Expected e.g. v2.0.0 or v2.0.1-beta1")
 endif()
 
-# The Gateway role comes from sdkconfig.defaults.gateway, on top of the
+# The Streamer role comes from sdkconfig.defaults.gateway, on top of the
 # settings shared with the speakers.
 if(NOT DEFINED SDKCONFIG_DEFAULTS)
     set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;sdkconfig.defaults.gateway")
 endif()
-# An ESP32-P4 Gateway: the board and chip revision chosen in menuconfig set
+# An ESP32-P4 Streamer: the board and chip revision chosen in menuconfig set
 # the ESP-IDF settings they need (console, chip revision, bootloader log).
 include("${CMAKE_SOURCE_DIR}/common/cmake/p4_board.cmake")
 
@@ -50,7 +50,7 @@ project("airplay-streamer_${AIRPLAY_PROJECT_VERSION}")
 # 16 MB flash with the 8 MB partition table: a warning (see the file).
 include("${CMAKE_SOURCE_DIR}/common/cmake/flash_layout.cmake")
 
-# An ESP32-P4 Gateway: what common/cmake/p4_board.cmake set must have held;
+# An ESP32-P4 Streamer: what common/cmake/p4_board.cmake set must have held;
 # a check, should a setting it does not know about get in the way. The board
 # is kept next to sdkconfig, so that the next run sees a change of board.
 if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)

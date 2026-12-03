@@ -304,7 +304,7 @@ void gw_rew_register_web(httpd_handle_t server) {
       return;
     }
   }
-  /* One route for GET and POST: the Gateway is near max_uri_handlers. */
+  /* One route for GET and POST: the Streamer is near max_uri_handlers. */
   const httpd_uri_t uris[] = {
       {.uri = "/api/rew", .method = HTTP_ANY, .handler = rew_handler},
       {.uri = "/rew.js", .method = HTTP_GET, .handler = rew_js_handler},

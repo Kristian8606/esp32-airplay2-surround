@@ -1,7 +1,7 @@
 # Name,   Type, SubType,  Offset,   Size,    Flags
 # The 16 MB layout (ESP32-S3 N16R8): the same as partitions.csv up to
 # 0x620000, so the apps and the settings stay where they are; storage (the
-# speaker firmware the Gateway hands out) is as large as a speaker's app
+# speaker firmware the Streamer hands out) is as large as a speaker's app
 # slot, and userdata keeps the rest for later features.
 nvs,      data, nvs,      0x9000,   0x10000,
 otadata,  data, ota,      0x19000,  0x2000,

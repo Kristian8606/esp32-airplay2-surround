@@ -62,12 +62,12 @@ struct rtsp_conn {
   bool encrypted;
   /* The control channel's keys and counters are the core's
    * (ap2_hap_channel_*); these hold copies for each frame. */
-  rtsp_cipher_t out_cipher;     /* Gateway to sender */
-  rtsp_frame_reader_t in_frames; /* sender to Gateway */
+  rtsp_cipher_t out_cipher;     /* Streamer to sender */
+  rtsp_frame_reader_t in_frames; /* sender to Streamer */
   bool switch_pending;          /* encrypt after this reply */
   bool paired;                  /* event keys are set */
-  uint8_t event_write[32];      /* Gateway to sender */
-  uint8_t event_read[32];       /* sender to Gateway */
+  uint8_t event_write[32];      /* Streamer to sender */
+  uint8_t event_read[32];       /* sender to Streamer */
 
   bool remote_only;
   char group_id[48];

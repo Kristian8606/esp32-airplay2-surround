@@ -1,6 +1,6 @@
 #pragma once
 
-/* Speaker clock state supplied by Gateway TIME. No sockets or estimator. */
+/* Speaker clock state supplied by Streamer TIME. No sockets or estimator. */
 #include <stdint.h>
 #include <stdbool.h>
 #include "esp_err.h"
@@ -14,7 +14,7 @@ typedef struct {
   uint64_t grandmaster_clock_id;
   uint32_t epoch;
   int64_t raw_offset_ns;
-  /* The Gateway offset, carried forward on its published rate. */
+  /* The Streamer offset, carried forward on its published rate. */
   int64_t filtered_offset_ns;
   int64_t raw_filter_delta_ns;
   /* Age of the current mastership; buffered audio uses this to qualify a
@@ -24,7 +24,7 @@ typedef struct {
   uint32_t sample_age_ms; /* UINT32_MAX when no accepted timing sample exists. */
   /* Diagnostics: why a buffered anchor may never become usable. */
   bool source_mixed; /* source identity changed within selected peer */
-  /* Surround speaker: how fast the offset moves (the Gateway line's rate on
+  /* Surround speaker: how fast the offset moves (the Streamer line's rate on
    * this clock, ppb), which is the I2S correction the sender needs. */
   bool offset_rate_valid;
   int32_t offset_rate_ppb;
@@ -57,7 +57,7 @@ bool ptp_clock_realtime_snapshot_to_local(
 
 void ptp_clock_get_realtime_snapshot(ptp_realtime_snapshot_t *snapshot);
 
-/* The Gateway line mapped to this speaker's clock (spk_time.c). Audio
+/* The Streamer line mapped to this speaker's clock (spk_time.c). Audio
  * reads it through ptp_clock_get_snapshot().
  * A speaker starts with ptp_clock_init_external(): it receives no PTP. */
 typedef struct {

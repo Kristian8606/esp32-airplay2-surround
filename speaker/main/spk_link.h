@@ -4,9 +4,9 @@
 
 #include "esp_err.h"
 
-/* Speaker: the control link to the Gateway.
+/* Speaker: the control link to the Streamer.
  *
- * Finds the Gateway (CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST, else mDNS
+ * Finds the Streamer (CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST, else mDNS
  * _apsurround._tcp), connects, sends HELLO and makes every forwarded
  * sound_engine call locally. Reconnects whenever the link drops; a stream
  * in progress is stopped first. Call after sound_engine_init(). */
@@ -21,6 +21,6 @@ esp_err_t spk_link_suspend(void);
 bool spk_link_idle(void);
 void spk_link_resume(void);
 
-/* A setting the Gateway shows (the role) changed on this speaker's own page:
+/* A setting the Streamer shows (the role) changed on this speaker's own page:
  * report it on the link. */
 void spk_link_config_changed(void);

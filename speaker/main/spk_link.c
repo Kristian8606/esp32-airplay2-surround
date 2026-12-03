@@ -44,8 +44,8 @@ static const char *TAG = "spk_link";
 #define SPK_LINK_RETRY_MS    2000U
 #define SPK_LINK_RX_POLL_MS  500
 #define SPK_MDNS_TIMEOUT_MS  3000U
-/* A send to the Gateway that cannot complete in this time ends the link
- * (the Gateway stopped reading), instead of blocking the link task. */
+/* A send to the Streamer that cannot complete in this time ends the link
+ * (the Streamer stopped reading), instead of blocking the link task. */
 #define SPK_LINK_TX_TIMEOUT_MS 2000
 
 /* The key is copied between these two structs byte for byte. */
@@ -59,12 +59,12 @@ static_assert(sizeof(((sound_cipher_t *)0)->iv) ==
 static bool s_stream_started; /* START_* done, no STOP yet */
 static uint32_t s_gateway_ip;  /* of the current link, network byte order */
 /* Web page requests (other tasks): drop the link and stay away, or report
- * changed settings to the Gateway. */
+ * changed settings to the Streamer. */
 static volatile bool s_suspend;
 static volatile bool s_idle = true; /* no link and no stream */
 static volatile bool s_config_dirty;
 static volatile int s_link_fd = -1;
-/* Tuning from the Gateway web page (settings_get_surround_tuning). The trim
+/* Tuning from the Streamer web page (settings_get_surround_tuning). The trim
  * scales the sender's volume here; audio and loudness see the product. */
 static int32_t s_trim_db10;
 static int32_t s_delay_us;
@@ -76,7 +76,7 @@ static int32_t s_lowpass_hz = SURROUND_LOWPASS_DEFAULT_HZ;
  * only. */
 static int32_t s_lfe_gain_db = SURROUND_LFE_GAIN_DEFAULT_DB;
 #if defined(SURROUND_PROTO_MEASURE)
-/* REW measuring mode from the Gateway (SET_MEASURE). RAM only: a lost link
+/* REW measuring mode from the Streamer (SET_MEASURE). RAM only: a lost link
  * or a restart ends it. */
 static surround_measure_t s_measure;
 #endif
@@ -439,7 +439,7 @@ static void stream_ended(void) {
   amp_control_session_disconnected();
 }
 
-/* One forwarded call: the same sound_engine call RTSP made on the Gateway,
+/* One forwarded call: the same sound_engine call RTSP made on the Streamer,
  * plus the amplifier and LED events RTSP would raise around it. */
 static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
 #define PAYLOAD(T, v)                                                    \
@@ -561,7 +561,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
       break;
     case SURROUND_MSG_REALTIME_ANCHOR: {
       PAYLOAD(surround_realtime_anchor_t, m);
-      /* Same conversion RTSP on the Gateway makes for SETRATEANCHORTIME,
+      /* Same conversion RTSP on the Streamer makes for SETRATEANCHORTIME,
        * with this speaker's clock. */
       ptp_realtime_snapshot_t ps = {0};
       ptp_clock_get_realtime_snapshot(&ps);
@@ -876,7 +876,7 @@ static void link_task(void *arg) {
     }
 #endif
 
-    /* Without the Gateway the stream cannot go on: stop it, so the next
+    /* Without the Streamer the stream cannot go on: stop it, so the next
      * link starts from a clean receiver like a new AirPlay session. */
     if (s_stream_started) {
       AP_LOGI(TAG, "link lost during a stream: stopping it");

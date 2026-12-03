@@ -1,4 +1,4 @@
-/* The Gateway's own pages and APIs: the speakers page, and play/pause and
+/* The Streamer's own pages and APIs: the speakers page, and play/pause and
  * volume of the current AirPlay sender. */
 #include "web_server_internal.h"
 #include "homekit_reset.h"
@@ -44,13 +44,13 @@ static esp_err_t speakers_page_handler(httpd_req_t *req) {
   return web_serve_page(req, web_speakers_start, web_speakers_end);
 }
 
-/* The speakers page is the Gateway's home page; /speakers keeps working. */
+/* The speakers page is the Streamer's home page; /speakers keeps working. */
 esp_err_t web_role_home(httpd_req_t *req) { return speakers_page_handler(req); }
 
 static esp_err_t roomeq_page_handler(httpd_req_t *req) {
   return web_serve_page(req, web_roomeq_start, web_roomeq_end);
 }
-/* ---- Gateway: the Surround speakers and their own settings ---- */
+/* ---- Streamer: the Surround speakers and their own settings ---- */
 static esp_err_t speakers_get_handler(httpd_req_t *req) {
   static gw_speaker_info_t list[SURROUND_MAX_SPEAKERS]; /* httpd task only */
   const size_t n = gw_speakers_list(list);
@@ -101,7 +101,7 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
         cJSON_AddStringToObject(pb, "label", st->label);
       }
 #if CONFIG_GATEWAY_USB_PLAYER
-      /* the Gateway's player: the channel of a 5.1/7.1 file the speaker's lane carries */
+      /* the Streamer's player: the channel of a 5.1/7.1 file the speaker's lane carries */
       else if (sp->config_valid && (st->flags & SURROUND_STATUS_ACTIVE)) {
         int ch = 0, oc = -1;
         char lb[24];
@@ -629,7 +629,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   return ESP_OK;
 }
 
-/* ---- A speaker's own EQ through the Gateway (the Room EQ page) ----
+/* ---- A speaker's own EQ through the Streamer (the Room EQ page) ----
  * POST /api/speakers/eq?mac=..&action=get|apply|both: get reads the
  * speaker's GET /api/eq, apply and both send the body to its POST /api/eq
  * (apply: now, not saved; both: now and saved). The answer is the speaker's,
@@ -754,7 +754,7 @@ bool web_role_source_idle(void) { return rtsp_server_is_idle(); }
 
 esp_err_t web_role_source_start(void) { return rtsp_server_start(); }
 
-/* ---- Speaker firmware the Gateway hands out (gw_fw.c) ---- */
+/* ---- Speaker firmware the Streamer hands out (gw_fw.c) ---- */
 static esp_err_t speaker_fw_get_handler(httpd_req_t *req) {
   gw_fw_image_t img;
   gw_fw_get(&img);
@@ -794,7 +794,7 @@ static esp_err_t speaker_fw_post_handler(httpd_req_t *req) {
 static esp_err_t speaker_fw_bin_handler(httpd_req_t *req) { return gw_fw_serve(req); }
 
 #ifdef CONFIG_ESP_HOSTED_HOST
-/* ---- Gateway on a P4: the firmware of its C6 Wi-Fi chip (System card) ---- */
+/* ---- Streamer on a P4: the firmware of its C6 Wi-Fi chip (System card) ---- */
 static const char *c6_state_name(gw_c6_fw_state_t st) {
   switch (st) {
     case GW_C6_FW_CHECKING: return "checking";
@@ -818,7 +818,7 @@ static esp_err_t c6_get_handler(httpd_req_t *req) {
   web_send_json(req, r);
   return ESP_OK;
 }
-/* {"action":"update"}: installs the Gateway's C6 image now; the Gateway
+/* {"action":"update"}: installs the Streamer's C6 image now; the Streamer
  * restarts after it (about 15 s). */
 static esp_err_t c6_post_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;

@@ -1,4 +1,4 @@
-# Gateway firmware: the AirPlay receiver the Apple TV plays to (mDNS,
+# Streamer firmware: the AirPlay receiver the Apple TV plays to (mDNS,
 # pairing, RTSP, PTP). It has no decoder and no I2S: gw_proxy.c implements
 # the sound_engine.h API that RTSP calls and forwards every call and the
 # raw audio to the speakers.

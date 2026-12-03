@@ -1,6 +1,6 @@
 #pragma once
 
-/* M4A for the Gateway's player: the audio track's index from
+/* M4A for the Streamer's player: the audio track's index from
  * moov, wherever moov is in the file, read with the source's read_at. The
  * player feeds each sample (an ALAC, AAC or MP3 frame) to the decoder
  * itself, so it can start at any sample: exact seeking, and files with moov

@@ -244,7 +244,7 @@ static bool rate_ok(int r) {
 #define FILE_TASK_STACK  8192 /* VFS, FatFs and the USB transfer below read() */
 #define FILE_TASK_PRIO   3
 #define FILE_TASK_CORE   1
-/* at least one tick: the Gateway runs FreeRTOS at 100 Hz, where
+/* at least one tick: the Streamer runs FreeRTOS at 100 Hz, where
  * pdMS_TO_TICKS(5) is 0 and a wait becomes a busy loop */
 #define FILE_TICKS(ms) (pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1)
 /* How long a close waits for the reader task; a read() that hangs longer

@@ -5,7 +5,7 @@
 
 #include "esp_err.h"
 
-/* The AirPlay 2 control server of the Gateway (TCP 7000). See docs/rtsp-spec.md. */
+/* The AirPlay 2 control server of the Streamer (TCP 7000). See docs/rtsp-spec.md. */
 
 /* Starts serving senders; ESP_OK also when it already runs. */
 esp_err_t rtsp_server_start(void);

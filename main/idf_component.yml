@@ -11,7 +11,7 @@ dependencies:
       - if: "target != esp32p4"
         version: "^2.5.0"
   espressif/cjson: "^1.7.19"
-  # Wi-Fi of the P4 Gateway through its C6 co-processor (SDIO). ESP-IDF
+  # Wi-Fi of the P4 Streamer through its C6 co-processor (SDIO). ESP-IDF
   # v6.1 has esp_wifi_remote built in, so this is the only extra component.
   espressif/esp_hosted:
     version: "==3.1.0"

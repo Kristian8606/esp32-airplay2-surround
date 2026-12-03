@@ -1,7 +1,7 @@
 #pragma once
 
 /* Room calibration test signals, shared by the speaker (which plays them)
- * and the Gateway (which looks for them in the microphone recording), so
+ * and the Streamer (which looks for them in the microphone recording), so
  * both use exactly the same waveform at their own sample rate.
  *
  * Chirps: short linear sweeps for the travel time and level of every speaker.

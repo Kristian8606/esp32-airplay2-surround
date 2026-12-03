@@ -1,8 +1,8 @@
 #pragma once
 
-/* Gateway: the speaker firmware it hands out.
+/* Streamer: the speaker firmware it hands out.
  *
- * The speakers page uploads a speaker .bin once; the Gateway keeps it in the
+ * The speakers page uploads a speaker .bin once; the Streamer keeps it in the
  * "storage" partition (otherwise unused) with its size, SHA-256 and build id
  * in NVS. gw_speakers.c then sends FW_UPDATE to every speaker whose HELLO
  * shows another build, one at a time and at once (a speaker in a stream

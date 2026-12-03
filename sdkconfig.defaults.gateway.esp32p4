@@ -1,4 +1,4 @@
-# ESP32-P4 Gateway: applied after sdkconfig.defaults.gateway (ESP-IDF adds
+# ESP32-P4 Streamer: applied after sdkconfig.defaults.gateway (ESP-IDF adds
 # <defaults file>.<target> by itself). On the S3 the USB player's drive
 # takes the native USB port, so its console is on UART0; the P4 has a
 # separate port for the drive, so the console stays on the USB-Serial/JTAG

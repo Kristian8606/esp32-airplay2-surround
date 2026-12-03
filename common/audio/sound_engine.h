@@ -12,7 +12,7 @@
 #define AP2_BUFFERED_AUDIO_BUFFER_REQUEST_BYTES (6U * 1024U * 1024U)
 
 /* Capacity advertised to the AirPlay type-103 sender. Speakers advertise
- * their 6 MiB FIFO. The Gateway takes its advertisement from Kconfig and
+ * their 6 MiB FIFO. The Streamer takes its advertisement from Kconfig and
  * applies TCP backpressure based on the available space in its relay ring. */
 #ifdef CONFIG_AIRPLAY_GW_ADVERTISED_BUFFER_KIB
 #define AP2_BUFFERED_AUDIO_ADVERTISED_BYTES \
@@ -23,7 +23,7 @@
 
 /* AirPlay 2 audio receiver: buffered AAC/ALAC plus realtime ALAC. Implemented
  * twice: the speaker's audio engine (speaker/main/audio/sound_engine.c) and
- * the Gateway's proxy that forwards each call to the speakers (gw_proxy.c). */
+ * the Streamer's proxy that forwards each call to the speakers (gw_proxy.c). */
 typedef struct {
   char codec[32];
   int sample_rate;
@@ -72,7 +72,7 @@ bool sound_engine_is_idle(void);
  * media is stopped, audio worker tasks exit, all large codec/PCM stores are
  * freed, and sound_engine_init() may be called afterwards to restore the
  * engine. Call only when no stream can start: on the speaker after
- * spk_link_suspend(), on the Gateway after the RTSP server stopped. */
+ * spk_link_suspend(), on the Streamer after the RTSP server stopped. */
 esp_err_t sound_engine_release_for_wifi_scan(void);
 void sound_engine_set_format(const sound_format_t *format);
 uint32_t sound_engine_get_sample_rate(void);
@@ -186,7 +186,7 @@ void sound_engine_set_lfe_lowpass_hz(uint32_t hz);
  * Runtime only, no NVS. */
 void sound_engine_set_lfe_gain_db(uint32_t db);
 
-/* What the receiver is playing, for status pages (Surround Gateway list). */
+/* What the receiver is playing, for status pages (Surround Streamer list). */
 typedef struct {
   bool active;  /* a stream is started */
   bool playing;
@@ -201,7 +201,7 @@ typedef struct {
 void sound_engine_get_playback_info(sound_engine_playback_info_t *out);
 
 /* Speaker: wired ADC loopback measurement. The caller must first suspend the
- * Gateway link and call sound_engine_release_for_wifi_scan() (exactly like
+ * Streamer link and call sound_engine_release_for_wifi_scan() (exactly like
  * the Wi-Fi scan) and resume afterwards. Blocks ~2-3 s. Does NOT apply the
  * result. */
 esp_err_t sound_engine_measure_output_latency(latency_cal_result_t *res,

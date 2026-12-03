@@ -1,6 +1,6 @@
-# ESP32-P4 Gateway: applied after sdkconfig.defaults when the target is
+# ESP32-P4 Streamer: applied after sdkconfig.defaults when the target is
 # esp32p4 (ESP-IDF adds <defaults file>.<target> by itself). The speakers
-# stay S3 and never read this file. The board (menuconfig: Gateway board)
+# stay S3 and never read this file. The board (menuconfig: Streamer board)
 # picks the rest: the FireBeetle 2 (docs/p4-gateway-bringup.md) or the
 # Waveshare ESP32-P4-NANO.
 
@@ -43,7 +43,7 @@ CONFIG_ESP_HOSTED_HOST_FEAT_POWER_SAVE=n
 # (esp_hosted docs/design/performance.md), which sent fastest in 0.3. TX
 # buffers stay static: SPIRAM_TRY_ALLOCATE_WIFI_LWIP (sdkconfig.defaults)
 # rules out the dynamic type; 32 of them, as sdkconfig.defaults.gateway gives
-# the S3 Gateway, since the Gateway sends the stream to every speaker.
+# the S3 Streamer, since the Streamer sends the stream to every speaker.
 CONFIG_WIFI_RMT_STATIC_RX_BUFFER_NUM=16
 CONFIG_WIFI_RMT_DYNAMIC_RX_BUFFER_NUM=64
 CONFIG_WIFI_RMT_STATIC_TX_BUFFER=y

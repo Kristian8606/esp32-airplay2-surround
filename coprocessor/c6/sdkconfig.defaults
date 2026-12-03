@@ -15,7 +15,7 @@ CONFIG_EH_TRANSPORT_CP_SDIO=y
 # Host power save off on this side too: the WAKEUP line (C6 GPIO2 -> P4
 # GPIO6) carries the time pulse instead.
 CONFIG_ESP_HOSTED_CP_FEAT_HOST_PS=n
-# The Gateway uses no Bluetooth.
+# The Streamer uses no Bluetooth.
 CONFIG_BT_ENABLED=n
 
 # Wi-Fi: the station runs without power save (the host asks WIFI_PS_NONE).

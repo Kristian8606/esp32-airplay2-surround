@@ -3,8 +3,8 @@
 /* The USB sound card (docs/usb-audio-design.md;
  * CONFIG_GATEWAY_USB_AUDIO). The drive's USB port is either the USB
  * player's drive (the default) or a UAC2 sound card for a computer, saved
- * in NVS; the Gateway restarts into the other. The card: 44.1 kHz, stereo
- * out (16 bits) with an asynchronous feedback endpoint, so the Gateway's
+ * in NVS; the Streamer restarts into the other. The card: 44.1 kHz, stereo
+ * out (16 bits) with an asynchronous feedback endpoint, so the Streamer's
  * clock sets the rate, with mute and volume; no input (GW_UAC_MIC,
  * usb_audio/gw_tusb_config.h). What the computer plays goes to the speakers
  * (gw_uac_src.h). */
@@ -23,7 +23,7 @@ typedef enum {
 gw_usb_port_t gw_usb_port_mode(void);
 const char *gw_usb_port_name(gw_usb_port_t mode);
 bool gw_usb_port_from_name(const char *name, gw_usb_port_t *out);
-/* Saves the mode and, if it differs from this boot's, restarts the Gateway
+/* Saves the mode and, if it differs from this boot's, restarts the Streamer
  * into it about a second later (so the web answer still goes out).
  * *restarting says whether it will. */
 esp_err_t gw_usb_port_set(gw_usb_port_t mode, bool *restarting);

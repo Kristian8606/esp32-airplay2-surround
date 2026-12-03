@@ -3,9 +3,9 @@
 /* The USB sound card's audio to the speakers (docs/usb-audio-design.md;
  * CONFIG_GATEWAY_USB_AUDIO). A local sender like the web radio: what the
  * computer plays goes to the speakers as a realtime AirPlay stream inside
- * the Gateway (UDP, ALAC 44.1 kHz / 16 bit, stereo, each speaker plays its
+ * the Streamer (UDP, ALAC 44.1 kHz / 16 bit, stereo, each speaker plays its
  * role from it; a lost packet is sent again when a speaker asks), on the
- * Gateway's own clock, a fixed 1 s ahead.
+ * Streamer's own clock, a fixed 1 s ahead.
  *
  * It starts when the computer plays sound (not silence) and nothing took the
  * speakers from it since the computer opened its output or since 2 s of
@@ -24,7 +24,7 @@
 /* Once, from gw_uac_start(). */
 esp_err_t gw_uac_src_init(void);
 
-/* gw_uac.c's task, at the card's 44.1 kHz on the Gateway's clock: the
+/* gw_uac.c's task, at the card's 44.1 kHz on the Streamer's clock: the
  * output's samples as the computer sent them (16 bits, or 24, of which the
  * top 16 are kept; little-endian, stereo), or NULL for
  * frames that did not come (silence in their place). */

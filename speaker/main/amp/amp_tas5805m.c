@@ -256,7 +256,7 @@ static void tas_count(amp_tas_count_t k, bool now) {
 /* A read is believed only when no reserved bit is set (7.6.1.36-39 give
  * them as 0): on a weak or disturbed bus a read can come back as 0xFF.
  * And a fault counts only when two reads in a row show it, so one bad
- * read never shows a fault on the page or the Gateway. */
+ * read never shows a fault on the page or the Streamer. */
 static void tas_bad_read(const char *why) {
   if (s_bad_reads++ == 0U) ESP_LOGW(TAG, "fault registers: %s", why);
 }

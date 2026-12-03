@@ -31,7 +31,7 @@ typedef struct {
 
 static volatile bool s_running;
 
-/* GET the image from the Gateway (gw_fw_serve(): a plain response with
+/* GET the image from the Streamer (gw_fw_serve(): a plain response with
  * Content-Length). Returns the socket with the headers read; the body bytes
  * that came with them are at *body, *body_len. -1 on failure. */
 static int http_get(const update_job_t *job, uint8_t *buf, uint8_t **body,

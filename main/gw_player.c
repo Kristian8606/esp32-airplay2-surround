@@ -1,14 +1,14 @@
-/* The Gateway's own player. See gw_player.h.
+/* The Streamer's own player. See gw_player.h.
  *
  * One task (Core 1, away from Wi-Fi and lwIP on Core 0) does it all, as the
  * web radio does: it hands the speakers over from AirPlay, reads the file,
  * splits it into one lane per speaker role (common/surround/surround_route.h),
  * encodes each lane as one-channel ALAC with the light encoder, seals every
  * sub-frame like an AirPlay buffered packet (one key, one nonce counter
- * over all lanes) and writes it to the Gateway's relay over a loopback TCP
+ * over all lanes) and writes it to the Streamer's relay over a loopback TCP
  * connection in the relay's lane mode (lane = role + 2 in the RTP header).
  *
- * Timing as the radio: the Gateway's clock is the line, the anchor goes
+ * Timing as the radio: the Streamer's clock is the line, the anchor goes
  * START_DELAY ahead, and the file is read as fast as the lead allows
  * (MAX_LEAD ahead of the play position). At the end of the file the task
  * waits until the speakers have played what they hold, then stops. */
@@ -1069,7 +1069,7 @@ enum { REC_PCM = 1, REC_END, REC_ERR, REC_SLOTS };
 /* REC_SLOTS: filtered frames (hi-res), int32, the present slots in order */
 #define PL_PIPE_BYTES (512U * 1024U)
 #define PL_PIPE_ITEM  8192U
-/* at least one tick (FreeRTOS runs at 100 Hz on the Gateway) */
+/* at least one tick (FreeRTOS runs at 100 Hz on the Streamer) */
 #define PL_TICKS(ms) (pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1)
 
 /* One record into the queue; waits while it is full, unless the player
@@ -3042,7 +3042,7 @@ esp_err_t gw_player_play_queue(const char *const *urls, int n, int start, int vo
   atomic_store(&s_stop, false);
   atomic_store(&s_running, true);
   TaskHandle_t t = NULL;
-  /* PSRAM stack: internal RAM is the Gateway's scarce resource, and the task
+  /* PSRAM stack: internal RAM is the Streamer's scarce resource, and the task
    * never writes flash. */
   const BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(player_task, "gw_player", PL_TASK_STACK,
                                                         NULL, PL_TASK_PRIORITY, &t, PL_TASK_CORE,
@@ -3493,7 +3493,7 @@ static esp_err_t control_handler(httpd_req_t *req) {
     err = gw_player_jump(index->valueint);
 #if CONFIG_GATEWAY_USB_AUDIO
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "usb_port") == 0) {
-    /* The USB port: "drive" or "card"; the Gateway restarts into it. */
+    /* The USB port: "drive" or "card"; the Streamer restarts into it. */
     const cJSON *m = cJSON_GetObjectItem(j, "mode");
     gw_usb_port_t mode;
     bool restarting = false;

@@ -1,4 +1,4 @@
-/* The Gateway's USB host and its drive. See gw_usb.h. */
+/* The Streamer's USB host and its drive. See gw_usb.h. */
 
 #include "gw_usb.h"
 

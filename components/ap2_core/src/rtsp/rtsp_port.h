@@ -12,7 +12,7 @@
 
 typedef struct rtsp_conn rtsp_conn_t;
 
-/* Buffers for bodies and connection state (PSRAM on the Gateway). */
+/* Buffers for bodies and connection state (PSRAM on the Streamer). */
 void *rtsp_port_malloc(size_t size);
 void rtsp_port_free(void *ptr);
 
@@ -48,7 +48,7 @@ void rtsp_port_device_mac(uint8_t mac[6]);
 
 /* The event port of a connection's session SETUP. open: take a free TCP
  * port and accept on it at once (*port is its number); the event channel
- * uses these keys (Gateway to sender, sender to Gateway) and calls
+ * uses these keys (Streamer to sender, sender to Streamer) and calls
  * rtsp_evconn_new(conn, ...) for each sender that connects. close: stop
  * accepting, close the event connection, give the port back. */
 esp_err_t rtsp_port_event_open(rtsp_conn_t *conn, const uint8_t write_key[32],

@@ -1,5 +1,5 @@
 #pragma once
-/* Time from the C6 co-processor (P4 Gateway; docs/p4-gateway-bringup.md).
+/* Time from the C6 co-processor (P4 Streamer; docs/p4-gateway-bringup.md).
  *
  * The C6 raises the WAKEUP line every SURROUND_TIME_INTERVAL_MS (its pulse,
  * made in hardware) and sends a TICK per edge over ESP-Hosted peer data:

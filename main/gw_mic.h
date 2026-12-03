@@ -1,6 +1,6 @@
 #pragma once
 
-/* Gateway: the room calibration microphone (an INMP441 on I2S, a PDM
+/* Streamer: the room calibration microphone (an INMP441 on I2S, a PDM
  * microphone such as the FireBeetle 2 P4's onboard one, or an ES8311 codec's
  * such as the Waveshare ESP32-P4-NANO's; menuconfig Surround Build Role ->
  * Room calibration microphone).

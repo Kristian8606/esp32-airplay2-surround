@@ -42,7 +42,7 @@ esp_err_t settings_get_volume(float *volume_db);
 esp_err_t settings_set_volume(float volume_db);
 esp_err_t settings_persist_volume(void);
 
-/* Gateway's AirPlay channel limit. Missing key means All (up to 7.1). */
+/* Streamer's AirPlay channel limit. Missing key means All (up to 7.1). */
 bool settings_airplay_71_enabled(void);
 esp_err_t settings_set_airplay_71_enabled(bool enabled);
 
@@ -63,17 +63,17 @@ esp_err_t settings_set_loudness(bool enabled, int32_t reference_db);
 esp_err_t settings_get_mc_speaker(int32_t *speaker);
 esp_err_t settings_set_mc_speaker(int32_t speaker);
 
-/* Surround speaker tuning set from the Gateway web page: level trim in
+/* Surround speaker tuning set from the Streamer web page: level trim in
  * tenths of a dB and extra delay in us. 0 and 0 when nothing saved. */
 esp_err_t settings_get_surround_tuning(int32_t *trim_db10, int32_t *delay_us);
 esp_err_t settings_set_surround_tuning(int32_t trim_db10, int32_t delay_us);
 
-/* Subwoofer crossover set from the Gateway web page, in Hz (0 = off).
+/* Subwoofer crossover set from the Streamer web page, in Hz (0 = off).
  * fallback when nothing was saved. */
 esp_err_t settings_get_lfe_lowpass(int32_t *hz, int32_t fallback);
 esp_err_t settings_set_lfe_lowpass(int32_t hz);
 
-/* Subwoofer LFE gain for 5.1/7.1 in dB, set from the Gateway web page.
+/* Subwoofer LFE gain for 5.1/7.1 in dB, set from the Streamer web page.
  * fallback when nothing was saved. */
 esp_err_t settings_get_lfe_gain(int32_t *db, int32_t fallback);
 esp_err_t settings_set_lfe_gain(int32_t db);

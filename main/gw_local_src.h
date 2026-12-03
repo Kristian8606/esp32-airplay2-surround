@@ -1,6 +1,6 @@
 #pragma once
 
-/* The Gateway's own senders (web radio, USB player): what gw_proxy.c,
+/* The Streamer's own senders (web radio, USB player): what gw_proxy.c,
  * gw_speakers.c and gw_calib.c ask of them, in one place
  * (docs/player-design.md, Senders). Without CONFIG_GATEWAY_USB_PLAYER
  * these are the radio's own functions, inline: the build is as before.
@@ -34,7 +34,7 @@ static inline void gw_local_src_yield(void) {
 }
 
 /* gw_speakers.c: the clock line TIME carries while a local sender holds
- * the speakers (the Gateway's own clock); false otherwise. */
+ * the speakers (the Streamer's own clock); false otherwise. */
 static inline bool gw_local_src_clock_line(apple_clock_line_t *out) {
   if (gw_radio_clock_line(out)) return true;
 #if CONFIG_GATEWAY_USB_PLAYER

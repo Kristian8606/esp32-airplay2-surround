@@ -13,7 +13,7 @@ typedef struct {
   unsigned refs; /* Managed by retain/release. */
 } gw_airplay_artwork_t;
 
-/* On true the Gateway owns storage; data can point inside it. An empty
+/* On true the Streamer owns storage; data can point inside it. An empty
  * image clears the artwork and leaves storage owned by the RTSP reader. */
 bool gw_airplay_artwork_receive(uint8_t *storage, const uint8_t *data, size_t size);
 

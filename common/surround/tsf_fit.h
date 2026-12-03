@@ -7,7 +7,7 @@
  * access point it is connected to, both in ns.
  *
  * Every station of one access point keeps its TSF in step with the AP's
- * beacons, so the TSF is a clock the Gateway and the speakers share. A single
+ * beacons, so the TSF is a clock the Streamer and the speakers share. A single
  * reading jitters by a few microseconds (register read, beacon corrections),
  * but the relation itself is a straight line (two crystals, ppm apart), so a
  * least-squares line over the last samples removes the jitter without lag. */

@@ -1,9 +1,9 @@
-# Surround Gateway build: applied after sdkconfig.defaults by the project in
+# Surround Streamer build: applied after sdkconfig.defaults by the project in
 # this folder (CMakeLists.txt), so a plain `idf.py build flash` here builds
-# the Gateway. The speakers are built in speaker/.
+# the Streamer. The speakers are built in speaker/.
 CONFIG_AIRPLAY_ROLE_GATEWAY=y
 
-# No amplifier on the Gateway.
+# No amplifier on the Streamer.
 CONFIG_AIRPLAY_AMP_CONTROL=n
 
 # Up to 8 speakers, each with a control and an audio TCP connection, next to
@@ -15,14 +15,14 @@ CONFIG_LWIP_MAX_ACTIVE_TCP=48
 # round-trip time in ticks of its slow timer, twice this interval: 500 ms
 # with the default 250, so on a LAN a lost segment waits about 1-1.5 s and a
 # speaker's audio stops for that long. With 100 the tick is 200 ms; on a
-# P4 Gateway such stops, 1.3-2.2 s before, were 0.4-1.3 s (the resend
+# P4 Streamer such stops, 1.3-2.2 s before, were 0.4-1.3 s (the resend
 # timeout also follows the round trip's spread on Wi-Fi). The first resend of
 # a connection, before any round trip is measured, still waits
 # LWIP_TCP_RTO_TIME (1.5 s).
 CONFIG_LWIP_TCP_TMR_INTERVAL=100
 
 # The forwarded calls (FWD ...) and relay statistics are runtime event logs:
-# keep them on the Gateway.
+# keep them on the Streamer.
 CONFIG_AIRPLAY_LOG_RUNTIME=y
 
 # The native USB port (GPIO19/20) is the USB player's drive port (USB host),
@@ -42,7 +42,7 @@ CONFIG_AIRPLAY_HOMEKIT=y
 CONFIG_ENABLE_AIRPLAY_ARTWORK=y
 CONFIG_AIRPLAY_MODEL_ID="AirPlaySpeaker1,1"
 
-# The Gateway transmits: it sends the whole stream to every speaker (up to
+# The Streamer transmits: it sends the whole stream to every speaker (up to
 # 8 x the stream, at up to twice real time while their buffers fill). The
 # shared defaults are sized for a receiver that transmits little (16 static
 # TX buffers, TX BA window 6). Here more TX buffers (each ~1.6 KB of internal

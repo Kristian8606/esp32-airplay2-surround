@@ -3,7 +3,7 @@
  * A local realtime AirPlay sender (type 96, UDP): gw_uac.c's task takes the
  * computer's samples at the card's 44.1 kHz and puts them, as 16-bit
  * stereo, in a ring; this task makes 352-sample ALAC frames of them, seals
- * each as AirPlay does and sends it over loopback UDP to the Gateway's
+ * each as AirPlay does and sends it over loopback UDP to the Streamer's
  * realtime relay (gw_rt_relay.c), which copies it to every speaker. Every
  * second a sync packet (D7) tells the speakers which sample plays when.
  *
@@ -55,7 +55,7 @@ static const char *TAG = "gw_uac_src";
 #define UAC_FRAME         352U /* samples per ALAC frame, like AirPlay */
 #define UAC_FRAME_BYTES   (UAC_FRAME * 2U * 2U)
 #define UAC_RING_BYTES    (UAC_RATE * 4U)         /* 1 s of 16-bit stereo */
-/* 1 s ahead (docs/usb-audio-design.md, Delay). Over TCP the Gateway's
+/* 1 s ahead (docs/usb-audio-design.md, Delay). Over TCP the Streamer's
  * frames to a speaker sometimes stopped for 0.4 to 1.3 s (lwIP's resend
  * timeout), and 1 s ran a speaker dry; over UDP a lost packet is asked for
  * again 0.1 s after the speaker sees the gap, and asked again every 0.25 s. */
@@ -131,7 +131,7 @@ static int64_t now_ns(void) { return esp_timer_get_time() * 1000LL; }
 
 /* The computer's volume and mute (its feature unit): the card is a hardware
  * volume device, so the computer sends its audio at full level and the
- * Gateway sets the speakers' volume from them. They are the USB sound's
+ * Streamer sets the speakers' volume from them. They are the USB sound's
  * own; the radio's and player's saved volume (gw_local_volume) stays. Only
  * this task calls sound_engine (another task's call would stop this
  * sender: gw_uac_src_yield). */
@@ -278,7 +278,7 @@ static bool send_udp(stream_t *o, const uint8_t *p, size_t n, const struct socka
   return false;
 }
 
-/* The sync packet (D7): the sample that plays at a time on the Gateway's
+/* The sync packet (D7): the sample that plays at a time on the Streamer's
  * clock (the line in TIME), the next sample to be sent, the clock. Its time
  * is taken on a whole sample, so every sync says the same mapping. */
 static void send_sync(stream_t *o) {

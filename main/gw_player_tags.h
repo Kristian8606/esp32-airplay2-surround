@@ -1,6 +1,6 @@
 #pragma once
 
-/* Tags and cover art for the Gateway's player (docs/player-design.md): FLAC Vorbis comments and PICTURE, ID3v2.3/2.4 text frames and
+/* Tags and cover art for the Streamer's player (docs/player-design.md): FLAC Vorbis comments and PICTURE, ID3v2.3/2.4 text frames and
  * APIC (any file that starts with an ID3 tag), MP4 ilst (the M4A index
  * fills those in gw_player_m4a.c). Everything through the source's
  * read_at, so the stream keeps its place. Text comes out as UTF-8. */

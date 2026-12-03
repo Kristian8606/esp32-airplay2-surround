@@ -5,15 +5,15 @@
 
 #include "esp_err.h"
 
-/* Gateway side of the AirPlay 2 realtime (type 96) ALAC stream.
+/* Streamer side of the AirPlay 2 realtime (type 96) ALAC stream.
  *
  * The sender sends RTP audio to the data port and sync (D7) and
  * retransmitted packets to the control port, both UDP. The relay copies
  * every datagram unchanged to the same port kind of each speaker
  * (gw_speakers_audio_targets()). Speakers send their retransmit requests
- * (NACKs) to the Gateway's control port; the relay passes each distinct
+ * (NACKs) to the Streamer's control port; the relay passes each distinct
  * request on to the sender's control port, and the answer comes back to the
- * Gateway's control port and goes to every speaker like any control packet. */
+ * Streamer's control port and goes to every speaker like any control packet. */
 
 /* Binds exactly these ports (chosen by RTSP SETUP). Idempotent. */
 esp_err_t gw_rt_relay_start(uint16_t data_port, uint16_t control_port);

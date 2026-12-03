@@ -1,11 +1,11 @@
-/* Web radio on the Gateway. See gw_radio.h.
+/* Web radio on the Streamer. See gw_radio.h.
  *
  * One task does it all: it hands the speakers over from AirPlay, reads the
  * station, decodes it, encodes ALAC frames of 352 samples, seals each one
- * like an AirPlay buffered packet and writes it to the Gateway's own relay
+ * like an AirPlay buffered packet and writes it to the Streamer's own relay
  * over a loopback TCP connection, exactly where an Apple sender writes.
  *
- * Timing: the radio's clock line is the Gateway's esp_timer clock itself
+ * Timing: the radio's clock line is the Streamer's esp_timer clock itself
  * (time = local ns, rate 0) under a clock id of its own. The anchor puts the
  * first frame START_DELAY ahead. Like an Apple buffered sender, the task
  * then sends as far ahead as it can get: everything the station gives (its
@@ -182,7 +182,7 @@ static uint64_t radio_clock_id(void) {
   uint8_t mac[6];
   if (ap2_port_device_mac(mac) != ESP_OK) return 0;
   /* Like an EUI-64 from the MAC, with "RD" in the middle: never the id of an
-   * Apple sender nor the Gateway's own PTP identity (ff:fe there). */
+   * Apple sender nor the Streamer's own PTP identity (ff:fe there). */
   return ((uint64_t)mac[0] << 56) | ((uint64_t)mac[1] << 48) |
          ((uint64_t)mac[2] << 40) | (0x52ULL << 32) | (0x44ULL << 24) |
          ((uint64_t)mac[3] << 16) | ((uint64_t)mac[4] << 8) | mac[5];
@@ -331,7 +331,7 @@ static esp_err_t station_open(station_t *st, const char *url) {
       .buffer_size = RADIO_HTTP_BUF,
       .event_handler = http_event,
       .user_data = st,
-      .user_agent = "ESP32-Surround-Gateway",
+      .user_agent = "ESP32-Surround-Streamer",
       .crt_bundle_attach = esp_crt_bundle_attach,
       .max_redirection_count = 5,
       .keep_alive_enable = false,
@@ -837,7 +837,7 @@ static void take_speakers(uint64_t clock_id) {
       .base_local_ns = 0,
       .base_apple_ns = 0,
       .rate_ppb = 0,
-      .ready_since_ns = 0, /* the Gateway's clock runs since its boot */
+      .ready_since_ns = 0, /* the Streamer's clock runs since its boot */
       .samples = 1000,
       .points = 100,
   };

@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  */
-/* C6 firmware of the P4 Gateway: the standard ESP-Hosted co-processor (1.1),
+/* C6 firmware of the P4 Streamer: the standard ESP-Hosted co-processor (1.1),
  * the C6 clock (1.2), the time pulse on the WAKEUP line (1.3), the TSF
  * line (1.4), PTP receive timestamps (1.5) and the messages to the P4 over
  * peer data (1.7). The hosted core starts by itself (auto init); app_main

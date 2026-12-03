@@ -25,8 +25,8 @@
 struct rtsp_evconn {
   const rtsp_conn_t *conn;    /* whose event port; NULL once done */
   rtsp_evconn_t *next;        /* the list of live event connections */
-  rtsp_cipher_t out;          /* Gateway to sender */
-  rtsp_frame_reader_t in;     /* sender to Gateway */
+  rtsp_cipher_t out;          /* Streamer to sender */
+  rtsp_frame_reader_t in;     /* sender to Streamer */
   rtsp_reader_t reader;
   uint8_t body[COMMAND_BODY_MAX];
   char head[COMMAND_HEAD_MAX];
@@ -266,7 +266,7 @@ int rtsp_evconn_poll(rtsp_evconn_t *ev, uint32_t now_ms, rtsp_send_fn send,
     RTSP_LOGI("remote command %" PRIu32 " sent", id);
     if (command >= RTSP_REMOTE_VOLUME_DOWN) {
       /* The sender shows the new volume but sends no SET_PARAMETER for it:
-       * the Gateway sets it itself (spec "Event channel"). */
+       * the Streamer sets it itself (spec "Event channel"). */
       rtsp_port_lock();
       rtsp_core_remote_volume(rtsp_fraction_to_volume(fraction));
       rtsp_port_unlock();

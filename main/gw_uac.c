@@ -349,7 +349,7 @@ bool tud_audio_set_itf_close_ep_cb(uint8_t rhport, tusb_control_request_t const 
 
 /* The output's feedback: TinyUSB keeps its FIFO at half by telling the
  * computer how fast to send (UAC2: 16.16 on both speeds, which Windows,
- * Linux and macOS take). The FIFO drains at the Gateway's rate (uac_task). */
+ * Linux and macOS take). The FIFO drains at the Streamer's rate (uac_task). */
 void tud_audio_feedback_params_cb(uint8_t func_id, uint8_t alt_itf, audio_feedback_params_t *p) {
   (void)func_id;
   (void)alt_itf;
@@ -424,8 +424,8 @@ bool tud_audio_set_req_entity_cb(uint8_t rhport, tusb_control_request_t const *r
   return false;
 }
 
-/* ---- the Gateway's side ----
- * the output is taken at the card's rate on the Gateway's clock (esp_timer) and
+/* ---- the Streamer's side ----
+ * the output is taken at the card's rate on the Streamer's clock (esp_timer) and
  * dropped, so the feedback has a real consumer to follow; the input gets
  * silence, kept near half its FIFO. */
 
@@ -513,7 +513,7 @@ static void uac_task(void *arg) {
         taskEXIT_CRITICAL(&s_mux);
         want = have - have % out_frame;
       }
-      /* Whole frames to the sender (gw_uac_src.c), at the Gateway's rate;
+      /* Whole frames to the sender (gw_uac_src.c), at the Streamer's rate;
        * what did not come is sent as silence, so the time stays right. */
       const uint16_t chunk = (uint16_t)(sizeof(buf) - sizeof(buf) % out_frame);
       uint32_t got = 0;

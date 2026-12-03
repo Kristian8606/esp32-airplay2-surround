@@ -1,16 +1,16 @@
 #pragma once
 
-/* Gateway <-> speaker control link (one TCP connection per speaker).
+/* Streamer <-> speaker control link (one TCP connection per speaker).
  *
- * The speaker finds the Gateway by mDNS (_apsurround._tcp) and connects.
+ * The speaker finds the Streamer by mDNS (_apsurround._tcp) and connects.
  * Every frame is [u16 big-endian length of type+payload][u8 type][payload].
  * Payloads are the packed structs below; both ends are ESP32-S3 built from
  * this tree, so they share layout and byte order. HELLO carries the protocol
- * version; a speaker whose version differs does not join (the Gateway may
+ * version; a speaker whose version differs does not join (the Streamer may
  * first send it FW_UPDATE, see SURROUND_PROTO_FW_UPDATE).
  *
- * Gateway -> speaker messages are the sound_engine.h calls RTSP makes on
- * the Gateway, with the same arguments; the speaker makes the same calls
+ * Streamer -> speaker messages are the sound_engine.h calls RTSP makes on
+ * the Streamer, with the same arguments; the speaker makes the same calls
  * locally. The audio stream travels on a separate TCP connection
  * (gw_relay.c connects to the port in START_RESULT), so a backlog of audio
  * never delays a command. */
@@ -25,8 +25,8 @@
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
 /* 13: USB player lanes (surround_player_formats.h) and SET_ALAC_CONFIG. Only
  * with the option (on by default), on both sides: a speaker that cannot play
- * the player's lanes does not join a Gateway that sends them, and gets the
- * Gateway's firmware through FW_UPDATE as for any version change.
+ * the player's lanes does not join a Streamer that sends them, and gets the
+ * Streamer's firmware through FW_UPDATE as for any version change.
  * 14: Room EQ's sweeps as REW's (docs/room-eq-design.md): CAL_PLAY carries the
  * sweep's length, range and RMS level, and pink noise for Check levels.
  * 15: REW measuring mode (docs/calibration.md, Set up with REW): SET_MEASURE and
@@ -37,8 +37,8 @@
 #else
 #define SURROUND_PROTO_VERSION   SURROUND_PROTO_VERSION_SWEEPS
 #endif
-/* The first version whose speakers install firmware from the Gateway
- * (FW_UPDATE). A Gateway keeps updating a speaker of any version from this
+/* The first version whose speakers install firmware from the Streamer
+ * (FW_UPDATE). A Streamer keeps updating a speaker of any version from this
  * one on, also when their versions differ: HELLO and FW_UPDATE never change
  * layout, so a later protocol can always bring older speakers up to it. */
 #define SURROUND_PROTO_FW_UPDATE 9
@@ -52,7 +52,7 @@
 /* Largest payload of any message; frames are bounded by it. */
 #define SURROUND_MAX_PAYLOAD     64U
 
-/* Liveness: the Gateway sends PING every interval and the speaker answers
+/* Liveness: the Streamer sends PING every interval and the speaker answers
  * PONG; either side drops the link after the timeout without traffic. */
 #define SURROUND_PING_INTERVAL_MS 2000U
 #define SURROUND_LINK_TIMEOUT_MS  6000U
@@ -62,9 +62,9 @@
  * the last timeline (PTP_EXTERNAL_CARRY_NS in ptp_clock.c). */
 #define SURROUND_LINK_TIMEOUT_STREAM_MS 20000U
 
-/* Sender time: the Gateway sends TIME at the sender's PTP Sync rate. Both
+/* Sender time: the Streamer sends TIME at the sender's PTP Sync rate. Both
  * ends are stations of the same Wi-Fi access point, so they share its TSF
- * (802.11 beacon timer): the Gateway says "sender PTP time P is TSF T, and
+ * (802.11 beacon timer): the Streamer says "sender PTP time P is TSF T, and
  * runs at 1 + rate against the TSF" (apple_clock), and the speaker turns T
  * into its own clock through its own TSF reading. The transport delay of the
  * message does not enter the result. */
@@ -77,7 +77,7 @@
 #define SURROUND_STREAM_BUFFERED 103U
 
 typedef enum {
-  /* speaker -> Gateway */
+  /* speaker -> Streamer */
   SURROUND_MSG_HELLO = 0x01,
   SURROUND_MSG_START_RESULT = 0x02,
   SURROUND_MSG_PONG = 0x03,
@@ -85,7 +85,7 @@ typedef enum {
   SURROUND_MSG_STATUS = 0x05, /* what it plays, every SURROUND_STATUS_MS */
   SURROUND_MSG_CAL_RESULT = 0x06, /* answer to CAL_PLAY */
 
-  /* Gateway -> speaker: sound_engine.h calls */
+  /* Streamer -> speaker: sound_engine.h calls */
   SURROUND_MSG_SET_STREAM_TYPE = 0x10,
   SURROUND_MSG_SET_FORMAT = 0x11,
   SURROUND_MSG_SET_ENCRYPTION = 0x12,
@@ -101,7 +101,7 @@ typedef enum {
   SURROUND_MSG_SET_PLAYOUT_LATENCY = 0x1c,
   /* Realtime (type 96) ALAC: the UDP packets go through gw_rt_relay.c. */
   SURROUND_MSG_START_STREAM = 0x1d,      /* answered by START_RESULT */
-  SURROUND_MSG_SET_CLIENT_CONTROL = 0x1e, /* NACKs go to the Gateway */
+  SURROUND_MSG_SET_CLIENT_CONTROL = 0x1e, /* NACKs go to the Streamer */
   SURROUND_MSG_REALTIME_FLUSH_TO_RTP = 0x1f,
   SURROUND_MSG_REALTIME_FLUSH_WAIT_ANCHOR = 0x20,
   SURROUND_MSG_REALTIME_ANCHOR = 0x21,
@@ -110,21 +110,21 @@ typedef enum {
    * reference cookie (pb/mb/kb 40/10/14) as for every ALAC stream. */
   SURROUND_MSG_SET_ALAC_CONFIG = 0x22,
 
-  /* Gateway -> speaker: link */
+  /* Streamer -> speaker: link */
   SURROUND_MSG_PING = 0x30,
   SURROUND_MSG_TIME = 0x31,
-  /* Gateway -> speaker: its own settings (Gateway web page) */
+  /* Streamer -> speaker: its own settings (Streamer web page) */
   SURROUND_MSG_SET_CONFIG = 0x32,
-  /* Gateway -> speaker: room calibration (gw_calib.c) */
+  /* Streamer -> speaker: room calibration (gw_calib.c) */
   SURROUND_MSG_CAL_PLAY = 0x33,
-  /* Gateway -> speaker: install the firmware the Gateway holds (gw_fw.c).
+  /* Streamer -> speaker: install the firmware the Streamer holds (gw_fw.c).
    * Type and layout are fixed for good (SURROUND_PROTO_FW_UPDATE). */
   SURROUND_MSG_FW_UPDATE = 0x34,
-  /* Gateway -> speaker: REW measuring mode (version 15, gw_rew.c) */
+  /* Streamer -> speaker: REW measuring mode (version 15, gw_rew.c) */
   SURROUND_MSG_SET_MEASURE = 0x35,
 } surround_msg_type_t;
 
-/* Fixed for good, like FW_UPDATE: a Gateway reads it from speakers of any
+/* Fixed for good, like FW_UPDATE: a Streamer reads it from speakers of any
  * protocol version. */
 typedef struct __attribute__((packed)) {
   uint32_t magic;
@@ -143,7 +143,7 @@ typedef struct __attribute__((packed)) {
 } surround_start_result_t;
 
 typedef struct __attribute__((packed)) {
-  uint16_t port; /* the Gateway's realtime control port (its IP is the link's) */
+  uint16_t port; /* the Streamer's realtime control port (its IP is the link's) */
 } surround_client_control_t;
 
 typedef struct __attribute__((packed)) {
@@ -151,7 +151,7 @@ typedef struct __attribute__((packed)) {
 } surround_realtime_flush_t;
 
 /* A realtime SETRATEANCHORTIME in the sender's clock; the speaker maps it to
- * its own clock exactly as RTSP on the Gateway maps it to the Gateway's. */
+ * its own clock exactly as RTSP on the Streamer maps it to the Streamer's. */
 typedef struct __attribute__((packed)) {
   uint64_t clock_id;
   uint64_t remote_ptp_ns;
@@ -216,18 +216,18 @@ typedef struct __attribute__((packed)) {
 } surround_playout_latency_t;
 
 #define SURROUND_TIME_PTP_VALID  0x01U /* ptp_ns and the clock ids are set */
-#define SURROUND_TIME_PTP_LOCKED 0x02U /* the Gateway's PTP lock */
+#define SURROUND_TIME_PTP_LOCKED 0x02U /* the Streamer's PTP lock */
 #define SURROUND_TIME_REALTIME   0x04U /* realtime-mode estimate (type 96) */
 
 typedef struct __attribute__((packed)) {
-  /* The Gateway's TSF (ns) at one instant, from its smoothed TSF fit. */
+  /* The Streamer's TSF (ns) at one instant, from its smoothed TSF fit. */
   int64_t tsf_ns;
-  /* The sender's PTP time at the same instant: the Gateway's smooth line
+  /* The sender's PTP time at the same instant: the Streamer's smooth line
    * (apple_clock), not its raw estimate. */
   int64_t ptp_ns;
   uint64_t source_clock_id;
   uint64_t grandmaster_clock_id;
-  /* Of the Gateway's PTP estimate, at most how long its line has been ready
+  /* Of the Streamer's PTP estimate, at most how long its line has been ready
    * (0 before: speakers start on it only past their PTP readiness). */
   uint32_t mastership_age_ms;
   uint32_t sample_count;
@@ -239,7 +239,7 @@ typedef struct __attribute__((packed)) {
   uint16_t epoch; /* changes when the line steps */
 } surround_time_t;
 
-/* A speaker's own settings, kept in its NVS. The Gateway web page shows and
+/* A speaker's own settings, kept in its NVS. The Streamer web page shows and
  * edits them; the speaker applies a change at once and answers CONFIG. */
 #define SURROUND_TRIM_MIN_DB10  (-300) /* level trim, tenths of a dB */
 #define SURROUND_TRIM_MAX_DB10  0
@@ -285,14 +285,14 @@ typedef struct __attribute__((packed)) {
 #define SURROUND_STATUS_PLAYING   0x02U
 #define SURROUND_STATUS_SYNC      0x04U /* sync_us/servo_ppm are valid */
 #define SURROUND_STATUS_MC        0x08U /* multichannel decode: label valid */
-#define SURROUND_STATUS_TIME      0x10U /* sender time from the Gateway */
+#define SURROUND_STATUS_TIME      0x10U /* sender time from the Streamer */
 /* The speaker's amplifier (TAS5805M builds): a warning (over-temperature
  * warning), and an error that keeps it silent (it did not answer, or a
- * fault). Free bits before: an older Gateway ignores them. */
+ * fault). Free bits before: an older Streamer ignores them. */
 #define SURROUND_STATUS_AMP_WARN  0x20U
 #define SURROUND_STATUS_AMP_FAULT 0x40U
 
-/* What a speaker plays, for the Gateway web page. */
+/* What a speaker plays, for the Streamer web page. */
 typedef struct __attribute__((packed)) {
   uint8_t flags;           /* SURROUND_STATUS_* */
   uint8_t stream_type;     /* SURROUND_STREAM_*, 0 = none */
@@ -333,9 +333,9 @@ typedef struct __attribute__((packed)) {
 } surround_measure_t;
 
 /* Room calibration. The speaker plays CAL_CHIRP_BURSTS test chirps
- * (cal_chirp.h) through its EQ while the Gateway records its microphone, and
+ * (cal_chirp.h) through its EQ while the Streamer records its microphone, and
  * answers when each chirp left the speaker, on the access point's TSF (output
- * latency included). The Gateway finds the chirps in the recording: the
+ * latency included). The Streamer finds the chirps in the recording: the
  * difference is the sound's travel time. Only between streams.
  *
  * Room EQ: a sweep (cal_chirp.h) instead, for one speaker's frequency
@@ -387,7 +387,7 @@ typedef struct __attribute__((packed)) {
   uint8_t way[SURROUND_CAL_BURSTS_MAX];
 } surround_cal_result_t;
 
-/* The speaker fetches the image over HTTP from the Gateway's web server at
+/* The speaker fetches the image over HTTP from the Streamer's web server at
  * the link's address (GET SURROUND_FW_PATH), checks size and SHA-256,
  * installs it and restarts; it comes back with the new firmware in HELLO. */
 #define SURROUND_FW_PATH "/api/speakers/firmware.bin"

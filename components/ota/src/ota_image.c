@@ -54,7 +54,7 @@ int ota_image_kind_len(const char *project, size_t max_len)
     return (int)(us - project);
 }
 
-/* Kinds that are one firmware under two names: the Gateway's project is
+/* Kinds that are one firmware under two names: the Streamer's project is
  * being renamed from airplay-gateway to airplay-streamer, and either takes
  * the other, both ways, so no update or way back gets refused. */
 static const char *kind_canonical(const char *kind, int *len)

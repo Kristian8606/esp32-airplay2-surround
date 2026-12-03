@@ -129,7 +129,7 @@
    1000000LL / 44100LL + 10000LL) /* slowest I2S rate: longest wait */
 #define AP2_START_PRIME_GUARD_BLOCKS        4U
 
-/* Clock servo around the tagged DMA-EOF phase. The Gateway's timeline
+/* Clock servo around the tagged DMA-EOF phase. The Streamer's timeline
  * arrives with its rate on this clock (ptp_clock_snapshot_t.offset_rate_ppb),
  * which is exactly the I2S correction the sender needs (-48.4 ppm on the
  * line, -48 ppm where the former slope-fitting PID settled on the board).
@@ -171,7 +171,7 @@ static void apply_stereo_route(float *block, uint32_t frames,
                                bool multichannel);
 
 /* The payload format of a buffered block by its SSRC: Apple's table first,
- * then (CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) the Gateway player's lane
+ * then (CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) the Streamer player's lane
  * formats, which are never advertised to Apple. */
 static const airplay_audio_format_t *payload_format_by_ssrc(uint32_t ssrc) {
   const airplay_audio_format_t *f = airplay_audio_format_by_ssrc(ssrc);
@@ -991,7 +991,7 @@ static void status_invalidate_sync(void) {
  * Decoding is gated on anchor_local_valid, which needs a locked sender time on
  * the anchor's master for >= 400 ms. If that never happens the stream is
  * silent while the FIFO fills: log the failing condition. The sender time
- * comes from the Gateway's TIME messages (spk_time.c), so there is no local
+ * comes from the Streamer's TIME messages (spk_time.c), so there is no local
  * estimator to restart; the usual causes are no TIME (link) or another
  * access point (no common TSF). */
 static void buffered_timing_watchdog(const timing_snapshot_t *snap) {
@@ -1760,7 +1760,7 @@ static bool pcm_rewind_for_resend(uint32_t rtp, uint32_t pcm_generation,
   return rewound;
 }
 
-/* The last line rate (ppm) seen from the Gateway: the next session starts
+/* The last line rate (ppm) seen from the Streamer: the next session starts
  * from it, and it is kept while no line comes. Playout task only. */
 static double s_line_ppm;
 
@@ -3136,13 +3136,13 @@ static esp_err_t playout_run_latency_calibration(void) {
 
 #endif /* CONFIG_AIRPLAY_LATENCY_CAL */
 
-/* ---- room calibration: test chirps for the Gateway's microphone ----
+/* ---- room calibration: test chirps for the Streamer's microphone ----
  * Same lifecycle as the wired latency test: the engine is released (only
  * between streams), the caller's task owns I2S, plays silence and the chirps
  * and records from the tagged DMA completions when each chirp started at the
  * sync servo's reference point. Unlike the wired test the chirps go through
  * the EQ (a 2-way speaker's crossover protects the tweeter), at the level the
- * Gateway asks for. The engine is restored before returning. */
+ * Streamer asks for. The engine is restored before returning. */
 #define ROOMCAL_GENERATION  0xCA1C0000U
 #define ROOMCAL_LEAD_BLOCKS 16U /* ~170 ms of silence before the first chirp */
 #define ROOMCAL_TAIL_BLOCKS 20U /* the last chirp's echoes */
@@ -3404,7 +3404,7 @@ static void ap2_playout_task(void *arg) {
   uint32_t start_logged_gen = 0;
   uint32_t servo_generation = 0;
   bool servo_seed_pending = true; /* start the next session at the line rate */
-  bool ff_active = false; /* following the Gateway line's rate */
+  bool ff_active = false; /* following the Streamer line's rate */
   int64_t ff_log_us = 0;
 
   while (__atomic_load_n(&s.engine_running, __ATOMIC_ACQUIRE)) {

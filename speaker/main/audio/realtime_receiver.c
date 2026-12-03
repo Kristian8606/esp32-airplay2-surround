@@ -53,7 +53,7 @@
 #define RT_MAX_NACK_COUNT         32U
 /* Wait 100 ms before the first request, retry at
  * 250 ms intervals. NEW requests stop 50 ms (a request's round trip through
- * the Gateway) before the frame is needed, here the staging commit boundary:
+ * the Streamer) before the frame is needed, here the staging commit boundary:
  * it is taken for the I2S queue before it is heard. Do not declare final
  * loss at the last request: an already-requested RTX may still arrive. Final
  * loss is that boundary. */

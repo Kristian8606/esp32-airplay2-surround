@@ -1,8 +1,8 @@
 #pragma once
 
-/* The Gateway's own player (docs/player-design.md;
+/* The Streamer's own player (docs/player-design.md;
  * CONFIG_GATEWAY_USB_PLAYER). Like the web radio it is a buffered sender
- * inside the Gateway, under its own clock line, but it sends one lane per
+ * inside the Streamer, under its own clock line, but it sends one lane per
  * speaker role through the relay's lane mode: each speaker gets only its
  * own channel as one-channel ALAC (common/surround/surround_route.h).
  *

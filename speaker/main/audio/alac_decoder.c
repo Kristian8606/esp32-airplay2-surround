@@ -62,7 +62,7 @@ static uint32_t get_be32(const uint8_t *p) {
   return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-/* The Gateway's lane cookie, when it describes this decoder's stream. */
+/* The Streamer's lane cookie, when it describes this decoder's stream. */
 static bool player_cookie(alac_decoder_t *d) {
   uint8_t c[ALAC_COOKIE_LEN];
   bool valid;
@@ -105,7 +105,7 @@ static bool open_decoder(alac_decoder_t *d) {
 
   make_cookie(d);
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-  (void)player_cookie(d); /* a lane of the Gateway's player: its own cookie */
+  (void)player_cookie(d); /* a lane of the Streamer's player: its own cookie */
 #endif
   esp_alac_dec_cfg_t cfg = ESP_ALAC_DEC_CONFIG_DEFAULT();
   cfg.codec_spec_info = d->cookie;

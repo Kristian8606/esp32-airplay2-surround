@@ -1,7 +1,7 @@
 #pragma once
 
 /* What each speaker role plays from a source, as one table for the
- * Gateway's player (docs/player-design.md). The speakers
+ * Streamer's player (docs/player-design.md). The speakers
  * do the same for Apple streams today (spk_link.c apply_stereo_route,
  * aac_decoder.c); this header does not change them.
  *

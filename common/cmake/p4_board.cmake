@@ -1,5 +1,5 @@
-# ESP32-P4 Gateway: what the board and chip revision chosen in menuconfig
-# (the menu Gateway board (ESP32-P4): Board, Chip revision) need from
+# ESP32-P4 Streamer: what the board and chip revision chosen in menuconfig
+# (the menu Streamer board (ESP32-P4): Board, Chip revision) need from
 # ESP-IDF's own settings. ESP-IDF keeps every value sdkconfig already has, so
 # choosing another board in menuconfig would leave these as they were. This
 # sets them in sdkconfig before ESP-IDF reads it; a configuration that

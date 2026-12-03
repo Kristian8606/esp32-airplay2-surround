@@ -7,7 +7,7 @@
 #include "esp_err.h"
 #include "surround_proto.h"
 
-/* Gateway registry of the speakers' control links.
+/* Streamer registry of the speakers' control links.
  *
  * Starts the control listener (SURROUND_CONTROL_PORT), advertises it by mDNS
  * and runs one task that accepts speakers, reads HELLO/PONG/START_RESULT and
@@ -41,7 +41,7 @@ typedef struct {
   bool audio; /* has an audio port (a stream is on) */
   bool status_valid; /* a recent STATUS */
   surround_status_t status;
-  /* Firmware from the Gateway (gw_fw.c), NULL while it holds none:
+  /* Firmware from the Streamer (gw_fw.c), NULL while it holds none:
    * "current", "pending", "updating", "failed", "halted" (the rollout
    * stopped at another speaker) or "manual" (too old to update itself). */
   const char *fw_update;
@@ -49,7 +49,7 @@ typedef struct {
 
 size_t gw_speakers_list(gw_speaker_info_t out[SURROUND_MAX_SPEAKERS]);
 
-/* The speaker installing the Gateway's firmware right now, if any (it may be
+/* The speaker installing the Streamer's firmware right now, if any (it may be
  * one that gw_speakers_list() does not show: an older protocol). */
 typedef struct {
   bool active;

@@ -1,6 +1,6 @@
-# Speaker firmware: follows the Gateway and plays one channel through I2S.
+# Speaker firmware: follows the Streamer and plays one channel through I2S.
 # It is not an AirPlay receiver (no RTSP, pairing or PTP). Its own code is
-# the audio engine (audio/), the link to the Gateway (spk_link.c,
+# the audio engine (audio/), the link to the Streamer (spk_link.c,
 # spk_time.c) and its pages (web_speaker.c).
 include("${CMAKE_CURRENT_LIST_DIR}/../../common/common.cmake")
 

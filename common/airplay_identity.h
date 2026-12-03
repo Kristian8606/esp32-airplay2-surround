@@ -74,7 +74,7 @@ bool airplay_set_session_active(bool active);
 #define AIRPLAY_SUPPORTED_5_1_BUFFER_STREAM \
   (AIRPLAY_SUPPORTED_STEREO_BUFFER_STREAM | AIRPLAY_FMT_AAC_LC_48000_5_1)
 #if defined(CONFIG_AIRPLAY_ROLE_GATEWAY) && CONFIG_AIRPLAY_ROLE_GATEWAY
-/* Read the Gateway's saved limit when a new session negotiates a format. */
+/* Read the Streamer's saved limit when a new session negotiates a format. */
 uint64_t airplay_gateway_buffer_formats(void);
 /* Close the current sender's control connection. The RTSP listener stays open. */
 void airplay_gateway_disconnect_sender(void);

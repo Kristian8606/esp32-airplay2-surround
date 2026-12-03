@@ -1,6 +1,6 @@
 #pragma once
 
-/* Hi-res down to 44.1 or 48 kHz for the Gateway's player (docs/player-design.md,
+/* Hi-res down to 44.1 or 48 kHz for the Streamer's player (docs/player-design.md,
  * Hi-res): 88.2 and 96 kHz by 2, 176.4 and 192 kHz
  * by 4 (two half-band stages). Flat to 20 kHz within 0.0001 dB; what would
  * fold into 0..20 kHz is down by at least 109 dB. The result is computed:

@@ -53,8 +53,8 @@ void web_role_register(httpd_handle_t server);
 esp_err_t web_role_home(httpd_req_t *req);
 /* The settings page (index.html), for web_role_home(). */
 esp_err_t web_serve_settings(httpd_req_t *req);
-/* What feeds the audio engine (the Gateway's RTSP server, a speaker's link
- * to the Gateway), stopped before maintenance or OTA and started again. */
+/* What feeds the audio engine (the Streamer's RTSP server, a speaker's link
+ * to the Streamer), stopped before maintenance or OTA and started again. */
 esp_err_t web_role_source_stop(void);
 bool web_role_source_idle(void);
 esp_err_t web_role_source_start(void);

@@ -23,7 +23,7 @@ void tsf_fit_reset(tsf_fit_t *fit) {
 }
 
 #if !SOC_WIFI_SUPPORTED
-/* The Wi-Fi radio is a co-processor (the P4 Gateway's C6): ESP-Hosted does not
+/* The Wi-Fi radio is a co-processor (the P4 Streamer's C6): ESP-Hosted does not
  * carry the TSF. A sample is the local time of the C6's time pulse edge,
  * captured in hardware, and the TSF at that edge, from the C6
  * (main/gw_c6_time.c). Its quality comes from that path, so the read checks

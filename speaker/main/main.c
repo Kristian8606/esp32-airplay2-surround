@@ -1,4 +1,4 @@
-/* Surround speaker firmware: follows the Gateway and plays one channel. */
+/* Surround speaker firmware: follows the Streamer and plays one channel. */
 #include "sound_engine.h"
 #include "audio_diag.h"
 #include "amp_control.h"
@@ -94,7 +94,7 @@ void app_main(void) {
    * when diagnostics are disabled or no category is selected. */
   (void)AUDIO_DIAG_INIT();
   /* A speaker is not an AirPlay receiver: no pairing keys, and the sender's
-   * clock comes from the Gateway (spk_time.c), not from PTP packets. */
+   * clock comes from the Streamer (spk_time.c), not from PTP packets. */
   ESP_ERROR_CHECK(ptp_clock_init_external());
   led_init();
 
@@ -113,7 +113,7 @@ void app_main(void) {
     if (pulse_err != ESP_OK) {
       ESP_LOGW(TAG, "Sync test pulse unavailable: %s", esp_err_to_name(pulse_err));
     }
-    /* A speaker always follows the Gateway, the only AirPlay receiver: it is
+    /* A speaker always follows the Streamer, the only AirPlay receiver: it is
      * not advertised and runs no RTSP. The playback buttons act through RTSP,
      * so they are not started either. */
     ESP_ERROR_CHECK(spk_link_start());
