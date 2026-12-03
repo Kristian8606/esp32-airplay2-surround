@@ -95,7 +95,8 @@ ALAC (48 kHz streams at 48 kHz / 24-bit, others at their own rate, 16-bit)
 and plays it to the speakers as a buffered sender of its own, so they play
 it like music from an iPhone (the front pair and the subwoofer). A station
 started while AirPlay plays disconnects the AirPlay sender first; an AirPlay
-sender that connects stops the radio. HLS streams are not supported yet.
+sender that connects stops the radio. HLS streams and station playlists
+(`.m3u`, `.pls`) are planned.
 
 ## Speaker: main page (`http://<speaker-ip>/`)
 

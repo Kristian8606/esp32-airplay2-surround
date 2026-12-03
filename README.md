@@ -103,9 +103,15 @@ system.
   Streamer. (For a speaker that is its own AirPlay receiver, see
   [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).)
 
-**Planned:** 📺 **DLNA** (play from DLNA / UPnP apps, not only AirPlay) and
-🖥️ **a display and an enclosure for the Streamer** (what plays, its cover,
-the source and the controls).
+**Planned:**
+
+- 📺 **DLNA**: play from DLNA / UPnP apps, not only AirPlay.
+- 📻 **More web radio**: HLS streams (`.m3u8`) and station playlists
+  (`.m3u`, `.pls`), so the stations that offer only these play too.
+- 🎤 **A UMIK-1 for Room EQ**: the USB measurement microphone on the
+  Streamer, calibrated, for the frequency response at your seat.
+- 🖥️ **A display and an enclosure for the Streamer**: what plays, its
+  cover, the source and the controls.
 
 > [!NOTE]
 > **The project is under active development.** A Streamer and five speakers
