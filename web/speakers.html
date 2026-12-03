@@ -553,14 +553,15 @@ function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
  * project_name at +48, app_elf_sha256 at +144. The build is the id a
  * firmware reports (firmware_id.c, cut like gw_fw.c); the project name
- * (airplay-gateway_<version> or airplay-speaker_<version>) says which. */
+ * (airplay-gateway_ or airplay-streamer_<version>, the Gateway's new name,
+ * or airplay-speaker_<version>) says which. */
 async function fwInfoOf(f){
  try{const b=new Uint8Array(await f.slice(0,256).arrayBuffer());
   if(b.length<256||b[0]!==0xE9||new DataView(b.buffer).getUint32(32,true)!==0xABCD5432)return {kind:null,build:null};
   const str=(o,n)=>{let t='';for(let i=o;i<o+n&&b[i];i++)t+=String.fromCharCode(b[i]);return t;};
   const v=str(48,32),pr=str(80,32);
   const h=Array.from(b.slice(176,180),x=>x.toString(16).padStart(2,'0')).join('');
-  const kind=/^airplay-gateway/.test(pr)?'gateway':/^airplay-speaker/.test(pr)?'speaker':null;
+  const kind=/^airplay-(gateway|streamer)_/.test(pr)?'gateway':/^airplay-speaker_/.test(pr)?'speaker':null;
   return {kind,build:(v+' '+h).slice(0,23)};}catch(e){return {kind:null,build:null};}
 }
 const FWR={gateway:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Gateway firmware: choose it in the Gateway row'}};

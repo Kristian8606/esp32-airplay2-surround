@@ -162,8 +162,10 @@ static bool image_id(const uint8_t *head, size_t len, char *id, size_t id_len,
   d.project_name[sizeof(d.project_name) - 1] = '\0';
   d.version[sizeof(d.version) - 1] = '\0';
   if (strncmp(d.project_name, GW_FW_PROJECT, strlen(GW_FW_PROJECT)) != 0) {
-    *why = strncmp(d.project_name, "airplay-gateway", 15) == 0
-               ? "This is the Gateway firmware: update the Gateway on its main page"
+    /* airplay-streamer_ is the Gateway's new name */
+    *why = strncmp(d.project_name, "airplay-gateway_", 16) == 0 ||
+                   strncmp(d.project_name, "airplay-streamer_", 17) == 0
+               ? "This is the Gateway firmware: choose it in the Gateway row of the Firmware panel"
                : "Not a speaker firmware (airplay-speaker_*.bin)";
     return false;
   }

@@ -54,6 +54,18 @@ int ota_image_kind_len(const char *project, size_t max_len)
     return (int)(us - project);
 }
 
+/* Kinds that are one firmware under two names: the Gateway's project is
+ * being renamed from airplay-gateway to airplay-streamer, and either takes
+ * the other, both ways, so no update or way back gets refused. */
+static const char *kind_canonical(const char *kind, int *len)
+{
+    if (*len == 16 && memcmp(kind, "airplay-streamer", 16) == 0) {
+        *len = 15;
+        return "airplay-gateway";
+    }
+    return kind;
+}
+
 ota_image_result_t ota_image_check_head(const uint8_t *head, size_t head_len,
                                         uint16_t chip_id,
                                         const char *running_project, size_t running_len,
@@ -86,8 +98,12 @@ ota_image_result_t ota_image_check_head(const uint8_t *head, size_t head_len,
     /* A name without a kind, on either side, never matches. */
     int kind = ota_image_kind_len(project, OTA_IMAGE_DESC_STR_LEN);
     int running_kind = ota_image_kind_len(running_project, running_len);
-    if (kind < 0 || running_kind < 0 || kind != running_kind ||
-        memcmp(project, running_project, (size_t)kind) != 0) {
+    if (kind < 0 || running_kind < 0) {
+        return OTA_IMAGE_OTHER_KIND;
+    }
+    const char *a = kind_canonical(project, &kind);
+    const char *b = kind_canonical(running_project, &running_kind);
+    if (kind != running_kind || memcmp(a, b, (size_t)kind) != 0) {
         return OTA_IMAGE_OTHER_KIND;
     }
     return OTA_IMAGE_OK;
