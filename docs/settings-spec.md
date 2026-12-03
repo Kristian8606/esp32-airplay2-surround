@@ -161,10 +161,11 @@ slots in turn, so that the list then holds the last eight.
 
 - `settings_get_device_name(name, len)`: the saved name when it exists and
   is not empty. Else (missing, empty, NVS cannot be read) the default name:
-  `ESP32 AirPlay ` and the last three hex digits of the Wi-Fi station MAC,
-  upper case (the low 4 bits of byte 4, then byte 5, `%X%02X`): MAC
-  `14:C1:9F:27:BE:C8` → `ESP32 AirPlay EC8`, `AA:BB:CC:01:02:03` →
-  `ESP32 AirPlay 203` [black box]. Always `ESP_OK` apart from bad
+  `ESP32 Streamer-` on the Streamer, `ESP32 Speaker-` on a speaker, and
+  the last four hex digits of the Wi-Fi station MAC, upper case (bytes 4
+  and 5, `%02X%02X`), so two Streamers or speakers in one home differ: MAC
+  `14:C1:9F:27:BE:C8` → `ESP32 Streamer-BEC8`, `AA:BB:CC:01:02:03` →
+  `ESP32 Speaker-0203`. Always `ESP_OK` apart from bad
   arguments [black box].
 - The result is cut to `len - 1` bytes. Cut at a whole UTF-8 character
   (decided; the current code gives the default name instead when the saved
@@ -220,7 +221,7 @@ logged.
    (`Wi-Fi network list not saved: <err>`), `ESP_OK`; the older network is
    still read from `wifi_ssid` / `wifi_pass` and the next start tries again.
 3. `esp_read_mac()` failing: the MAC counts as all zeros
-   (`ESP32 AirPlay 000`).
+   (`ESP32 Streamer-0000`).
 4. `settings_persist_volume()` with no volume in RAM: writes nothing,
    `ESP_OK`.
 5. A NaN volume persists as 0; a value outside the `int32_t` range of

@@ -7,11 +7,18 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "sdkconfig.h"
 
 /* The saved settings of both firmwares, in NVS: device name, Wi-Fi
  * networks, volume and the speaker's audio settings. See spec/spec.md. */
 
-#define SETTINGS_DEFAULT_DEVICE_NAME "ESP32 AirPlay"
+/* The name until one is set (settings_get_device_name), with the last four
+ * hex digits of the Wi-Fi MAC: "ESP32 Speaker-BEC8", "ESP32 Streamer-BEC8". */
+#if CONFIG_AIRPLAY_ROLE_SPEAKER
+#define SETTINGS_DEFAULT_DEVICE_NAME "ESP32 Speaker"
+#else
+#define SETTINGS_DEFAULT_DEVICE_NAME "ESP32 Streamer"
+#endif
 #define SETTINGS_MAX_WIFI_NETWORKS 8
 #define SETTINGS_WIFI_SSID_LEN 33     /* 32 bytes and the NUL */
 #define SETTINGS_WIFI_PASSWORD_LEN 65 /* 64 bytes and the NUL */

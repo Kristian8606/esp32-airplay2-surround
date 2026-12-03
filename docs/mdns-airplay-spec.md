@@ -207,7 +207,8 @@ mdns_service_add("AABBCC010203@Living Room", "_raop", "_tcp", 7000,
   sf=0x4 tp=UDP vn=65537 vs=377.40.00 vv=2)
 ```
 
-The running Streamer [board], device name `ESP32 AirPlay EC8`, MAC
+The running Streamer [board], device name `ESP32 AirPlay EC8` (a name set by hand; the default is now
+`ESP32 Streamer-BEC8`), MAC
 `14:C1:9F:27:BE:C8`:
 
 ```

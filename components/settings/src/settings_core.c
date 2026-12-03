@@ -128,9 +128,8 @@ void settings_wifi_list_put(settings_wifi_list_t *list, const char *ssid,
 
 void settings_default_device_name(const uint8_t mac[6],
                                   char out[SETTINGS_DEFAULT_NAME_SIZE]) {
-  snprintf(out, SETTINGS_DEFAULT_NAME_SIZE, "%s %X%02X",
-           SETTINGS_DEFAULT_DEVICE_NAME, (unsigned)(mac[4] & 0x0F),
-           (unsigned)mac[5]);
+  snprintf(out, SETTINGS_DEFAULT_NAME_SIZE, "%s-%02X%02X",
+           SETTINGS_DEFAULT_DEVICE_NAME, (unsigned)mac[4], (unsigned)mac[5]);
 }
 
 static bool is_continuation(char c) {

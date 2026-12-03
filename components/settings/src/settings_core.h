@@ -20,8 +20,8 @@
   (SETTINGS_WIFI_LIST_HEADER_SIZE +                                            \
    SETTINGS_MAX_WIFI_NETWORKS * SETTINGS_WIFI_SLOT_SIZE) /* 796 */
 
-/* "ESP32 AirPlay " and three hex digits, with the NUL. */
-#define SETTINGS_DEFAULT_NAME_SIZE 18
+/* "ESP32 Streamer-" and four hex digits, with the NUL. */
+#define SETTINGS_DEFAULT_NAME_SIZE 20
 
 typedef struct {
   uint16_t count;    /* 0..8 */
