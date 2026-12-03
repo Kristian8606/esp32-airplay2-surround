@@ -15,7 +15,8 @@ never both. The mode is kept in NVS and the Streamer **restarts into it**
 TinyUSB. Switching live would need TinyUSB to stop cleanly, which is not
 reliable; a restart is simple and frees the drive's memory in sound-card
 mode. The restart ends an AirPlay session, and the page says so before it
-switches. The speakers' protocol does not change.
+switches: **Computer** under Now playing turns the port into the sound card,
+**Music** turns it back to the drive, each after a confirmation. The speakers' protocol does not change.
 
 ## TinyUSB with our own descriptor
 

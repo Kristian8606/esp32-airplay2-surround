@@ -36,7 +36,9 @@ artwork), with play/pause,
 skip and volume buttons that go to the Apple device; the **Music** and
 **Radio** buttons
 start the [USB player](usb-player.md#usb-player-experimental) (its library has the tabs
-**USB**, **Playlists** and **Up next**) or the web radio, which
+**USB**, **Playlists** and **Up next**; **Computer** beside them turns the
+Streamer's USB port into a sound card, and **Music** back, each with a
+restart) or the web radio, which
 then fill the card. Beside it, a **room map** seen from above: the screen at
 the top, you in the middle and all eight positions around you. An empty
 position is dashed, a position with a speaker is outlined, and a speaker

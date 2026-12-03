@@ -72,6 +72,8 @@ const css = `
 .p-row small{color:var(--muted);font-size:11px;white-space:nowrap}
 .p-add{flex:none;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font-size:18px;width:38px;height:38px;cursor:pointer;padding:0;font-family:inherit}
 .p-add:hover{border-color:#fff}
+.r-pill.on{border-color:var(--accent,#8b5cff);color:var(--accent-2,#c4b2ff)}
+.r-pill.dim{opacity:.45}
 .p-tools{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .p-menu{display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:6px;margin:0 0 4px 52px}
 .p-tools .p-menu{margin:0;flex-basis:100%}
@@ -118,7 +120,10 @@ const post = b => fetchJ('/api/player', { method: 'POST', headers: { 'Content-Ty
 
 /* ---- the header button, the bar, the panel (the radio's look) ---- */
 const pill = el('button', 'r-pill', 'Music'); pill.type = 'button'; pill.style.display = 'none';
-const nowBox = document.getElementById('np-src') || document.querySelector('.header .now'); if (nowBox) nowBox.appendChild(pill);
+/* Computer: the Streamer's USB port as a sound card (only a Streamer built
+ * with it reports usb.port); switching the port restarts the Streamer. */
+const pc = el('button', 'r-pill', 'Computer'); pc.type = 'button'; pc.style.display = 'none';
+const nowBox = document.getElementById('np-src') || document.querySelector('.header .now'); if (nowBox) nowBox.append(pill, pc);
 
 const bar = el('div', 'panel p-bar'); bar.style.display = 'none';
 const IC = {
@@ -283,7 +288,7 @@ async function openDir(d, missing) {
   const under = d === '/' ? '/' : d + '/';
   cameFrom = from && from !== d && from.startsWith(under) ? from.slice(under.length).split('/')[0] : null;
   setMsg(missing ? '“' + missing + '” is no longer on the drive: this is the nearest folder.' : '', !!missing);
-  if (r.usb !== 'ready') { for (const k in kids) delete kids[k]; drawTree(false); entries = []; deep = null; list.dataset.dir = ''; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
+  if (r.usb !== 'ready') { for (const k in kids) delete kids[k]; drawTree(false); entries = []; deep = null; list.dataset.dir = ''; drawPath(); tools.textContent = ''; list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
   entries = r.entries || []; deep = null;
   list.dataset.dir = d;
   kids[d] = entries.filter(e => e.dir).map(e => e.name);
@@ -428,29 +433,41 @@ function drawTools(more) {
     if (sub) { const b = el('button', 'btn sec', 'Play all with subfolders'); b.type = 'button'; b.onclick = async () => playUrls(await deepAll(), 0); tools.appendChild(b); }
     if (more) tools.appendChild(el('span', 'msg', 'The first 400 shown.'));
   }
-  portTools();
 }
 /* ---- the USB port: the drive or the sound card (strm_uac.h) ---- */
 function cardText() {
   const c = (cur && cur.usb && cur.usb.card) || {};
   return 'The USB port is the Streamer\'s sound card. ' + (c.connected
     ? 'A computer uses it' + (c.playing ? ', playing (' + c.out_bits + ' bits)' : '') + (c.recording ? ', recording from the microphone' : '') + '.'
-    : 'Connect a computer to it: it shows up as a sound card at 44.1 kHz / 16 bit.');
+    : 'Connect a computer to it: it shows up as a sound card at 44.1 kHz / 16 bit.') +
+    ' To read the USB stick again, tap Music under Now playing.';
 }
-function portTools() {
-  const u = cur && cur.usb; if (!u || !u.port) return;
-  const card = u.port === 'card';
-  const b = el('button', 'btn sec', card ? 'Use the port for a USB drive' : 'Use the port as a sound card'); b.type = 'button';
-  b.onclick = async () => {
-    const note = card ? 'The Streamer restarts, and its USB port takes a drive again.'
-      : 'The Streamer restarts, and its USB port becomes a sound card for a computer (44.1 kHz / 16 bit): music from the computer to the speakers.' +
-        ' The port\'s 5 V is the Streamer\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Streamer from that port only.';
-    if (!confirm(note + ' Continue?')) return;
-    try { const r = await post({ cmd: 'usb_port', mode: card ? 'drive' : 'card' }); setMsg(r.restarting ? 'Restarting into the new mode…' : 'Saved.'); }
-    catch (e) { setMsg('Not switched: ' + e.message, true); }
-  };
-  tools.appendChild(b);
+const cardMode = () => !!(cur && cur.usb && cur.usb.port === 'card');
+let switching = null; /* the port asked for, until the restarted Streamer reports it */
+async function switchPort(toCard) {
+  const note = toCard
+    ? 'Use the USB port as a sound card? The Streamer restarts, and a computer on its USB port plays to the speakers (44.1 kHz / 16 bit). The USB stick is not read until you switch back.' +
+      ' The port\'s 5 V is the Streamer\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Streamer from that port only.'
+    : 'Use the USB port for the USB stick again? The Streamer restarts, and the computer no longer plays through it.';
+  if (!confirm(note)) return;
+  switching = toCard ? 'card' : 'drive';
+  pc.disabled = pill.disabled = true; (toCard ? pc : pill).textContent = 'Restarting…';
+  try { await post({ cmd: 'usb_port', mode: switching }); }
+  catch (e) { alert('The port was not switched: ' + (e.message || e)); switching = null; pc.disabled = pill.disabled = false; drawSources(); }
 }
+/* Music and Computer under Now playing, as the port is now */
+function drawSources() {
+  const u = cur && cur.usb, port = !!(u && u.port), card = cardMode();
+  if (switching) { if (!u || u.port !== switching) return; switching = null; pc.disabled = pill.disabled = false; } /* restarting */
+  pc.style.display = port && pill.style.display !== 'none' ? '' : 'none';
+  pc.textContent = card ? 'Computer ✓' : 'Computer';
+  pc.classList.toggle('on', card);
+  pc.title = card ? 'The USB port is the sound card: a computer plays to the speakers' : 'Use the USB port as a sound card for a computer (the Streamer restarts)';
+  pill.textContent = 'Music';
+  pill.classList.toggle('dim', card);
+  if (card) pill.title = 'The USB port is a sound card: use it for the USB stick again (the Streamer restarts)';
+}
+pc.onclick = () => { if (!cardMode()) switchPort(true); };
 const sizeOf = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' kB';
 function drawList() {
   list.textContent = '';
@@ -685,7 +702,7 @@ function open() {
   root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab);
 }
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
-pill.onclick = open; bLib.onclick = () => { tab = 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
+pill.onclick = () => { if (cardMode()) switchPort(false); else open(); }; bLib.onclick = () => { tab = 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('r-open')) close(); });
 
 /* ---- the controls ---- */
@@ -741,6 +758,7 @@ function render(d) {
   pill.style.display = active ? 'none' : '';
   pill.classList.toggle('err', d.state === 'failed');
   pill.title = d.state === 'failed' && d.message ? 'Last file: ' + d.message : 'Play music from the USB drive';
+  drawSources();
   bar.style.display = active ? '' : 'none';
   if (root.classList.contains('r-open') && tab === 'next') drawQueue();
   if (!active) { lastKib = {}; kbps = {}; return; }

@@ -262,8 +262,8 @@ The bar at the top stays while the mode is on, also with the window closed.*
   Mac's volume where it is during a measurement: it scales the level after
   the speaker's EQ.
 - **Or the USB sound card** (experimental, tested on an ESP32-P4 with
-  macOS): in the Streamer's Music library, **Use the port as a sound card**;
-  the Streamer restarts into it, and the computer sees a USB sound card,
+  macOS): under **Now playing**, tap **Computer** and confirm; the
+  Streamer restarts into it, and the computer sees a USB sound card,
   stereo at 44.1 kHz / 16 bit. The sound reaches the speakers about
   **1 s** late: the Streamer keeps 1 s so that a speaker can ask again for a
   packet lost on Wi-Fi. REW still finds the sweep in its recording. While
