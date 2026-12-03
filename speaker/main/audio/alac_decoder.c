@@ -76,7 +76,7 @@ static bool player_cookie(alac_decoder_t *d) {
       get_be32(c + 20) != (uint32_t)d->config.sample_rate)
     return false;
   memcpy(d->cookie, c, sizeof(d->cookie));
-  ESP_LOGI(TAG, "ALAC cookie from the Gateway: %u bit, pb/mb/kb %u/%u/%u, maxRun %u",
+  ESP_LOGI(TAG, "ALAC cookie from the Streamer: %u bit, pb/mb/kb %u/%u/%u, maxRun %u",
            c[5], c[6], c[7], c[8], (unsigned)((c[10] << 8) | c[11]));
   return true;
 }

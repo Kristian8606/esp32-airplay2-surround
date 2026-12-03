@@ -2,8 +2,8 @@
 
 [← Back to the README](../README.md)
 
-The Gateway needs no wiring (only the optional calibration microphone, see
-[What you need](../README.md#the-gateway)). Everything below is for the speakers.
+The Streamer needs no wiring (only the optional calibration microphone, see
+[What you need](../README.md#the-streamer)). Everything below is for the speakers.
 
 > [!NOTE]
 > The GPIOs below are the defaults and can be changed in `menuconfig`
@@ -53,7 +53,7 @@ you use **any amplifier, small or powerful, one- or two-channel**:
 
 | Amplifier | Connection | Setup on the speaker's EQ page |
 |---|---|---|
-| **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | nothing; a subwoofer's low-pass is its **Crossover** on the Gateway's speakers page |
+| **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | nothing; a subwoofer's low-pass is its **Crossover** on the Streamer's speakers page |
 | **Two channels, one full-range speaker** | L OUT → amp, use one channel | nothing |
 | **Two channels, active 2-way (woofer + tweeter)** | L OUT → CH1 → **woofer**, R OUT → CH2 → **tweeter** | **Bi-amp** mode, with its crossover |
 | **Powered speaker / active subwoofer** | L/R OUT → its line input | nothing |
@@ -116,4 +116,4 @@ Amplifier card, the level, the faults and troubleshooting:
 | Amplifier enable / standby | 21 | switches the amplifier on while audio plays; active high or low |
 | WS2812 RGB VU LED | 38 | the on-board LED of many DevKitC boards |
 | Wired latency measurement (ADC loopback) | 7 | DAC output → coupling capacitor + bias divider → ADC pin |
-| Sync test pulse (also on the Gateway) | 9 | for an oscilloscope, see [Measuring sync](calibration.md#measuring-sync) |
+| Sync test pulse (also on the Streamer) | 9 | for an oscilloscope, see [Measuring sync](calibration.md#measuring-sync) |

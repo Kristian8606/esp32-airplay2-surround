@@ -41,7 +41,7 @@ board still boots the running firmware.
 |---|---|
 | longer than the partition (0x300000 on the S3, 0x600000 on the P4) or shorter than image header + first segment header + `esp_app_desc_t` (288 bytes) | `ESP_ERR_INVALID_SIZE`, before reading |
 | first byte not `0xE9`, chip id not the running chip's (`CONFIG_IDF_FIRMWARE_CHIP_ID`: ESP32-S3 0x0009, ESP32-P4 0x0012), `hash_appended` not 1, description magic not `0xABCD5432` | `ESP_ERR_IMAGE_INVALID` |
-| another kind than the running firmware (the project name up to the first `_`: `airplay-gateway`, `airplay-speaker`), or no kind; `airplay-gateway` and `airplay-streamer` are the same kind (the Gateway's new name) | `ESP_ERR_NOT_SUPPORTED` |
+| another kind than the running firmware (the project name up to the first `_`: `airplay-streamer`, `airplay-speaker`), or no kind; `airplay-streamer` and `airplay-gateway` (its name up to v4.5.122) are the same kind | `ESP_ERR_NOT_SUPPORTED` |
 | 10 s without a byte | `ESP_ERR_TIMEOUT` |
 | connection closed early, other read error | `ESP_FAIL` |
 | the complete image fails validation | `ESP_ERR_OTA_VALIDATE_FAILED` |
@@ -55,18 +55,18 @@ or the reason, `ESP_LOGE`). At most 4 KiB internal RAM, no task of its own.
 
 ## Examples
 
-With the v4.5.49 images (Gateway, 1328736 bytes; speaker, 1796816 bytes)
+With the v4.5.49 images (Streamer, 1328736 bytes; speaker, 1796816 bytes)
 and a text file:
 
-1. Gateway, Gateway image: accepted.
-2. Gateway, speaker image: `ESP_ERR_NOT_SUPPORTED`, flash untouched.
-3. Speaker, Gateway image: `ESP_ERR_NOT_SUPPORTED`.
+1. Streamer, Streamer image: accepted.
+2. Streamer, speaker image: `ESP_ERR_NOT_SUPPORTED`, flash untouched.
+3. Speaker, Streamer image: `ESP_ERR_NOT_SUPPORTED`.
 4. The text file: `ESP_ERR_IMAGE_INVALID`.
 5. Chip id changed to 0 (ESP32): `ESP_ERR_IMAGE_INVALID`. So is an S3 image
-   on a P4 Gateway and a P4 image on an S3 Gateway.
+   on a P4 Streamer and a P4 image on an S3 Streamer.
 6. Length 0x300001: `ESP_ERR_INVALID_SIZE`, before reading the body.
 7. Length 100: `ESP_ERR_INVALID_SIZE`.
-8. A Gateway image of another version: accepted.
+8. A Streamer image of another version: accepted.
 9. Connection closed half way: `ESP_FAIL`, the boot partition unchanged.
 10. `hash_appended` 0 or 2: `ESP_ERR_IMAGE_INVALID`.
 11. Running firmware named without `_`: `ESP_ERR_NOT_SUPPORTED`.

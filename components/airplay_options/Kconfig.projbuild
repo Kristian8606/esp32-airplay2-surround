@@ -1,17 +1,17 @@
-menu "Gateway board (ESP32-P4)"
+menu "Streamer board (ESP32-P4)"
     visible if AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
     # First of this project's menus, right after Partition Table: an
-    # ESP32-P4 Gateway picks its board and chip revision here once.
+    # ESP32-P4 Streamer picks its board and chip revision here once.
 
     choice AIRPLAY_GATEWAY_BOARD
         prompt "Board"
         depends on AIRPLAY_ROLE_GATEWAY && IDF_TARGET_ESP32P4
         default AIRPLAY_GW_BOARD_FIREBEETLE_P4
         help
-            The ESP32-P4 board the Gateway runs on. A listed board fixes the
+            The ESP32-P4 board the Streamer runs on. A listed board fixes the
             pins of what is on the board (the time pulse from the C6, the
             board's microphone) and picks the microphone; Custom shows every
-            pin to set by hand. An S3 Gateway has no board menu: its pins are
+            pin to set by hand. An S3 Streamer has no board menu: its pins are
             set one by one as before.
 
             Pick the board and the chip revision below once: the build then
@@ -83,21 +83,21 @@ menu "Surround Build Role"
         default AIRPLAY_ROLE_SPEAKER
         help
             Set by the project folder, leave it: the repository folder
-            builds the Gateway (sdkconfig.defaults.gateway), speaker/ the
+            builds the Streamer (sdkconfig.defaults.gateway), speaker/ the
             speakers.
-            Gateway: the AirPlay receiver the Apple TV plays to (mDNS,
+            Streamer: the AirPlay receiver the Apple TV plays to (mDNS,
             pairing, RTSP, PTP), without a decoder or I2S output; a proxy
             forwards every sound_engine call and the raw audio stream to
             the speakers.
-            Speaker: follows the Gateway and plays one channel through I2S;
+            Speaker: follows the Streamer and plays one channel through I2S;
             not an AirPlay receiver of its own.
         config AIRPLAY_ROLE_SPEAKER
-            bool "Speaker (follows the Gateway, I2S output)"
+            bool "Speaker (follows the Streamer, I2S output)"
         config AIRPLAY_ROLE_GATEWAY
-            bool "Gateway (AirPlay front end, no audio output)"
+            bool "Streamer (AirPlay front end, no audio output)"
     endchoice
 
-    # The size of the Gateway relay ring and the capacity advertised in
+    # The size of the Streamer relay ring and the capacity advertised in
     # AirPlay SETUP can be varied independently during buffering tests.
     config AIRPLAY_GW_RELAY_RING_KIB
         int
@@ -111,11 +111,11 @@ menu "Surround Build Role"
         default 6144
 
     config AIRPLAY_SURROUND_GATEWAY_HOST
-        string "Gateway IPv4 address (empty = find it by mDNS)"
+        string "Streamer IPv4 address (empty = find it by mDNS)"
         default ""
         depends on AIRPLAY_ROLE_SPEAKER
         help
-            A speaker finds the Gateway by mDNS
+            A speaker finds the Streamer by mDNS
             (_apsurround._tcp). Set an IPv4 address here to skip the search,
             for example when mDNS is filtered on the network.
 
@@ -124,10 +124,10 @@ menu "Surround Build Role"
         default n
         select ESP_TIMER_SUPPORTS_ISR_DISPATCH_METHOD
         help
-            For measuring synchronisation with an oscilloscope. The Gateway
+            For measuring synchronisation with an oscilloscope. The Streamer
             and every Surround speaker raise a GPIO at each whole second of
-            the sender's clock, as each of them sees it (the Gateway from
-            PTP, a speaker from the Gateway's TIME messages). The distance
+            the sender's clock, as each of them sees it (the Streamer from
+            PTP, a speaker from the Streamer's TIME messages). The distance
             between the rising edges of two boards is their clock error.
             The edge comes from a hardware timer interrupt; the log reports
             how late each interrupt ran.
@@ -146,11 +146,11 @@ menu "Surround Build Role"
             microphone.
 
     config AIRPLAY_SURROUND_CAL_MIC
-        bool "Room calibration microphone on the Gateway"
+        bool "Room calibration microphone on the Streamer"
         default y
         depends on AIRPLAY_ROLE_GATEWAY
         help
-            A microphone on the Gateway, placed at the listening seat,
+            A microphone on the Streamer, placed at the listening seat,
             measures every speaker's travel time and level from test chirps
             and suggests each speaker's delay and level (speakers page, Room
             calibration). The microphone runs only during a measurement;
@@ -181,9 +181,9 @@ menu "Surround Build Role"
             bool "ES8311 codec's microphone (I2S + I2C): the Waveshare P4-NANO's"
             select AIRPLAY_SURROUND_CAL_MIC_ES8311_COMPONENTS
             help
-                An analog microphone on an ES8311 codec: the Gateway sets the
+                An analog microphone on an ES8311 codec: the Streamer sets the
                 codec up over I2C (esp_codec_dev) and reads its ADC over I2S
-                at 48 kHz / 16 bit, the Gateway giving the clocks (MCLK 256 x
+                at 48 kHz / 16 bit, the Streamer giving the clocks (MCLK 256 x
                 48 kHz). The Waveshare ESP32-P4-NANO has one on the board.
     endchoice
 
@@ -302,7 +302,7 @@ menu "AirPlay Receiver"
             Peaks introduced later by EQ or loudness are not limited here.
 
     config AIRPLAY_HOMEKIT
-        bool "HomeKit: allow adding the Gateway speaker to Home"
+        bool "HomeKit: allow adding the Streamer speaker to Home"
         depends on AIRPLAY_ROLE_GATEWAY
         default y
         help
@@ -339,7 +339,7 @@ menu "AirPlay Receiver"
         default y if AIRPLAY_ROLE_GATEWAY
         default n
 
-    # The Gateway keeps the picture the sender sends (up to 2 MB) and shows
+    # The Streamer keeps the picture the sender sends (up to 2 MB) and shows
     # it on the Now playing card. ESP32-P4 only: on the S3 that memory is
     # needed next to the relay buffer, so the S3 drops the picture as before.
     config GATEWAY_AIRPLAY_ARTWORK
@@ -431,7 +431,7 @@ menu "Multichannel Experiment"
         help
             Which speaker of the 5.1/7.1 stream goes to this speaker's
             output (the same signal on both I2S slots, L = R). This is only
-            the default: the Gateway's Speakers page (Role) changes it live
+            the default: the Streamer's Speakers page (Role) changes it live
             and the speaker remembers the choice across reboots.
 
             The speaker is found by name, not by a fixed channel number, so
@@ -857,7 +857,7 @@ menu "USB Player (experimental)"
         default y
         help
             The USB player (docs/player-design.md). Speaker: also takes the
-            Gateway player's lane formats (common/surround/
+            Streamer player's lane formats (common/surround/
             surround_player_formats.h): ALAC 44.1/48 kHz, 16/24 bit, one
             channel, written to both output slots, so the stereo route, EQ
             and bi-amp see what a LEFT/RIGHT route gives today. Apple and
@@ -865,11 +865,11 @@ menu "USB Player (experimental)"
             unknown, as today.
 
     config GATEWAY_USB_PLAYER
-        bool "Gateway player (FLAC, WAV, ALAC, AAC, MP3 over HTTP)"
+        bool "Streamer player (FLAC, WAV, ALAC, AAC, MP3 over HTTP)"
         depends on AIRPLAY_ROLE_GATEWAY && AIRPLAY_SURROUND_PLAYER_STREAMS
         default y
         help
-            The Gateway plays music files of its own (FLAC, WAV, ALAC,
+            The Streamer plays music files of its own (FLAC, WAV, ALAC,
             AAC, MP3, m3u playlists; README: USB player) to the speakers,
             one lane per role in the relay's lane mode: L and R bit for
             bit, the subwoofer and a mono mix 0.5 * (L + R) as 24 bit, a
@@ -878,7 +878,7 @@ menu "USB Player (experimental)"
             need Player streams. Experimental; on by default.
 
     config GATEWAY_USB_PLAYER_USB
-        bool "Gateway player: a USB drive"
+        bool "Streamer player: a USB drive"
         depends on GATEWAY_USB_PLAYER && (IDF_TARGET_ESP32P4 || (!ESP_CONSOLE_USB_SERIAL_JTAG && !ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG))
         select GATEWAY_USB_PLAYER_USB_COMPONENTS
         default y
@@ -896,7 +896,7 @@ menu "USB Player (experimental)"
             espressif/usb and usb_host_msc for the USB drive
             (main/idf_component.yml). The component manager only reads
             options that are always in sdkconfig, so this one has a prompt;
-            "Gateway player: a USB drive" selects it. Leave it to that.
+            "Streamer player: a USB drive" selects it. Leave it to that.
 
     config GATEWAY_USB_AUDIO
         bool "USB sound card (the USB port switched on the player page)"
@@ -907,7 +907,7 @@ menu "USB Player (experimental)"
             The drive's USB port can instead be a USB sound card for a
             computer (Windows, Linux, macOS; docs/usb-audio-design.md): UAC2
             at 44.1 kHz / 16 bit, stereo out to the speakers. The port is one or the other: the
-            player page switches it and the Gateway restarts into it. The
+            player page switches it and the Streamer restarts into it. The
             drive stays the default. On an S3 whose 5 V pad feeds the
             port, and on the Waveshare ESP32-P4-NANO, whose USB-A port always
             gives 5 V, connect the computer through a USB power blocker (a

@@ -84,7 +84,7 @@ esp_err_t gw_fw_init(void) {
   s_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
                                     ESP_PARTITION_SUBTYPE_ANY, GW_FW_PARTITION);
   if (!s_part) {
-    ESP_LOGW(TAG, "no \"%s\" partition: speakers cannot update from the Gateway",
+    ESP_LOGW(TAG, "no \"%s\" partition: speakers cannot update from the Streamer",
              GW_FW_PARTITION);
     return ESP_ERR_NOT_FOUND;
   }
@@ -162,10 +162,10 @@ static bool image_id(const uint8_t *head, size_t len, char *id, size_t id_len,
   d.project_name[sizeof(d.project_name) - 1] = '\0';
   d.version[sizeof(d.version) - 1] = '\0';
   if (strncmp(d.project_name, GW_FW_PROJECT, strlen(GW_FW_PROJECT)) != 0) {
-    /* airplay-streamer_ is the Gateway's new name */
+    /* airplay-gateway_ is the Streamer's name up to v4.5.122 */
     *why = strncmp(d.project_name, "airplay-gateway_", 16) == 0 ||
                    strncmp(d.project_name, "airplay-streamer_", 17) == 0
-               ? "This is the Gateway firmware: choose it in the Gateway row of the Firmware panel"
+               ? "This is the Streamer firmware: choose it in the Streamer row of the Firmware panel"
                : "Not a speaker firmware (airplay-speaker_*.bin)";
     return false;
   }
@@ -180,12 +180,12 @@ static bool image_id(const uint8_t *head, size_t len, char *id, size_t id_len,
 esp_err_t gw_fw_receive(httpd_req_t *req, const char **why) {
   *why = "Upload failed";
   if (!s_part) {
-    *why = "This Gateway has no storage partition";
+    *why = "This Streamer has no storage partition";
     return ESP_ERR_NOT_FOUND;
   }
   const size_t total = req->content_len;
   if (total == 0 || total > s_part->size) {
-    *why = total ? "Firmware larger than the Gateway's storage partition"
+    *why = total ? "Firmware larger than the Streamer's storage partition"
                  : "No firmware uploaded";
     return ESP_ERR_INVALID_SIZE;
   }
@@ -230,7 +230,7 @@ esp_err_t gw_fw_receive(httpd_req_t *req, const char **why) {
     }
     if (err == ESP_OK) err = esp_partition_write(s_part, written, buf, have);
     if (err != ESP_OK) {
-      *why = "Writing the Gateway's flash failed";
+      *why = "Writing the Streamer's flash failed";
       break;
     }
     crypto_hash_sha256_update(&sha, buf, have);

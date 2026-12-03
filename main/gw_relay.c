@@ -1068,7 +1068,7 @@ static void accept_client(void) {
   stream_reset();
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
   s.lanes = __atomic_load_n(&s_lanes_next, __ATOMIC_ACQUIRE);
-  if (s.lanes) AP_LOGI(TAG, "sender is the Gateway's player: lane mode");
+  if (s.lanes) AP_LOGI(TAG, "sender is the Streamer's player: lane mode");
 #endif
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
     s.tgt[i].hold = true;

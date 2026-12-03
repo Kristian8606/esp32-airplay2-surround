@@ -4,8 +4,8 @@
 
 ## Audio formats
 
-The Gateway advertises these formats and the Apple TV chooses one per
-stream; the speakers decode whatever the Gateway passes on:
+The Streamer advertises these formats and the Apple TV chooses one per
+stream; the speakers decode whatever the Streamer passes on:
 
 | Transport | Codec | Rate | Channels | Frames / packet |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ stream; the speakers decode whatever the Gateway passes on:
 | Buffered TCP (type 103) | AAC-LC | 44.1 / 48 kHz | 2 | 1024 |
 | Buffered TCP (type 103) | AAC-LC | 48 kHz | **6 (5.1) / 8 (7.1)** | 1024 |
 
-- **The Apple TV decides the format** from the formats the Gateway announces
+- **The Apple TV decides the format** from the formats the Streamer announces
   and, for each track, from what the content offers. An "Atmos" label in
   Apple Music does not guarantee a 7.1 stream; some tracks arrive as stereo.
   YouTube sends stereo only.
@@ -73,10 +73,10 @@ are never touched by this.
 
 The Apple TV schedules audio on its **PTP clock**. Audio packets carry RTP
 sample positions, and an **anchor** associates an RTP position with an Apple
-PTP time. The Gateway supplies that clock to every speaker; each speaker
+PTP time. The Streamer supplies that clock to every speaker; each speaker
 uses its local representation to decide when a particular sample must play.
 
-**Two-way measurement on the Gateway.** `apple_clock` owns UDP **319/320**
+**Two-way measurement on the Streamer.** `apple_clock` owns UDP **319/320**
 and runs the transport and clock core in one task. RTSP SETUP selects the
 sender's IP address, and the sender's Announce names the grandmaster. Only
 the grandmaster gives the time: the clock is measured at the device that
@@ -95,14 +95,14 @@ Each complete exchange provides four timestamps:
 | Timestamp | Event | Clock |
 |---|---|---|
 | `t1` | Apple sent Sync | Apple PTP |
-| `t2` | Gateway received Sync | Gateway `esp_timer` |
-| `t3` | Gateway sends Delay_Req | Gateway `esp_timer` |
+| `t2` | Streamer received Sync | Streamer `esp_timer` |
+| `t3` | Streamer sends Delay_Req | Streamer `esp_timer` |
 | `t4` | Apple received Delay_Req | Apple PTP |
 
 For the Apple timestamp encoding observed with these senders, corrections
 are **added**: `t1 = preciseOrigin + Sync correction + Follow_Up correction`,
 and `t4 = receiveTimestamp + Delay_Resp correction`. The receive and send
-marks on the Gateway are software timestamps, not radio hardware timestamps.
+marks on the Streamer are software timestamps, not radio hardware timestamps.
 The module matches peer, source/port identity, domain and sequence; only a
 response addressed to its own requesting identity completes the exchange.
 
@@ -141,7 +141,7 @@ its exchange with the lowest RTT. Every second enters a weighted
 least-squares line over up to **10 minutes**: its weight falls with how far
 its RTT is above the **shortest RTT among the seconds in the line** (a
 second at it counts fully, one several ms above it hardly at all), and a
-second more than 40 ms above it is not used. While the Gateway relays audio
+second more than 40 ms above it is not used. While the Streamer relays audio
 most seconds are a few ms above the minimum; a hard limit of minimum + 1 ms
 took 0-4 of 10 seconds there. The minimum is taken from the line, not from
 the last 60 s: on the board a pause before a stream let the good seconds
@@ -162,7 +162,7 @@ side and spanning at least 4 s, confirm a clock step and start a new epoch. A di
 grandmaster also starts a new acquisition; a relay change carrying the same
 grandmaster can preserve the line.
 
-After **30 s without a valid two-way exchange**, the Gateway
+After **30 s without a valid two-way exchange**, the Streamer
 withdraws time. Reacquisition retains the learned rate and remeasures phase
 with a fresh RTT floor. There is **no one-way fallback**.
 
@@ -171,7 +171,7 @@ with a fresh RTT floor. There is **no one-way fallback**.
 1. Every board reads its own `esp_timer` together with the access point's
    **TSF**, then fits their relation over the last **64 readings** (about
    8 s at 125 ms intervals). This reduces reading jitter.
-2. Every **125 ms** the Gateway sends **TIME**: Apple time P at TSF T, the
+2. Every **125 ms** the Streamer sends **TIME**: Apple time P at TSF T, the
    rate relative to TSF, source/grandmaster identities, epoch and readiness.
    `sample_count` counts quality-checked two-way observations; the fitted
    seconds are counted separately. Realtime's four-observation qualification
@@ -187,11 +187,11 @@ with a fresh RTT floor. There is **no one-way fallback**.
    applying live clock corrections at most once per second. It logs
    `SERVO LINE: line ... ppm, sync ... ms -> I2S ... ppm`.
 
-The Gateway has one clock implementation, the `apple_clock` component
+The Streamer has one clock implementation, the `apple_clock` component
 (`components/apple_clock`). A speaker's
 `common/network/ptp_clock.c` is only the external TIME state and conversion
 interface for its audio engine; it has no PTP sockets or passive estimator.
-The optional oscilloscope pulse on the Gateway reads the same published
+The optional oscilloscope pulse on the Streamer reads the same published
 Apple line. The algorithm is described in that component's `src/apple_clock_core.h`.
 
 **Absolute accuracy.** Two-way timing cannot distinguish a permanent
@@ -205,17 +205,17 @@ acoustic accuracy to Apple by themselves.
 **Wi-Fi dropouts.** During a stream a speaker carries the last line forward
 for up to 30 s, and both sides wait 20 s (instead of 6 s) before giving up a
 silent link. A buffered speaker can continue from its queued audio during a
-short dropout. If the Gateway explicitly sends invalid TIME, the speaker
+short dropout. If the Streamer explicitly sends invalid TIME, the speaker
 withdraws that external clock. After a lost stream a buffered late join
 still waits for the next pause, seek or track FLUSH; this admission wait is
 separate from Apple clock acquisition.
 
 ## Relaying the stream
 
-| Stream | How the Gateway passes it on |
+| Stream | How the Streamer passes it on |
 |---|---|
-| **Buffered** (type 103: music, films) | one TCP connection per speaker, a copy of the sender's. The Gateway reads the sender whenever its 4 MiB PSRAM buffer (8 MiB on the ESP32-P4, which also tells the sender it can take 8 MiB instead of 6) has room and sends each speaker from it; when the buffer is full (a speaker keeps old audio longest), the sender waits. A speaker that takes no audio for a while (a Wi-Fi gap) is waited for and goes on without a gap; it is dropped from the stream only once its audio fills the buffer (less than 512 KiB free), and connected again 30 s later. Speakers keep up to ~90 s of compressed audio. Sending is paced at twice real time after a 2 s start: at full speed to every speaker at once it kept the Wi-Fi so busy that the sender's clock packets arrived late. At an immediate FLUSH (an iPhone's track change) each speaker's stream skips to the new track at its next frame boundary; read and sent at paced speed only to be dropped, the old track took 2-4 s per change. |
-| **Realtime** (type 96: screen mirroring, system audio) | every UDP audio and sync packet is copied to each speaker's ports. A speaker that misses a packet asks the Gateway; several requests for the same packet reach the Apple TV once. |
+| **Buffered** (type 103: music, films) | one TCP connection per speaker, a copy of the sender's. The Streamer reads the sender whenever its 4 MiB PSRAM buffer (8 MiB on the ESP32-P4, which also tells the sender it can take 8 MiB instead of 6) has room and sends each speaker from it; when the buffer is full (a speaker keeps old audio longest), the sender waits. A speaker that takes no audio for a while (a Wi-Fi gap) is waited for and goes on without a gap; it is dropped from the stream only once its audio fills the buffer (less than 512 KiB free), and connected again 30 s later. Speakers keep up to ~90 s of compressed audio. Sending is paced at twice real time after a 2 s start: at full speed to every speaker at once it kept the Wi-Fi so busy that the sender's clock packets arrived late. At an immediate FLUSH (an iPhone's track change) each speaker's stream skips to the new track at its next frame boundary; read and sent at paced speed only to be dropped, the old track took 2-4 s per change. |
+| **Realtime** (type 96: screen mirroring, system audio) | every UDP audio and sync packet is copied to each speaker's ports. A speaker that misses a packet asks the Streamer; several requests for the same packet reach the Apple TV once. |
 
 A speaker that connects in the middle of a session gets the session's
 settings replayed (format, key, volume, timing). With a buffered stream it
@@ -225,7 +225,7 @@ once.
 
 ## Performance and memory
 
-| | Gateway | Speaker (one channel of 7.1) |
+| | Streamer | Speaker (one channel of 7.1) |
 |---|---|---|
 | CPU | relays AirPlay without decoding (not yet measured); decodes and encodes only for the web radio and the USB player | ~31–34 % of one core (measured on a rear speaker) |
 | Audio buffer | 4 MiB relay buffer in PSRAM (8 MiB on the ESP32-P4) | 6 MB compressed stream buffer in PSRAM |
@@ -235,7 +235,7 @@ once.
 
 | Board | Core 0 | Core 1 |
 |---|---|---|
-| Gateway | RTSP, PTP, web radio (decode, ALAC encode) | Wi-Fi, LwIP, buffered and realtime relays, speaker links |
+| Streamer | RTSP, PTP, web radio (decode, ALAC encode) | Wi-Fi, LwIP, buffered and realtime relays, speaker links |
 | Speaker | AAC decoding | Wi-Fi, LwIP, stream reader, I2S playout, status / LED / log tasks |
 
 The FDK changes (single-channel synthesis, 32-bit output, hardware bit
@@ -247,7 +247,7 @@ are listed in
 
 | Part | Where | What it does |
 |---|---|---|
-| AirPlay 2 core | `components/ap2_core` | pairing, plists, audio decryption, the FairPlay setup replies, the RTSP server (`rtsp` in the log) and the mDNS announcement (`mdns_airplay`), the last two Gateway only, under Apache-2.0 (the FairPlay tables excepted); both firmwares |
+| AirPlay 2 core | `components/ap2_core` | pairing, plists, audio decryption, the FairPlay setup replies, the RTSP server (`rtsp` in the log) and the mDNS announcement (`mdns_airplay`), the last two Streamer only, under Apache-2.0 (the FairPlay tables excepted); both firmwares |
 | Web server | `components/web_server` | the shared pages and APIs, captive portal (`web_server` in the log), under Apache-2.0; both firmwares |
 | Settings | `components/settings` | device name, Wi-Fi networks, volume and the speaker settings in NVS, under Apache-2.0; both firmwares |
 | Status LED | `components/led` | the AirPlay state and a level meter on the WS2812 LED (`led` in the log), under Apache-2.0; both firmwares |
@@ -255,15 +255,15 @@ are listed in
 | Wi-Fi | `components/wifi` | station on a saved network, setup access point, host name (`wifi` in the log), under Apache-2.0; both firmwares |
 | Live log, firmware update | `components/log_stream`, `components/ota` | the log on `/logs`; update from a `.bin` upload (`ota` in the log), under Apache-2.0; both firmwares |
 | Web pages | `main/web_gateway.c`, `speaker/main/web_speaker.c`, `web/` | each firmware's own pages and APIs on top of the shared web server; `web/theme.css` holds the Warm and Violet colours of every page |
-| Gateway proxy | `main/gw_proxy.c` | implements the audio engine API on the Gateway and forwards each call (`FWD …` in the log) |
+| Streamer proxy | `main/gw_proxy.c` | implements the audio engine API on the Streamer and forwards each call (`FWD …` in the log) |
 | Speaker registry | `main/gw_speakers.c` | control link on port 7100 (`_apsurround._tcp`), late joins, settings, status, TIME messages, which speaker updates next |
-| Speaker firmware | `main/gw_fw.c`, `speaker/main/spk_update.c` | the image in the Gateway's `storage` partition (`gw_fw`); download, check and install on the speaker (`spk_update`) |
+| Speaker firmware | `main/gw_fw.c`, `speaker/main/spk_update.c` | the image in the Streamer's `storage` partition (`gw_fw`); download, check and install on the speaker (`spk_update`) |
 | Buffered relay | `main/gw_relay.c` | reads the TCP audio stream into a buffer and copies it to every speaker; drops the old track at a FLUSH (`RELAY …`) |
 | Realtime relay | `main/gw_rt_relay.c` | copies UDP audio and sync packets, passes retransmit requests on (`RT RELAY …`) |
-| Apple clock | `components/apple_clock` | Gateway-only two-way PTP transport, RTT filtering, rate estimation and continuous published line (`apple_clock …`) |
+| Apple clock | `components/apple_clock` | Streamer-only two-way PTP transport, RTT filtering, rate estimation and continuous published line (`apple_clock …`) |
 | Time distribution | `common/surround/tsf_fit.c`, `main/gw_speakers.c`, `speaker/main/spk_time.c` | TSF fits on both sides; maps the same Apple line into TIME and each speaker's local clock |
 | Speaker clock state | `common/network/ptp_clock.c` | external TIME state, rate carry and conversions for the audio engine; no PTP receiver |
-| Speaker link | `speaker/main/spk_link.c` | finds the Gateway, runs every forwarded call locally (`CMD …`) |
+| Speaker link | `speaker/main/spk_link.c` | finds the Streamer, runs every forwarded call locally (`CMD …`) |
 | Protocol | `common/surround/surround_proto.h` | message types and payloads, versioned |
 | Audio engine | `speaker/main/audio` | FIFO, FDK AAC / ALAC decode, PCM store, I2S playout and servo |
 | Room calibration and Room EQ | `main/gw_calib.c`, `main/gw_mic.c`, `common/surround/cal_chirp.c`, `web/roomeq.html` | microphone capture, chirp search and level / delay suggestions; the sweeps of Room EQ, whose response and filters the browser computes (`gw_calib` in the log); the speaker side plays the chirps and sweeps (`ROOM CAL …`) |
@@ -273,4 +273,4 @@ are listed in
 | AirPlay artwork (ESP32-P4) | `main/gw_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_GATEWAY_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
 | Local volume | `main/gw_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
 | USB covers (ESP32-P4) | `main/gw_cover_thumbnail.c`, `main/gw_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |
-| ESP32-C6 (ESP32-P4) | `coprocessor/c6/`, `main/gw_c6_fw.c`, `main/gw_c6_time.c`, `common/gw_c6/` | Wi-Fi through ESP-Hosted; the C6 firmware that sends the TSF and the PTP receive times, installed from the Gateway, and the P4 side that timestamps its pulse |
+| ESP32-C6 (ESP32-P4) | `coprocessor/c6/`, `main/gw_c6_fw.c`, `main/gw_c6_time.c`, `common/gw_c6/` | Wi-Fi through ESP-Hosted; the C6 firmware that sends the TSF and the PTP receive times, installed from the Streamer, and the P4 side that timestamps its pulse |

@@ -27,7 +27,7 @@ On Windows, open the ESP-IDF terminal the installer adds.
 
 ## 2. Get the code
 
-The Gateway and the speakers are in this repository. For a single stereo
+The Streamer and the speakers are in this repository. For a single stereo
 speaker that is its own AirPlay receiver, see
 [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).
 
@@ -40,44 +40,44 @@ cd ~/esp32-airplay2-surround
 
 | Folder | Builds | Firmware file |
 |---|---|---|
-| the repository folder | the **Gateway** (ESP32-S3 or ESP32-P4) | `build/airplay-gateway_<version>.bin` |
+| the repository folder | the **Streamer** (ESP32-S3 or ESP32-P4) | `build/airplay-streamer_<version>.bin` (`airplay-gateway_` up to v4.5.122) |
 | `speaker/` | the **speakers** | `speaker/build/airplay-speaker_<version>.bin` |
 
 | Code | Where |
 |---|---|
-| the Gateway's own (proxy, relays, speaker registry, speakers page); its AirPlay receiver (mDNS, pairing, RTSP) is `ap2_core` in `components/` | `main/` |
-| the speaker's own (audio engine, link to the Gateway, EQ page) and FDK AAC | `speaker/main/`, `speaker/components/` |
+| the Streamer's own (proxy, relays, speaker registry, speakers page); its AirPlay receiver (mDNS, pairing, RTSP) is `ap2_core` in `components/` | `main/` |
+| the speaker's own (audio engine, link to the Streamer, EQ page) and FDK AAC | `speaker/main/`, `speaker/components/` |
 | shared (web server, clock, sync protocol) | `common/`, `web/`, and the components in `components/` |
 | menuconfig options of both | `components/airplay_options/` |
 
-Both use the shared settings in `sdkconfig.defaults`; the Gateway adds
+Both use the shared settings in `sdkconfig.defaults`; the Streamer adds
 `sdkconfig.defaults.gateway`, and ESP-IDF adds `sdkconfig.defaults.esp32s3`
 or `sdkconfig.defaults.esp32p4` for the chip. Each is an ordinary ESP-IDF
 project: go into its folder and run `idf.py` as usual. The speaker is its
 own project with its own `build/` and settings: it is always built for the
-ESP32-S3, whatever chip the Gateway was set to. No `set-target` is needed.
+ESP32-S3, whatever chip the Streamer was set to. No `set-target` is needed.
 The ESP32-C6
-firmware of the P4 board is in `coprocessor/c6/`; the Gateway carries a
+firmware of the P4 board is in `coprocessor/c6/`; the Streamer carries a
 built copy and installs it on the C6 by itself.
 
 ## 4. Configure (optional)
 
 Run `idf.py menuconfig` in the folder of the firmware you configure (the
-repository folder for the Gateway, `speaker/` for the speakers). Both show
+repository folder for the Streamer, `speaker/` for the speakers). Both show
 the same menus; some options matter for one firmware only:
 
 | Menu | What you can set | For |
 |---|---|---|
-| **Surround Build Role** | the role (set by the folder: leave it); the Gateway board (it sets the default pins); a fixed Gateway address for networks that filter mDNS; the sync test pulse; the calibration microphone (INMP441 or PDM) and its pins | both |
-| **AirPlay Receiver** | setup Wi-Fi name and password; HomeKit, setup code, manufacturer, artwork; playback buttons (for AirPlay and the USB player) and AirPlay model (the icon senders show) | Wi-Fi both, the rest Gateway |
+| **Surround Build Role** | the role (set by the folder: leave it); the Streamer board (it sets the default pins); a fixed Streamer address for networks that filter mDNS; the sync test pulse; the calibration microphone (INMP441 or PDM) and its pins | both |
+| **AirPlay Receiver** | setup Wi-Fi name and password; HomeKit, setup code, manufacturer, artwork; playback buttons (for AirPlay and the USB player) and AirPlay model (the icon senders show) | Wi-Fi both, the rest Streamer |
 | **Multichannel Experiment** | 5.1 / 7.1 on or off, default speaker position | both |
 | **I2S Playout** | BCLK / LRCK / DATA / MCLK GPIOs, output latency of your DAC, wired latency test; web admin password | speakers (password both) |
 | **Amplifier Power Control** | amplifier enable GPIO and level | speakers |
 | **RGB Audio/VU LED** | LED on/off and GPIO | both |
-| **USB Player (experimental)** | player streams (speakers), the Gateway's player and its USB drive; all on by default | both |
+| **USB Player (experimental)** | player streams (speakers), the Streamer's player and its USB drive; all on by default | both |
 | **AirPlay Logs and Diagnostics** | log detail | both |
 
-Every speaker runs the same firmware: its role is set later on the Gateway's
+Every speaker runs the same firmware: its role is set later on the Streamer's
 page.
 
 ### 16 MB flash
@@ -89,7 +89,7 @@ does not tie the partition table to the flash size):
 1. `idf.py menuconfig` → **Serial flasher config → Flash size** → **16 MB**.
 2. **Partition Table → Custom partition CSV file** →
    `partitions_16mb.csv` (in `speaker/`: `../partitions_16mb.csv`).
-3. `idf.py build flash` **over a cable, once** (the Gateway over its UART
+3. `idf.py build flash` **over a cable, once** (the Streamer over its UART
    port): a partition table reaches the
    board only so, not with an update over Wi-Fi. Afterwards updates work
    over Wi-Fi as before.
@@ -98,12 +98,12 @@ does not tie the partition table to the flash size):
 |---|---|---|
 | nvs (settings, Wi-Fi, HomeKit), otadata, phy | as is | the same place and size, so the settings stay |
 | ota_0, ota_1 (the firmware, twice for updates) | 3 MB each | the same |
-| storage (the speaker firmware the Gateway hands out) | 1.9 MB | 3 MB, as large as a speaker's own slot |
+| storage (the speaker firmware the Streamer hands out) | 1.9 MB | 3 MB, as large as a speaker's own slot |
 | userdata (for later features) | — | 6.9 MB |
 
 The 16 MB table does not fit an 8 MB flash: ESP-IDF stops the build. A
 16 MB flash with the 8 MB table builds and runs, with a warning that the
-rest is unused. The Gateway matters most (it keeps the speaker firmware);
+rest is unused. The Streamer matters most (it keeps the speaker firmware);
 speakers can stay on the 8 MB table, their firmware fits their slot.
 
 ### Boards
@@ -115,8 +115,8 @@ flash size in menuconfig.
 |---|---|---|
 | ESP32-S3 N8R8 (8 MB flash, 8 MB PSRAM), the smallest supported | `esp32s3`, the default | the default |
 | ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) | `esp32s3` | [16 MB flash](#16-mb-flash) |
-| DFRobot FireBeetle 2 ESP32-P4 with its ESP32-C6, Gateway only | `esp32p4` | set by the target: 16 MB, `partitions_esp32p4.csv` |
-| Waveshare ESP32-P4-NANO with its ESP32-C6, Gateway only | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
+| DFRobot FireBeetle 2 ESP32-P4 with its ESP32-C6, Streamer only | `esp32p4` | set by the target: 16 MB, `partitions_esp32p4.csv` |
+| Waveshare ESP32-P4-NANO with its ESP32-C6, Streamer only | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
 
 ```bash
 idf.py set-target esp32p4
@@ -125,13 +125,13 @@ idf.py -p /dev/cu.usbserial-0001 build flash monitor
 
 `set-target` applies `sdkconfig.defaults.<chip>` (for the P4: Wi-Fi through
 the C6, the board's pins, an 8 MiB relay buffer; see
-[how the P4 Gateway works](p4-gateway-bringup.md)). It starts the settings again from
+[how the P4 Streamer works](p4-gateway-bringup.md)). It starts the settings again from
 the defaults: what you changed in menuconfig is kept only in `sdkconfig.old`.
 Either chip builds into the same `build/` folder.
 
 ### P4 boards
 
-On an ESP32-P4 Gateway, menuconfig has one more menu, **Gateway board
+On an ESP32-P4 Streamer, menuconfig has one more menu, **Streamer board
 (ESP32-P4)**, the first of this project's menus (right after Partition
 Table). It has two choices:
 
@@ -147,7 +147,7 @@ Table). It has two choices:
   family only. The boot log tells which one a board has (`Chip rev: v1.3`).
   The FireBeetle 2 has v1.3. Waveshare boards come with either.
 
-An S3 Gateway has no board menu.
+An S3 Streamer has no board menu.
 
 Pick the board and the chip revision once:
 
@@ -157,9 +157,9 @@ idf.py menuconfig
 idf.py -p PORT build flash monitor
 ```
 
-In menuconfig: Gateway board (ESP32-P4) → Board and Chip revision. The
+In menuconfig: Streamer board (ESP32-P4) → Board and Chip revision. The
 build then sets the ESP-IDF settings they need by itself and
-says so (`Gateway board: set in sdkconfig: …`):
+says so (`Streamer board: set in sdkconfig: …`):
 
 - **the console:**
   - on the FireBeetle 2, its USB-C (the P4's USB-Serial/JTAG);
@@ -183,7 +183,7 @@ or adapter without VBUS). The Ethernet port is not used yet.
 
 ## 5. Build and flash
 
-Connect a speaker over its USB port, the Gateway over its UART port.
+Connect a speaker over its USB port, the Streamer over its UART port.
 
 **Speakers** (repeat for every speaker):
 
@@ -192,35 +192,38 @@ cd speaker
 idf.py -p /dev/cu.usbmodem101 build flash monitor
 ```
 
-**Gateway**, from the repository folder, over its **UART** port (the native
+**Streamer**, from the repository folder, over its **UART** port (the native
 USB port is the [USB player](usb-player.md#usb-player-experimental)'s drive port):
 
 ```bash
 idf.py -p /dev/cu.usbserial-0001 build flash monitor
 ```
 
-For an **ESP32-P4** Gateway run `idf.py set-target esp32p4` once first
+For an **ESP32-P4** Streamer run `idf.py set-target esp32p4` once first
 ([Boards](#boards)); it is flashed and logs over its USB-C port.
 
 On macOS list the ports with `ls /dev/cu.*` (a speaker's USB port is a
 `usbmodem`, a UART port a `usbserial` or `wchusbserial`); on Windows the port
 is `COMx`, on Linux `/dev/ttyACM0` (USB) or `/dev/ttyUSB0` (UART). A
-speaker's log goes to its USB port, the Gateway's to its UART port, so
+speaker's log goes to its USB port, the Streamer's to its UART port, so
 `idf.py monitor` shows it, and every board's to its `/logs` page.
 
 ## 6. Updates
 
 Later versions are installed **over Wi-Fi**:
 
-Both are in the **Firmware** panel of the Gateway's speakers page
-(`http://<gateway-ip>/`), each in its own row:
+Both are in the **Firmware** panel of the Streamer's speakers page
+(`http://<streamer-ip>/`), each in its own row:
 
-- **Gateway:** row **Gateway** → **Choose .bin** →
-  `build/airplay-gateway_<version>.bin` → **Update Gateway**. The Gateway
+- **Streamer:** row **Streamer** → **Choose .bin** →
+  `build/airplay-streamer_<version>.bin` → **Update Streamer**. The Streamer
   restarts, which stops the music for a moment, and the page reloads when it
-  is back.
+  is back. Up to v4.5.122 the file was `airplay-gateway_<version>.bin` (the
+  Streamer was called the Gateway). A Streamer on v4.5.122 or later takes
+  either name; **an older one refuses `airplay-streamer_`**: install
+  `airplay-gateway_v4.5.122.bin` on it first, or flash it over USB.
 - **Speakers, all at once:** row **Speakers** → **Choose .bin** →
-  `speaker/build/airplay-speaker_<version>.bin` → **Update speakers**. The Gateway
+  `speaker/build/airplay-speaker_<version>.bin` → **Update speakers**. The Streamer
   keeps it in its otherwise unused `storage` partition (1.9 MB, 3 MB with
   [16 MB flash](#16-mb-flash), 3.9 MB on the ESP32-P4) and every
   speaker with another build installs it by itself: one at a time and right
@@ -235,20 +238,20 @@ Both are in the **Firmware** panel of the Gateway's speakers page
   3 minutes, the update **stops** there (`update stopped`)
   instead of going on to the next speaker; check that speaker, then upload the
   firmware again to continue. A new speaker firmware that cannot reach the
-  Gateway (crashes at boot, no link) goes back to the previous one at its next
+  Streamer (crashes at boot, no link) goes back to the previous one at its next
   restart (app rollback). The rollback needs the bootloader of v4.5.11 or
   later: flash every speaker once over USB (`idf.py flash` in `speaker/`).
 - **One speaker by hand:** its own page (`http://<speaker-ip>/`, or **Page**
   on its tile), **Firmware Update** → choose the `.bin` → **Upload Firmware**.
 
-A Gateway older than v4.5.119 has no Firmware panel yet: update it once on
+A Streamer older than v4.5.119 has no Firmware panel yet: update it once on
 its main page, **Firmware Update** → **Upload Firmware**.
 
 The web interface is part of the firmware and is updated with it.
 
 > [!IMPORTANT]
-> **Speakers older than v4.5.9 cannot update from the Gateway** and need this
-> once by hand on their own page. From v4.5.9 on the Gateway also updates
+> **Speakers older than v4.5.9 cannot update from the Streamer** and need this
+> once by hand on their own page. From v4.5.9 on the Streamer also updates
 > speakers whose control protocol differs from its own (`protocol version …,
-> Gateway speaks …` in its log), so a new Gateway brings the speakers up to it.
+> Streamer speaks …` in its log), so a new Streamer brings the speakers up to it.
 > A speaker image larger than the `storage` partition is refused on upload.

@@ -1,13 +1,13 @@
-# ESP32-P4 Gateway: how it works
+# ESP32-P4 Streamer: how it works
 
-What is different about a Gateway on an ESP32-P4, and why it is built as it
+What is different about a Streamer on an ESP32-P4, and why it is built as it
 is. Building and flashing it is in [install.md](install.md#p4-boards). All
 of this was checked in Espressif's and DFRobot's code and documents, or
 measured on a DFRobot FireBeetle 2 ESP32-P4 (DFR1172).
 
 The P4 has no radio of its own. Its Wi-Fi is the board's ESP32-C6, over
 SDIO, through Espressif's ESP-Hosted. That changes three things for the
-Gateway: Wi-Fi goes through a co-processor, the access point's beacon timer
+Streamer: Wi-Fi goes through a co-processor, the access point's beacon timer
 (TSF) has to come from the C6, and so does the receive time of Apple's PTP
 packets.
 
@@ -22,7 +22,7 @@ packets.
 | C6 | SDIO CLK 18, CMD 19, D0–D3 14–17, reset 54; time pulse C6 GPIO2 → P4 GPIO6 | the same |
 
 The board and the chip revision are picked in menuconfig, in the menu
-**Gateway board (ESP32-P4)**. Support for P4 revisions below 3.0 and from
+**Streamer board (ESP32-P4)**. Support for P4 revisions below 3.0 and from
 3.0 up is mutually exclusive in ESP-IDF: an image for v1.x does not start
 on v3.x and the other way round.
 
@@ -40,7 +40,7 @@ microphone), and the root `CMakeLists.txt` stops on a mismatch.
 
 `esp_audio_codec` 2.6 and later refuse a P4 below v3.0 at build time, so the
 P4 stays on 2.5 (`main/idf_component.yml`). Only the speakers decode audio;
-the Gateway uses the component's ALAC encoder for the radio.
+the Streamer uses the component's ALAC encoder for the radio.
 
 ### Pins on the FireBeetle 2
 
@@ -72,7 +72,7 @@ default (it can go on 33).
 
 | | Out of the board | Into the board |
 |---|---|---|
-| ESP32-S3, the Gateway's settings | 8.0–8.2 Mbit/s | 6.9–7.1 Mbit/s |
+| ESP32-S3, the Streamer's settings | 8.0–8.2 Mbit/s | 6.9–7.1 Mbit/s |
 | P4 + C6, Espressif's settings | 15.1–15.8 Mbit/s | 12.8–13.0 Mbit/s |
 
 About 1.5–2× the S3. Espressif states about 30 Mbit/s in open air; the
@@ -80,7 +80,7 @@ difference is most likely the 2.4 GHz air of a home with several
 neighbouring networks, which both chips share.
 
 **What works through the C6 unchanged:** every `esp_wifi_*` and
-`esp_netif_*` call the Gateway makes (`components/wifi` runs as it is),
+`esp_netif_*` call the Streamer makes (`components/wifi` runs as it is),
 scanning, the setup access point with its captive DNS (which needs PSRAM:
 its task is created in PSRAM), mDNS, and PTP multicast (Sync, Announce) and
 unicast (Delay_Resp) on ports 319/320. **What does not:**
@@ -91,7 +91,7 @@ no Wi-Fi MAC of its own.
 
 On the P4 `esp_read_mac(ESP_MAC_WIFI_STA)` fails ("mac type is incorrect"):
 ESP-IDF lists Wi-Fi MACs only for chips with Wi-Fi. On chips with Wi-Fi the
-station MAC is the base MAC anyway, so the Gateway reads **`ESP_MAC_BASE`**
+station MAC is the base MAC anyway, so the Streamer reads **`ESP_MAC_BASE`**
 everywhere (the AirPlay device id, the pairing id, the serial number, the
 default name, the PTP clock identity): the same value on the S3, the eFuse
 MAC on the P4.
@@ -102,14 +102,14 @@ gives it the P4's on every start, between `esp_wifi_init()` and
 gets `ESP_MAC_BASE`, the setup access point `esp_derive_local_mac(BASE)`,
 since the two must differ. DHCP then runs with the P4's MAC.
 
-In setup mode the C6's access point comes up about 60 ms after the Gateway
+In setup mode the C6's access point comes up about 60 ms after the Streamer
 would start the Apple clock, and joining the PTP multicast group fails
 without an interface with an address (`EADDRNOTAVAIL`). `main.c` therefore
 retries `apple_clock_start()` for up to 10 s.
 
 ## Time: the TSF from the C6
 
-The speakers play by the access point's beacon timer, so the Gateway needs
+The speakers play by the access point's beacon timer, so the Streamer needs
 TSF samples. On the P4 they come from **this project's firmware on the C6**
 (`coprocessor/c6/`, project `airplay-gw-c6`), which is ESP-Hosted's standard
 co-processor plus four small parts.
@@ -161,10 +161,10 @@ from the P4, only over its test pads with a USB-TTL adapter.
 - `common/surround/tsf_fit.c` takes its samples from it on a chip without
   Wi-Fi (`!SOC_WIFI_SUPPORTED`); its own logic is the S3's.
 
-Measured: the C6 → P4 line within **7–21 ns rms**; the Gateway's `tsf_fit`
+Measured: the C6 → P4 line within **7–21 ns rms**; the Streamer's `tsf_fit`
 over 64 samples **2.1–2.6 µs rms**. Each speaker's playout error stayed
 within ±0.03 ms on average (at most 0.04 ms), the same order as with an S3
-Gateway.
+Streamer.
 
 ### Apple's clock
 
@@ -183,7 +183,7 @@ packet it was.
 ## The C6's firmware
 
 The DFRobot board ships with an old ESP-Hosted slave (0.0.6, two 1.5 MB OTA
-partitions). The P4 Gateway carries this project's C6 image
+partitions). The P4 Streamer carries this project's C6 image
 (`coprocessor/c6/prebuilt/`, built by `coprocessor/c6/update_prebuilt.sh`)
 and installs it itself (`main/gw_c6_fw.c`):
 
@@ -196,9 +196,9 @@ and installs it itself (`main/gw_c6_fw.c`):
   itself. (When the C6 restarts, SDIO drops and ESP-Hosted would otherwise
   abort the P4.)
 - At most three tries per image, counted in NVS; a power-on or the reset
-  pin starts the count again, the Gateway's own restarts do not.
+  pin starts the count again, the Streamer's own restarts do not.
 - The settings page (`/settings`) has an **Update** button for the C6
-  (`/api/c6`), shown only on a P4 Gateway.
+  (`/api/c6`), shown only on a P4 Streamer.
 - A power cut during the update is harmless: OTA writes the other partition
   and switches only at the end. The factory bootloader starts the new
   image.
@@ -208,9 +208,9 @@ and installs it itself (`main/gw_c6_fw.c`):
 - 16 MB flash, `partitions_esp32p4.csv`: two 6 MB firmware slots and 3.9 MB
   `storage` for the speaker firmware.
 - The relay buffer for Apple's stream is 8 MiB on the P4 (4 on the S3), and
-  the Gateway announces 8 MiB of buffer to Apple (6 on the S3)
+  the Streamer announces 8 MiB of buffer to Apple (6 on the S3)
   (`AIRPLAY_GW_RELAY_RING_MIB`, `AIRPLAY_GW_ADVERTISED_BUFFER_MIB`).
-- The Gateway's own OTA checks the image's chip id against the build's
+- The Streamer's own OTA checks the image's chip id against the build's
   (`CONFIG_IDF_FIRMWARE_CHIP_ID`): an S3 image is refused on a P4 and the
   other way round.
 
@@ -218,7 +218,7 @@ and installs it itself (`main/gw_c6_fw.c`):
 
 PDM receive exists only on I2S0. On a P4 below v3.0 the I2S clock defaults
 to the crystal, and PDM at 48 kHz needs a 24.576 MHz MCLK from a source at
-least twice as fast ("sample rate is too large"), so the Gateway takes the
+least twice as fast ("sample rate is too large"), so the Streamer takes the
 APLL. The hardware PDM-to-PCM filter gives 16-bit PCM with a 35.5 Hz
 high-pass. Its polarity is the INMP441's.
 

@@ -164,7 +164,7 @@ esp_err_t gw_usb_start(void) {
 }
 
 void gw_usb_set_card(void) {
-  set_state("sound card", "The USB port is the Gateway's sound card for a computer");
+  set_state("sound card", "The USB port is the Streamer's sound card for a computer");
 }
 
 bool gw_usb_ready(void) { return gw_usb_media_id() != 0; }

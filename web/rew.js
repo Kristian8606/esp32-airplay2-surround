@@ -1,5 +1,5 @@
 /* REW measuring mode (docs/calibration.md, Set up with REW), served by the
- * Gateway as /rew.js.
+ * Streamer as /rew.js.
  *  - Every page that loads it: while the mode is on, a bar at the top
  *    ("REW: only <name> plays") with Exit.
  *  - /speakers (it has .rew-open-btn buttons): the "Set up with REW" window, the same
@@ -7,7 +7,7 @@
  *    none plays. A bi-amp speaker also gets Whole / Woofer / Tweeter and
  *    "Invert the tweeter". Closing the window keeps the mode on (measure
  *    with the window behind REW); Exit or 15 minutes without an action end
- *    it. The state lives on the Gateway (/api/rew), so two browsers show the
+ *    it. The state lives on the Streamer (/api/rew), so two browsers show the
  *    same. */
 (function(){
 'use strict';
@@ -198,19 +198,19 @@ async function post(body){
   const t=await r.text();let d=null;try{d=JSON.parse(t);}catch(x){}
   if(!d)throw new Error(t||('HTTP '+r.status));
   state=d;if(!d.success)msg(d.error||'Error',true);else msg('');
- }catch(x){msg(x.message||'The Gateway did not answer',true);}
+ }catch(x){msg(x.message||'The Streamer did not answer',true);}
  busy=false;drawBar();if(ov&&!ov.hidden)drawWin();return state;
 }
 function poll(){clearTimeout(timer);timer=setTimeout(async()=>{if(!busy)await get();poll();},ov&&!ov.hidden?1500:3000);}
 
 /* ---- the window (/speakers) ---- */
-let ov=null,nodes={},gwName='the Gateway';
+let ov=null,nodes={},gwName='the Streamer';
 function msg(t,err){if(!ov)return;const m=ov.querySelector('.rew-msg');m.textContent=t;m.className='rew-msg'+(err?' err':'');}
 function buildWin(){
  ov=document.createElement('div');ov.className='rew-ov';ov.hidden=true;
  ov.innerHTML="<div class='rew-dlg' role='dialog' aria-modal='true' aria-labelledby='rew-t'>"+
   "<div class='rew-h'><h2 id='rew-t'>Set up with REW</h2><button type='button' class='rew-x' aria-label='Close'>&times;</button></div>"+
-  "<p class='rew-hint'>In REW: output <b>AirPlay to <span class='rew-gw'></span></b>. Channel L or R (L+R plays 6 dB louder and clips from about -6 dBFS). No timing reference is needed. Only the speaker you click plays; the others stay silent. <b>Start with the volume low</b>: REW and the phone's volume set the level here, not the Gateway's Test level.</p>"+
+  "<p class='rew-hint'>In REW: output <b>AirPlay to <span class='rew-gw'></span></b>. Channel L or R (L+R plays 6 dB louder and clips from about -6 dBFS). No timing reference is needed. Only the speaker you click plays; the others stay silent. <b>Start with the volume low</b>: REW and the phone's volume set the level here, not the Streamer's Test level.</p>"+
   "<div class='rew-warn rew-mc' hidden>A 5.1 or 7.1 stream is playing: the marked speaker plays its own channel, not L+R. Play stereo from REW.</div>"+
   "<div class='rew-warn rew-clip' hidden></div>"+
   "<div class='room rew-room'><div class='floor'></div><div class='ring'></div><div class='screen'></div><div class='seat' title='You'>"+SEAT+"</div></div>"+

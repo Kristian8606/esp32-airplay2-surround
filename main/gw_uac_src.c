@@ -512,13 +512,13 @@ static void take_speakers(uint64_t clock_id) {
   taskEXIT_CRITICAL(&s_mux);
   s_owns_since_us = esp_timer_get_time();
   atomic_store(&s_owns, true);
-  ESP_LOGI(TAG, "the speakers follow the Gateway's clock %016" PRIx64 " (epoch %u)", clock_id, (unsigned)l.epoch);
+  ESP_LOGI(TAG, "the speakers follow the Streamer's clock %016" PRIx64 " (epoch %u)", clock_id, (unsigned)l.epoch);
 }
 
 static void session_run(void) {
   const uint64_t clock_id = src_clock_id();
   if (!clock_id) {
-    set_state(S_STOPPING, "The Gateway clock identity is unavailable");
+    set_state(S_STOPPING, "The Streamer clock identity is unavailable");
     return;
   }
   set_state(S_STARTING, "The computer plays: taking the speakers");

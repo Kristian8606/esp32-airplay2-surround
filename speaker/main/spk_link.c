@@ -144,7 +144,7 @@ static bool find_gateway(struct sockaddr_in *out) {
   const char *host = CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST;
   if (host[0]) {
     if (inet_pton(AF_INET, host, &out->sin_addr) != 1) {
-      ESP_LOGE(TAG, "Gateway address '%s' is not an IPv4 address", host);
+      ESP_LOGE(TAG, "Streamer address '%s' is not an IPv4 address", host);
       return false;
     }
     out->sin_port = htons(SURROUND_CONTROL_PORT);
@@ -544,7 +544,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
     }
     case SURROUND_MSG_SET_CLIENT_CONTROL: {
       PAYLOAD(surround_client_control_t, m);
-      AP_LOGI(TAG, "CMD set_client_control: NACKs to the Gateway port %u",
+      AP_LOGI(TAG, "CMD set_client_control: NACKs to the Streamer port %u",
               (unsigned)m.port);
       sound_engine_set_client_control(s_gateway_ip, m.port);
       break;
@@ -652,13 +652,13 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
       if (!m.active) memset(&m, 0, sizeof(m));
       if (memcmp(&m, &s_measure, sizeof(m)) == 0) break;
       s_measure = m;
-      apply_measure("Gateway");
+      apply_measure("Streamer");
       break;
     }
 #endif
     case SURROUND_MSG_FW_UPDATE: {
       PAYLOAD(surround_fw_update_t, m);
-      AP_LOGI(TAG, "CMD fw_update: %u bytes from the Gateway", (unsigned)m.size);
+      AP_LOGI(TAG, "CMD fw_update: %u bytes from the Streamer", (unsigned)m.size);
       if (s_stream_started) {
         /* The update does not wait: this speaker leaves the stream. */
         AP_LOGI(TAG, "stopping the stream for the firmware update");
@@ -762,7 +762,7 @@ static void run_link(int fd) {
     const int r = recv(fd, rx + have, sizeof(rx) - have, 0);
     const int64_t now_us = esp_timer_get_time();
     if (r == 0) {
-      ESP_LOGW(TAG, "Gateway closed the link");
+      ESP_LOGW(TAG, "Streamer closed the link");
       return;
     }
     if (r < 0) {
@@ -775,13 +775,13 @@ static void run_link(int fd) {
       const uint32_t timeout_ms = s_stream_started ? SURROUND_LINK_TIMEOUT_STREAM_MS
                                                    : SURROUND_LINK_TIMEOUT_MS;
       if (now_us - last_rx_us > (int64_t)timeout_ms * 1000LL) {
-        ESP_LOGW(TAG, "no PING from the Gateway for %u ms", (unsigned)timeout_ms);
+        ESP_LOGW(TAG, "no PING from the Streamer for %u ms", (unsigned)timeout_ms);
         return;
       }
       if (s_stream_started && !quiet_logged &&
           now_us - last_rx_us > (int64_t)SURROUND_LINK_TIMEOUT_MS * 1000LL) {
         quiet_logged = true;
-        AP_LOGW(TAG, "Gateway silent for %u ms: playing on, waiting up to %u ms",
+        AP_LOGW(TAG, "Streamer silent for %u ms: playing on, waiting up to %u ms",
                 (unsigned)SURROUND_LINK_TIMEOUT_MS,
                 (unsigned)SURROUND_LINK_TIMEOUT_STREAM_MS);
       }
@@ -789,7 +789,7 @@ static void run_link(int fd) {
     }
     if (quiet_logged) {
       quiet_logged = false;
-      AP_LOGI(TAG, "Gateway back after %u ms without a message",
+      AP_LOGI(TAG, "Streamer back after %u ms without a message",
               (unsigned)((now_us - last_rx_us) / 1000));
     }
     last_rx_us = now_us;
@@ -806,7 +806,7 @@ static void run_link(int fd) {
     while (have >= 2U) {
       const size_t body = ((size_t)rx[0] << 8) | rx[1];
       if (body < 1U || body > 1U + SURROUND_MAX_PAYLOAD) {
-        ESP_LOGE(TAG, "invalid frame length %u from the Gateway",
+        ESP_LOGE(TAG, "invalid frame length %u from the Streamer",
                  (unsigned)body);
         return;
       }
@@ -827,7 +827,7 @@ static void link_task(void *arg) {
     }
     struct sockaddr_in gw;
     if (!find_gateway(&gw)) {
-      AP_LOGI(TAG, "no Gateway found (%s.%s); retrying", SURROUND_MDNS_SERVICE,
+      AP_LOGI(TAG, "no Streamer found (%s.%s); retrying", SURROUND_MDNS_SERVICE,
               SURROUND_MDNS_PROTO);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
       continue;
@@ -841,7 +841,7 @@ static void link_task(void *arg) {
       continue;
     }
     if (connect(fd, (struct sockaddr *)&gw, sizeof(gw)) != 0) {
-      AP_LOGW(TAG, "connect to Gateway %s:%u failed errno=%d", ip,
+      AP_LOGW(TAG, "connect to Streamer %s:%u failed errno=%d", ip,
               (unsigned)ntohs(gw.sin_port), errno);
       close(fd);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
@@ -856,7 +856,7 @@ static void link_task(void *arg) {
                                   .tv_usec = (SPK_LINK_TX_TIMEOUT_MS % 1000) * 1000};
     (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tx_tv, sizeof(tx_tv));
 
-    ESP_LOGI(TAG, "connected to Gateway %s:%u", ip,
+    ESP_LOGI(TAG, "connected to Streamer %s:%u", ip,
              (unsigned)ntohs(gw.sin_port));
     s_gateway_ip = gw.sin_addr.s_addr;
     s_idle = false;
@@ -940,6 +940,6 @@ esp_err_t spk_link_start(void) {
                               SPK_LINK_CORE) != pdPASS) {
     return ESP_ERR_NO_MEM;
   }
-  ESP_LOGI(TAG, "looking for the Gateway");
+  ESP_LOGI(TAG, "looking for the Streamer");
   return ESP_OK;
 }

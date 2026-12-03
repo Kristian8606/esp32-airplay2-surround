@@ -3,7 +3,7 @@
 ## Purpose
 
 Both firmwares (ESP32-S3, ESP-IDF v6.1) drive one WS2812 RGB LED: a
-Gateway that receives AirPlay 2, and speakers that play one channel each.
+Streamer that receives AirPlay 2, and speakers that play one channel each.
 The LED shows the AirPlay state (standby, connected or paused, playing)
 and, while playing, a level meter of the audio the speaker sends to its
 amplifier.
@@ -52,13 +52,13 @@ set: without it the other options do not exist.
 
 ## Environment [callers]
 
-- Gateway: `led_init()` once in start-up (also in the first-time setup
+- Streamer: `led_init()` once in start-up (also in the first-time setup
   mode); it has no audio output, so `led_audio_feed()` is never called
   there. Its RTSP server emits the events.
-- Speaker: `led_init()` once in start-up; its link to the Gateway emits
+- Speaker: `led_init()` once in start-up; its link to the Streamer emits
   `RTSP_EVENT_CLIENT_CONNECTED` when the link is up,
   `RTSP_EVENT_DISCONNECTED` when it is lost, and `RTSP_EVENT_PLAYING` /
-  `RTSP_EVENT_PAUSED` when the Gateway says so.
+  `RTSP_EVENT_PAUSED` when the Streamer says so.
 - `led_audio_feed()` is called by the speaker's audio output task (core 1,
   a high priority) after each I2S write that succeeded: 480 frames (10 ms
   at 48 kHz, 10.9 ms at 44.1 kHz) of two `int32_t` slots, left then
@@ -81,9 +81,9 @@ set: without it the other options do not exist.
 
 [board: a connected speaker shows the paused colour; start and a lost link
 show standby.] The table holds in every state, also `CLIENT_CONNECTED`
-while playing: on the Gateway it comes only at the start of a new session
+while playing: on the Streamer it comes only at the start of a new session
 (the old one has ended with `DISCONNECTED` first) [callers], and on the
-speaker the Gateway sends `PLAYING` again when it plays (decided).
+speaker the Streamer sends `PLAYING` again when it plays (decided).
 `PLAYING` while already playing changes nothing; playing starts again only
 after another state, also when that state lasted shorter than one wake-up
 of the task (decided). The LED shows a new state within 50 ms of the event
@@ -122,7 +122,7 @@ Every `1 / CONFIG_RGB_AUDIO_LED_UPDATE_HZ` s while the state is playing:
    `round` is C `lround()` (halves away from zero).
 4. **No audio.** When no frame has been fed for 500 ms (or none since
    playing started), the LED shows the paused mode's colour (steady blue,
-   or off) instead, and `S` starts again at −∞. This is what the Gateway,
+   or off) instead, and `S` starts again at −∞. This is what the Streamer,
    which is never fed, shows while playing.
 
 The LED is written (`led_strip_refresh()`) only when its colour changes

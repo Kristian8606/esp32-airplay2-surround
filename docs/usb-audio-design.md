@@ -1,16 +1,16 @@
 # USB sound card: design notes
 
-How the Gateway's USB sound card works and why, for whoever changes
+How the Streamer's USB sound card works and why, for whoever changes
 `main/gw_uac.c`, `main/gw_uac_src.c` and `main/usb_audio/gw_tusb_config.h`.
 How to use it with REW is in [calibration.md](calibration.md#set-up-with-rew).
 
 The card is experimental: tested on an ESP32-P4 with macOS. Windows, Linux
-and the S3 Gateway are untested.
+and the S3 Streamer are untested.
 
 ## The USB port: drive or sound card
 
 The port is either the USB player's drive (the default) or a sound card,
-never both. The mode is kept in NVS and the Gateway **restarts into it**
+never both. The mode is kept in NVS and the Streamer **restarts into it**
 (about 5 s); at start it runs either the drive's stack (`usb_host`, MSC) or
 TinyUSB. Switching live would need TinyUSB to stop cleanly, which is not
 reliable; a restart is simple and frees the drive's memory in sound-card
@@ -64,15 +64,15 @@ buffered one. It does what RTSP does for an Apple sender's realtime stream
 (stream type, format, key, start, client control), then:
 
 - **Audio:** each ALAC frame, sealed as AirPlay does (ChaCha20-Poly1305),
-  goes as one RTP packet over loopback UDP to the Gateway's realtime relay
+  goes as one RTP packet over loopback UDP to the Streamer's realtime relay
   (`gw_rt_relay.c`), which copies it to every speaker.
 - **Sync (D7)** every second (every 0.25 s for the first 2 s): which sample
-  plays at which time on the Gateway's clock line, the line TIME carries
+  plays at which time on the Streamer's clock line, the line TIME carries
   while the card holds the speakers (marked realtime, so the speakers'
   realtime receivers take it). The playout latency is 0: the lead is in
   the sync packets.
 - **Resends:** a speaker that misses a packet asks for it again (a NACK to
-  the Gateway's control port; the relay passes one request per range on).
+  the Streamer's control port; the relay passes one request per range on).
   The sender keeps its last 256 packets (2 s) and answers each from them.
 - A speaker that joins plays at once: realtime needs no FLUSH.
 
@@ -81,9 +81,9 @@ a send that finds it full waits a tick (10 ms) and tries once more.
 
 ## Clock
 
-**The Gateway is the master.** The speakers already play by the Gateway's
+**The Streamer is the master.** The speakers already play by the Streamer's
 clock line when a local source plays (`gw_local_src_clock_line`), and the
-Gateway sends at the nominal rate by its crystal. The UAC2 asynchronous
+Streamer sends at the nominal rate by its crystal. The UAC2 asynchronous
 feedback endpoint (TinyUSB's FIFO-count method, the FIFO kept at half)
 tells the computer the exact rate, so there is no resampling and no sample
 is dropped or repeated.
@@ -96,7 +96,7 @@ fall under 0.5 s (`UAC_MIN_LEAD_NS`, samples lost from a full ring), it
 skips ahead to 1 s and every speaker leaves the same gap.
 
 Why UDP: the first version sent a buffered stream over TCP, and the
-Gateway's link to one speaker sometimes stopped for 1.3–2.2 s on Wi-Fi
+Streamer's link to one speaker sometimes stopped for 1.3–2.2 s on Wi-Fi
 (lwIP's resend timeout) while the other speakers kept getting audio; with a
 faster TCP timer (`CONFIG_LWIP_TCP_TMR_INTERVAL` 100) still 0.4–1.3 s. That
 needed a 2 s lead; 1 s and 0.5 s ran a speaker dry (`pcm=0ms`). Over UDP a
@@ -114,7 +114,7 @@ too late, no skips.
 
 ## No microphone input
 
-The card plays only (`GW_UAC_MIC 0`). With the Gateway's microphone as the
+The card plays only (`GW_UAC_MIC 0`). With the Streamer's microphone as the
 card's input, the P4 lost about 5 of the output's 8000 packets a second
 (one packet's jump in a sine, a crackle), because every microframe also
 carried the input's packet. Moving TinyUSB to another core did not help,
@@ -126,7 +126,7 @@ waits for a working input.
 
 ## Power: a USB power blocker
 
-On both Gateways the computer's VBUS would meet the board's own 5 V:
+On both Streamers the computer's VBUS would meet the board's own 5 V:
 
 - **ESP32-S3 DevKitC:** the pad that gives the drive 5 V on VBUS is
   soldered, so the board's 5 V and the port's VBUS are joined.
@@ -138,8 +138,8 @@ On both Gateways the computer's VBUS would meet the board's own 5 V:
 - **Waveshare ESP32-P4-NANO:** the USB-A port always gives 5 V.
 
 So the computer is connected through a **USB power blocker** (a cable or
-adapter without VBUS): the Gateway keeps its own supply and the computer
-sees only the data. TinyUSB does not need VBUS to enumerate. A Gateway
+adapter without VBUS): the Streamer keeps its own supply and the computer
+sees only the data. TinyUSB does not need VBUS to enumerate. A Streamer
 powered only from the computer also works. An external USB PHY on GPIOs
 (a separate connector) is not used: it needs soldering and is S3-only.
 

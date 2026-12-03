@@ -7,9 +7,9 @@ themes, **Warm** (the default) and **Violet**: the switch on the settings
 page and on the speakers page changes them, and the browser remembers the
 choice.
 
-## Gateway: settings (`http://<gateway-ip>/settings`)
+## Streamer: settings (`http://<streamer-ip>/settings`)
 
-**⚙ Settings** at the top of the speakers page opens it. Before the Gateway
+**⚙ Settings** at the top of the speakers page opens it. Before the Streamer
 is on Wi-Fi (the set-up access point), this page is also at `/`.
 
 | Card | What it does |
@@ -18,20 +18,20 @@ is on Wi-Fi (the set-up access point), this page is also at `/`.
 | **Playback** | play/pause, next, previous and volume of the current AirPlay sender |
 | **WiFi Network** | scan and change the network |
 | **Device Settings** | the AirPlay name the Apple TV shows |
-| **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Gateway and its speakers are updated |
+| **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Streamer and its speakers are updated |
 | **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart |
 | **System Logs / WiFi Speedtest** | links to the pages below |
 
-The Gateway has no audio output, so it has no EQ or latency cards.
+The Streamer has no audio output, so it has no EQ or latency cards.
 
-## Gateway: speakers page (`http://<gateway-ip>/`)
+## Streamer: speakers page (`http://<streamer-ip>/`)
 
-The Gateway's home page; `/speakers` opens it too.
+The Streamer's home page; `/speakers` opens it too.
 
 <a href="../images/speakers-page.png"><img src="../images/speakers-page.png" alt="Speakers page: an album from the USB stick in the Now playing card and the room map with the front pair playing" width="100%"></a>
 
 At the top, **Now playing**: what the speakers play and where it comes
-from. An AirPlay stream shows its format (and on an ESP32-P4 Gateway its
+from. An AirPlay stream shows its format (and on an ESP32-P4 Streamer its
 artwork), with play/pause,
 skip and volume buttons that go to the Apple device; the **Music** and
 **Radio** buttons
@@ -71,11 +71,11 @@ Every speaker keeps its settings in its own flash and applies a change at
 once, also while playing. A warning shows when two speakers have the same
 role.
 
-**Firmware.** The panel under Room calibration updates the Gateway and its
+**Firmware.** The panel under Room calibration updates the Streamer and its
 speakers ([Updates](install.md#6-updates)). Its title shows the state while
-it is closed (*All up to date*, *Updating Rear Left…*). The **Gateway** row
-shows the build it runs, with **Choose .bin** and **Update Gateway**; the
-**Speakers** row shows the speaker firmware the Gateway holds and the build
+it is closed (*All up to date*, *Updating Rear Left…*). The **Streamer** row
+shows the build it runs, with **Choose .bin** and **Update Streamer**; the
+**Speakers** row shows the speaker firmware the Streamer holds and the build
 of every speaker, with **Choose .bin** and **Update speakers**. A row takes
 only its own firmware: the page reads the chosen file and says when it
 belongs in the other row, is not a firmware of this project, or is the
@@ -85,12 +85,12 @@ build already running.
 stations: **Favourites**, your **country** (the browser's own at first, any
 other to choose), **Search** and **URL** for any stream address. The station
 lists come from [Radio Browser](https://www.radio-browser.info), straight
-from your browser; the Gateway keeps only the favourites and the volume
+from your browser; the Streamer keeps only the favourites and the volume
 (one volume for the radio and the USB player, kept over a restart).
 While the radio plays, the Now playing card shows the station, the song
 title, the format (`MP3 128 → ALAC 44.1/16`), the volume, **Stop** and your
 favourite stations in a row, one tap to switch.
-The Gateway reads the station (MP3 or AAC, HTTP or HTTPS), encodes it to
+The Streamer reads the station (MP3 or AAC, HTTP or HTTPS), encodes it to
 ALAC (48 kHz streams at 48 kHz / 24-bit, others at their own rate, 16-bit)
 and plays it to the speakers as a buffered sender of its own, so they play
 it like music from an iPhone (the front pair and the subwoofer). A station
@@ -101,8 +101,8 @@ sender that connects stops the radio. HLS streams are not supported yet.
 
 | Card | What it does |
 |---|---|
-| **Surround Speaker** | a reminder that role, level and delay are set on the Gateway's page |
-| **WiFi Network / Device Settings** | network, and the speaker's name shown on the Gateway's page |
+| **Surround Speaker** | a reminder that role, level and delay are set on the Streamer's page |
+| **WiFi Network / Device Settings** | network, and the speaker's name shown on the Streamer's page |
 | **Output Latency** | delay of your hardware after the ESP (DAC, DSP), so all speakers stay in sync; *Measure* runs a wired loopback test, its chirp at the **Chirp level** (−24 dBFS by default, −40 to −12) |
 | **Amplifier** | only in a firmware built with the TAS5805M: which amplifier this speaker has, its state, level, BTL/PBTL and faults ([TAS5805M amplifier](tas5805m-amplifier.md#the-amplifier-card)) |
 | **Firmware Update / System** | OTA update of this speaker alone, board status, restart |
@@ -112,7 +112,7 @@ sender that connects stops the radio. HLS streams are not supported yet.
 
 | Card | What it does |
 |---|---|
-| **Surround speaker (5.1 / 7.1)** | role of this speaker (the same setting as on the Gateway's page; a change here shows there too) |
+| **Surround speaker (5.1 / 7.1)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |
 | **Loudness** | ISO 226 loudness compensation: restores bass and treble at low volume |
 | **Output mode** | **Mono**: both outputs play the speaker's channel full range. **Bi-amp**: one output the tweeter, the other the woofer, through an LR2 / LR4 / LR8 crossover at 800–8000 Hz, with a delay (up to 2 ms) and polarity per output (see [Option B](hardware.md#option-b--dac--any-amplifier)). A subwoofer is Mono only. |
 | **Output filters** | per output a chain of up to **24 biquad filters**: peak, low-pass, high-pass, band-pass, notch, low shelf, high shelf; a curve and sliders with Hz / Q, a headroom check, a **preamp** and a **mute** button |
@@ -122,7 +122,7 @@ sender that connects stops the radio. HLS streams are not supported yet.
 
 - **`/logs`**: live log of the board over WebSocket.
 - **`/speedtest`**: ping, download and upload between the browser and the
-  board, to check Wi-Fi at the speaker's (or the Gateway's) position.
+  board, to check Wi-Fi at the speaker's (or the Streamer's) position.
 
 **Security:** with a **Web UI admin password** set in `menuconfig`, firmware
 updates, restart, Wi-Fi and name changes, the latency test and changes on

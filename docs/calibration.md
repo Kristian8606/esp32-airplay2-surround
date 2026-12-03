@@ -4,19 +4,19 @@
 
 ## Room calibration
 
-An optional **INMP441 microphone** on the Gateway (wiring in
-[The Gateway](../README.md#the-gateway)), or on the ESP32-P4 board its own PDM
+An optional **INMP441 microphone** on the Streamer (wiring in
+[The Streamer](../README.md#the-streamer)), or on the ESP32-P4 board its own PDM
 microphone (**Surround Build Role → Calibration microphone type**),
 measures every speaker from your seat and
 suggests its **delay** and **level**, in about 2 s per speaker:
 
-1. Put the Gateway with its microphone at your listening seat, at ear
+1. Put the Streamer with its microphone at your listening seat, at ear
    height (a power bank will do). Keep the room quiet.
 2. **Test mic** checks the microphone and shows the room noise; −60 dBFS
    or quieter is good. Music may keep playing meanwhile.
 3. **Calibrate**: if the Apple TV is connected, it is disconnected for the
    measurement (the speakers can only chirp between streams); afterwards
-   pick the Gateway again as its audio output. Each speaker in turn plays
+   pick the Streamer again as its audio output. Each speaker in turn plays
    four short chirps (300 Hz–8 kHz, 20 ms; the subwoofer 30–150 Hz, 200 ms)
    through its own EQ, so a 2-way speaker's crossover protects the tweeter:
    at −36 dBFS first, then 6 dB louder (up to −12 dBFS, and never above
@@ -37,7 +37,7 @@ suggests its **delay** and **level**, in about 2 s per speaker:
    measure again once it plays clearly.
 
 **Test level** (next to Calibrate, and on Room EQ): the loudest any test
-signal the Gateway plays may get, for all speakers, in dBFS peak: the
+signal the Streamer plays may get, for all speakers, in dBFS peak: the
 Calibrate chirps, the Room EQ sweep and Check levels. **−18 dBFS** by
 default, −40 to −6. Lower is quieter and kinder to small or strong
 speakers (a TAS5805M speaker can be much louder than a small amplifier);
@@ -45,7 +45,7 @@ raise it a little only when the microphone does not hear a speaker. Down
 is set at once, up asks how much louder. It is relative to each speaker's
 full scale, so a speaker turned down on its own page (a TAS5805M at 50 %)
 also tests about 6 dB quieter. Every chirp, sweep and noise logs its level
-on the Gateway, for example `test chirps at -24 dBFS peak (Test level
+on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 -18.0)`.
 
 | In the table | Meaning |
@@ -69,7 +69,7 @@ How it measures:
 
 - **Travel time without cables.** A speaker plays its chirps when it can
   and reports when each one left it, on the access point's TSF (its output
-  latency included); the Gateway timestamps its recording on the same TSF.
+  latency included); the Streamer timestamps its recording on the same TSF.
   The difference is the sound's travel time.
 - **The direct sound, not an echo.** The arrival is the first correlation
   peak within 12 dB of the strongest one: the direct sound always comes
@@ -89,7 +89,7 @@ How it measures:
   travel time, level, dB above the noise, recording peak, match, and why
   the next round is louder or why it stops.
 
-*No signal from the microphone: check its wiring* means the Gateway clocks
+*No signal from the microphone: check its wiring* means the Streamer clocks
 the microphone but reads a constant value: check VDD → 3V3, GND, L/R → GND
 (otherwise it sends on the other channel), SD → GPIO 4, SCK → GPIO 5,
 WS → GPIO 6 (GPIO 52 on the P4). Without a microphone signal the speakers still play their
@@ -105,7 +105,7 @@ distances, delays and levels ready to apply.* Without a microphone signal:
 
 ## Room EQ
 
-**Room EQ** (`/roomeq` on the Gateway, the button on the speakers page)
+**Room EQ** (`/roomeq` on the Streamer, the button on the speakers page)
 uses the same microphone to measure each speaker's **frequency response**
 and correct it with the speaker's EQ. It works as
 [REW](https://www.roomeqwizard.com) does: the same measurement, the same
@@ -136,7 +136,7 @@ The settings of REW's measurement dialog:
 | **Length** | 128k (2.7 s), **256k** (5.5 s, REW's default) or 512k (10.9 s) samples. Each doubling gives almost 3 dB less noise. |
 | **Level (dBFS RMS)** | the sweep's RMS level, as REW states it (its peak is 3 dB higher). By default 3 dB under the Test level (−21 dBFS RMS with the default Test level), and it cannot go higher. |
 | **Repetitions** | 1, 2 or 4 sweeps, averaged as REW does (almost 3 dB less noise per doubling; one longer sweep is better than more of them). |
-| **Speaker's limit** | the loudest this speaker may play, kept on the Gateway (−12 dBFS RMS until set): an extra limit for one delicate speaker. Neither a sweep nor the noise of Check levels is ever louder than it or the Test level; the lower of the two counts. |
+| **Speaker's limit** | the loudest this speaker may play, kept on the Streamer (−12 dBFS RMS until set): an extra limit for one delicate speaker. Neither a sweep nor the noise of Check levels is ever louder than it or the Test level; the lower of the two counts. |
 | **Test level, all speakers** | the same Test level as next to Calibrate, in dBFS peak (see [Room calibration](#room-calibration)) |
 
 **Check levels** first plays 3 s of pink noise at the level set, as REW
@@ -231,12 +231,12 @@ speaker's level.
 **Set up with REW** on the speakers page (next to the room map and next to
 Room EQ) lets [REW](https://www.roomeqwizard.com) measure the speakers the
 usual way, with your own measurement microphone (a UMIK-1, for example).
-REW plays to the Gateway through AirPlay from a Mac, or through the
-Gateway's USB sound card (experimental, below). Only the speaker or driver
+REW plays to the Streamer through AirPlay from a Mac, or through the
+Streamer's USB sound card (experimental, below). Only the speaker or driver
 you click plays, and the filters REW makes for it go straight to that
 speaker.
 
-<a href="../images/rew-window.png"><img src="../images/rew-window.png" alt="The Set up with REW window: output AirPlay to the Gateway, the room map with the speakers FL and FR, EQ while measuring, Close and Exit REW mode" width="100%"></a>
+<a href="../images/rew-window.png"><img src="../images/rew-window.png" alt="The Set up with REW window: output AirPlay to the Streamer, the room map with the speakers FL and FR, EQ while measuring, Close and Exit REW mode" width="100%"></a>
 
 *The window over the speakers page: only the centre speaker (bi-amp) plays.
 The bar at the top stays while the mode is on, also with the window closed.*
@@ -246,7 +246,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
 | Part | What it does |
 |---|---|
 | **The bar** *REW: only … plays* | at the top of `/speakers` and `/roomeq` while the mode is on: which speaker plays, which driver, EQ off or the tweeter flipped. **Open** brings the window back, **Exit** ends the mode. |
-| **Hint** | the output to choose in REW: *AirPlay to* the Gateway's name |
+| **Hint** | the output to choose in REW: *AirPlay to* the Streamer's name |
 | **Room map** | the same map as on the speakers page. Click a speaker: only it plays, lit, the others grey and silent (still in the stream and in sync). Click another: the mode moves to it at once. Click the lit one again: none plays. A mono-mix speaker is a button under the map. |
 | **Whole / Woofer / Tweeter** | a bi-amp speaker only: both drivers through the crossover, or one of them, the other output silent |
 | **EQ while measuring** | on: the speaker as it plays, with its EQ bands and levels. Off: without them, for a measurement to make new filters from. The crossover, polarity and delay always stay. |
@@ -257,19 +257,19 @@ The bar at the top stays while the mode is on, also with the window closed.*
 
 ### REW settings
 
-- **macOS:** make the Gateway the sound output (Control Centre → Sound, or
+- **macOS:** make the Streamer the sound output (Control Centre → Sound, or
   System Settings → Sound → Output), as for any AirPlay speaker. Keep the
   Mac's volume where it is during a measurement: it scales the level after
   the speaker's EQ.
 - **Or the USB sound card** (experimental, tested on an ESP32-P4 with
-  macOS): in the Gateway's Music library, **Use the port as a sound card**;
-  the Gateway restarts into it, and the computer sees a USB sound card,
+  macOS): in the Streamer's Music library, **Use the port as a sound card**;
+  the Streamer restarts into it, and the computer sees a USB sound card,
   stereo at 44.1 kHz / 16 bit. The sound reaches the speakers about
-  **1 s** late: the Gateway keeps 1 s so that a speaker can ask again for a
+  **1 s** late: the Streamer keeps 1 s so that a speaker can ask again for a
   packet lost on Wi-Fi. REW still finds the sweep in its recording. While
   it is a sound card the port takes no USB drive.
-- **REW → Preferences → Soundcard:** the output is the Gateway (or the
-  default output, now the Gateway; with the USB sound card, its USB device);
+- **REW → Preferences → Soundcard:** the output is the Streamer (or the
+  default output, now the Streamer; with the USB sound card, its USB device);
   the input is your measurement microphone, with its calibration file in
   **Preferences → Cal files**.
 - **Channel:** L or R. Every speaker plays the stereo source as L+R, not
@@ -299,7 +299,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
 5. Closing the window keeps the mode on, so REW can measure with the window
    behind it. **Exit**, on the window or on the bar at the top of
    `/speakers` and `/roomeq`, ends it; so do 15 minutes without an action,
-   a Gateway restart, and the web radio or the USB player starting.
+   a Streamer restart, and the web radio or the USB player starting.
    Nothing of the mode is saved: roles, EQ, polarity, loudness and LFE gain
    come back as they were.
 
@@ -358,12 +358,12 @@ default slope) is what fits.
 
 ## Measuring sync
 
-1. Enable **Surround Build Role → Sync test pulse** on the Gateway and on two
+1. Enable **Surround Build Role → Sync test pulse** on the Streamer and on two
    speakers (GPIO 9 by default). Each board raises the pin for 10 ms at every
    whole second of the Apple TV's clock, as it sees it, and logs
    `PULSE … interrupt late avg … max …`.
-2. Put the three pins on an oscilloscope, trigger on the Gateway, play
-   anything. Gateway → speaker is a speaker's clock error; speaker →
+2. Put the three pins on an oscilloscope, trigger on the Streamer, play
+   anything. Streamer → speaker is a speaker's clock error; speaker →
    speaker is the difference the listener would hear before playback adds
    its own.
 3. For the full chain give both speakers the role **Mono mix**, play a click

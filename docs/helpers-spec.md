@@ -3,7 +3,7 @@
 ## Purpose
 
 Three small parts used by two ESP32-S3 firmwares (ESP-IDF v6.1), a
-Gateway and a speaker:
+Streamer and a speaker:
 
 - **rtsp_events**: tells listeners when an AirPlay session starts, plays,
   pauses and ends.
@@ -39,13 +39,13 @@ tested on a computer with POSIX sockets.
   (ESP-IDF asserts); none of these parts does.
 - lwIP: IPv4 is used (IPv6 is compiled in but has no address);
   `CONFIG_LWIP_SO_REUSE=y`, `CONFIG_LWIP_SO_REUSE_RXTOALL=y`,
-  `CONFIG_LWIP_SO_RCVBUF=y`; 32 sockets on the Gateway, 16 on the speaker
+  `CONFIG_LWIP_SO_RCVBUF=y`; 32 sockets on the Streamer, 16 on the speaker
   [ESP-IDF, sdkconfig].
 
 ## rtsp_events
 
-Who emits [callers]: the Gateway's RTSP server (from its connection tasks,
-stacks in PSRAM) and the speaker's link to the Gateway (from its own
+Who emits [callers]: the Streamer's RTSP server (from its connection tasks,
+stacks in PSRAM) and the speaker's link to the Streamer (from its own
 task). Who listens: the LED code, registered once at start-up. Events:
 `RTSP_EVENT_CLIENT_CONNECTED` when a sender's session starts,
 `RTSP_EVENT_PLAYING`, `RTSP_EVENT_PAUSED`, `RTSP_EVENT_DISCONNECTED` when

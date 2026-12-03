@@ -1,27 +1,27 @@
-# RTSP server of the Gateway: behaviour
+# RTSP server of the Streamer: behaviour
 
-It says what the Gateway's AirPlay 2 control server must
+It says what the Streamer's AirPlay 2 control server must
 do, as seen from the senders (Apple TV, iPhone, iPad, Mac) and from the rest
 of the firmware. Sources, marked where a rule rests on one of them:
 
 - **[log]** logs of real sessions (2026-11-04, Apple TV and iPhone, every
-  request and reply, and what each request made the Gateway do);
-- **[probe]** a test sender run against a running Gateway (2026-11-06):
+  request and reply, and what each request made the Streamer do);
+- **[probe]** a test sender run against a running Streamer (2026-11-06):
   transient pairing, the encrypted channel, the requests below, a second
   sender;
 - **[other receiver]** what another open AirPlay 2 receiver does;
 - **[public notes]** public notes on the AirPlay 2 protocol;
 - **[ESP-IDF]** the ESP-IDF v6 sources and documentation.
 
-Rules marked "decided" were chosen for this Gateway where no source shows
+Rules marked "decided" were chosen for this Streamer where no source shows
 the behaviour.
 
 ## Purpose
 
-The Gateway is the AirPlay 2 receiver the senders see. It plays nothing
+The Streamer is the AirPlay 2 receiver the senders see. It plays nothing
 itself: it accepts the session, takes the audio, and passes every playback
 decision to the audio engine interface (`sound_engine.h`), which the
-Gateway implements by forwarding to its speakers. This server is the
+Streamer implements by forwarding to its speakers. This server is the
 control side: the RTSP connection on TCP port 7000, pairing, the encrypted
 control channel, the event channel back to the sender, and the
 translation of each request into calls of the interfaces below.
@@ -81,7 +81,7 @@ The server uses:
 ## Connections and messages
 
 - TCP 7000 over IPv4 only: every sender in the logs came over IPv4, and the
-  Gateway has no IPv6 address (the network code creates none, so none is
+  Streamer has no IPv6 address (the network code creates none, so none is
   announced). Several connections at once (a sender often opens a second
   one), up to 8; a ninth is closed at once (decided). Each connection is
   served on its own; a connection ends when the sender closes it or on a
@@ -115,7 +115,7 @@ The server uses:
 | 413 Request Entity Too Large | A body over 64 KiB (above). |
 | 455 Method Not Valid in This State | A `SETUP` with a stream on a connection that has not sent the session `SETUP`; nothing changes. |
 | 470 Connection Authorization Required | A pairing step the AirPlay 2 core fails (below) [other receiver]; a `SETUP` on a connection that is not encrypted (decided); nothing changes. |
-| 500 Internal Server Error | The Gateway itself fails: no memory, the event port cannot be reserved or opened, no free UDP port pair, the engine does not start reception, no audio key, the reply cannot be built, the engine refuses a deferred flush. |
+| 500 Internal Server Error | The Streamer itself fails: no memory, the event port cannot be reserved or opened, no free UDP port pair, the engine does not start reception, no audio key, the reply cannot be built, the engine refuses a deferred flush. |
 | 501 Not Implemented | Above. |
 
 ## Encryption
@@ -129,9 +129,9 @@ The server uses:
   and the counter, little-endian). The keys come from the pairing's shared
   secret (for transient pairing, the SRP session key) by HKDF-SHA512 with
   salt `Control-Salt`: info `Control-Write-Encryption-Key` for sender to
-  Gateway, `Control-Read-Encryption-Key` for Gateway to sender [probe]. A
+  Streamer, `Control-Read-Encryption-Key` for Streamer to sender [probe]. A
   frame that does not open closes the connection. [public notes]
-- Every message the Gateway sends, on either channel, goes out as one
+- Every message the Streamer sends, on either channel, goes out as one
   frame when it is 1024 bytes or less, and otherwise in frames of 1024
   bytes with the rest in the last; never the head and the body in frames
   of their own. The previous firmware sent each event message in one
@@ -148,8 +148,8 @@ The server uses:
   core uses for the same cipher. No own implementation of ChaCha20 or
   Poly1305 (decided).
 - The event channel uses the same framing with salt `Events-Salt`: info
-  `Events-Write-Encryption-Key` for Gateway to sender,
-  `Events-Read-Encryption-Key` for sender to Gateway [probe] (the opposite
+  `Events-Write-Encryption-Key` for Streamer to sender,
+  `Events-Read-Encryption-Key` for sender to Streamer [probe] (the opposite
   naming of the control channel). The core does not keep these: derive them
   with `ap2_hkdf_sha512()` from `ap2_hap_pairing_secret()`, with the event
   connection's own counters from 0.
@@ -172,7 +172,7 @@ The order seen with both senders:
    encrypted.
 3. `POST /fp-setup` twice.
 4. `SETUP` without streams: the session. If no other sender holds the
-   session, this sender takes it: the Gateway selects the sender's clock,
+   session, this sender takes it: the Streamer selects the sender's clock,
    opens the event port, sets the saved volume on the engine, tells the
    amplifier a session is connected.
 5. `GET /info`, `RECORD`, `SETPEERS`, `POST /command`, ...
@@ -207,7 +207,7 @@ change nothing (200). Its first `SETUP` with a
 stream takes the session: the first sender's stream stops and its
 connection is closed, then the second sender's session starts (clock, event
 port, volume, amplifier) and its stream is set up. AirPlay 2 receivers
-always allow this take-over. After an ignored `TEARDOWN` the Gateway closed
+always allow this take-over. After an ignored `TEARDOWN` the Streamer closed
 that second connection [probe].
 
 ## Requests
@@ -218,7 +218,7 @@ All replies are 200 with no body unless said otherwise.
 
 Plain or encrypted, with or without a body (a body names a `qualifier`; it
 does not change the reply). Reply: binary plist
-(`application/x-apple-binary-plist`), as a running Gateway answers:
+(`application/x-apple-binary-plist`), as a running Streamer answers:
 
 | Key | Value |
 |---|---|
@@ -228,7 +228,7 @@ does not change the reply). Reply: binary plist
 | `protovers` | `1.1` |
 | `srcvers` | `377.40.00` |
 | `vv` | 2 |
-| `statusFlags` | 4, always: the running Gateway answered 4 also during another sender's session [probe] |
+| `statusFlags` | 4, always: the running Streamer answered 4 also during another sender's session [probe] |
 | `pk` | the 32-byte Ed25519 public key of the device identity |
 | `pi` | the pairing id (text) |
 | `name` | the device name from the settings |
@@ -282,7 +282,7 @@ depends on what the plist holds, so a damaged one does no harm.
   (-24.0 when it cannot be read).
 - Session connected for the amplifier; a session event.
 - Reply: binary plist `{eventPort: <port>, timingPort: 0}` (76 bytes) [log,
-  probe]. (another open receiver also returns `timingPeerInfo`; this Gateway does
+  probe]. (another open receiver also returns `timingPeerInfo`; this Streamer does
   not.)
 - A sender sending it again on the same connection, holder or not: the
   same `eventPort`, which keeps listening; nothing new opens or starts
@@ -299,7 +299,7 @@ nothing changes when: the number of streams is not 1; `type` is not 96 or
 103; `audioFormat` is missing or not in the table below; `shk` is not 32
 bytes; a realtime stream has no `controlPort` from 1 to 65535.
 
-`audioFormat` is one bit of the AirPlay audio format table; the Gateway
+`audioFormat` is one bit of the AirPlay audio format table; the Streamer
 offers these (`supportedFormats`: `audioStream` bit 18, `bufferStream` bits
 18, 21, 22, 23, 39, 40):
 
@@ -431,7 +431,7 @@ the session alive [public notes].
 - Without: playing off, stop, end the session: release the session and the
   sender's clock, close the event port, clear the engine's stream type and
   key, session disconnected for the amplifier, a session event, save the
-  volume. The reply carries `Connection: close` and the Gateway closes the
+  volume. The reply carries `Connection: close` and the Streamer closes the
   connection after it [probe, other receiver].
 - From a connection that does not hold the session: 200, nothing changes
   [probe]; without streams it is also answered with `Connection: close` and
@@ -440,7 +440,7 @@ the session alive [public notes].
 ## Event channel
 
 The sender connects to the event port from the session SETUP (seen about
-30 ms after the reply) and encrypts it as above. The Gateway sends remote
+30 ms after the reply) and encrypts it as above. The Streamer sends remote
 commands on it; the sender never needs to send anything else [probe].
 
 Decided:
@@ -457,7 +457,7 @@ Decided:
   the command's is ignored. A frame that does not open, or a message that
   cannot be read, closes the event connection.
 
-A command is an RTSP request from the Gateway to the sender [probe]:
+A command is an RTSP request from the Streamer to the sender [probe]:
 
 ```
 POST /command RTSP/1.0
@@ -481,7 +481,7 @@ not printed, and follows the same numbering.
 (from -15.0, i.e. 0.5: up gives 0.5625, down 0.5) [probe]. The current one
 is the session's volume.
 
-- As soon as a volume command is sent, the Gateway sets that volume on the
+- As soon as a volume command is sent, the Streamer sets that volume on the
   engine itself (−13.125 → Q15 10368) and keeps it as a `SET_PARAMETER`
   volume is kept: `settings_set_volume()`, written to flash when the
   session ends, answered by `GET_PARAMETER volume`. So the next step goes
@@ -498,10 +498,10 @@ is the session's volume.
 - No reply within 3 s: timeout, logged at info level (senders do not
   reply [board]). The event connection stays open; a late reply to an
   earlier command is ignored (its `CSeq` is not the current one). An Apple TV closed its RTSP
-  connection, and with it the session, 40 ms after the Gateway closed the
+  connection, and with it the session, 40 ms after the Streamer closed the
   event connection on a timeout [log] (decided). A send error: failed. The
   event connection or the session ending first: disconnected.
-- The Gateway does not wait for a reply. Commands are queued in order, up
+- The Streamer does not wait for a reply. Commands are queued in order, up
   to 8 not yet sent; each new one becomes the current command (the status
   shows it). The event connection's task sends every queued command in
   order, each as its own message with its own `CSeq`; each volume step is
@@ -514,7 +514,7 @@ is the session's volume.
 
 ## Timeouts
 
-- The Gateway does not close idle connections: a plain connection with no
+- The Streamer does not close idle connections: a plain connection with no
   request was still open after 130 s [probe].
 - The session holder's connection: as long as it stays open; `/feedback`
   arrives every 2 s.
@@ -533,7 +533,7 @@ Never keys, `shk` or pairing secrets.
 
 ## Memory and tasks
 
-Internal RAM is scarce on the Gateway; buffers for bodies go to PSRAM. One
+Internal RAM is scarce on the Streamer; buffers for bodies go to PSRAM. One
 task listens; each connection and each event channel have their own task
 with its stack in PSRAM; they end when their connection ends. Stacks: 16
 KiB per connection, 8 KiB per event channel (PSRAM), 4 KiB for the listener

@@ -66,7 +66,7 @@ static void print_firmware_banner(void) {
   ESP_LOGI(TAG, "VERSION: %s", app ? app->version : "unknown");
   ESP_LOGI(TAG, "BUILD: %s %s", __DATE__, __TIME__);
   ESP_LOGI(TAG, "IDF: %s", app ? app->idf_ver : "unknown");
-  ESP_LOGI(TAG, "ROLE: Surround Gateway (no decoder, no I2S output)");
+  ESP_LOGI(TAG, "ROLE: Surround Streamer (no decoder, no I2S output)");
   ESP_LOGI(TAG, "CORE PLAN: Core0=RTSP/PTP; Core1=WiFi/LwIP + buffered audio relay + status/LED/log");
   ESP_LOGI(TAG, "============================================================");
 }
@@ -189,10 +189,10 @@ void app_main(void) {
   const char *fw_version = app ? app->version : "unknown";
   char ip[32] = {0};
   if (wifi_get_ip_str(ip, sizeof(ip)) == ESP_OK) {
-    ESP_LOGI(TAG, "Surround Gateway %s ready; Web UI / WiFi scan / logs / OTA: http://%s/",
+    ESP_LOGI(TAG, "Surround Streamer %s ready; Web UI / WiFi scan / logs / OTA: http://%s/",
              fw_version, ip);
   } else {
-    ESP_LOGI(TAG, "Surround Gateway %s ready; setup UI: http://192.168.4.1/",
+    ESP_LOGI(TAG, "Surround Streamer %s ready; setup UI: http://192.168.4.1/",
              fw_version);
   }
 

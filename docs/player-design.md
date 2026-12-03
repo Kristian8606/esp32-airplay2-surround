@@ -1,12 +1,12 @@
 # USB player: design notes
 
-How the Gateway's own player works and why, for whoever changes
+How the Streamer's own player works and why, for whoever changes
 `main/gw_player*.c`, `main/gw_relay.c` (lane mode), `main/gw_usb.c` and
 `web/player.js`. How to use it is in [usb-player.md](usb-player.md).
 
 Options: `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS` (the speakers' side, on by
 default), `CONFIG_GATEWAY_USB_PLAYER` (the player) and
-`CONFIG_GATEWAY_USB_PLAYER_USB` (the USB drive). Without them the Gateway
+`CONFIG_GATEWAY_USB_PLAYER_USB` (the USB drive). Without them the Streamer
 and the speakers build as if the player did not exist.
 
 "Mono" below means **one channel: the one of the speaker's role** (only R,
@@ -71,8 +71,8 @@ frame length, depth, channels and rate match, and otherwise its own
 player's encoder.
 
 Protocol 13 comes with `CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS`: a speaker
-that cannot play the lanes does not join a Gateway that sends them, and
-gets the Gateway's firmware through FW_UPDATE.
+that cannot play the lanes does not join a Streamer that sends them, and
+gets the Streamer's firmware through FW_UPDATE.
 
 ### Lanes in the relay
 
@@ -84,7 +84,7 @@ gets the Gateway's firmware through FW_UPDATE.
   0 = to all). The speaker reads only the 23-bit seq of that word and the
   cipher authenticates bytes 4..11, so the frame reaches the speaker
   unchanged, with no copy and no new format.
-- **Lane mode is only for the Gateway's own sender** (`gw_relay_set_lanes`,
+- **Lane mode is only for the Streamer's own sender** (`gw_relay_set_lanes`,
   fixed at accept, cleared by `gw_relay_stop`). Apple's connection is
   never in lane mode.
 - A speaker gets its frames gathered with `sendmsg`; other lanes' frames are
@@ -115,7 +115,7 @@ to frame, 24 bits coded as Apple's reference encoder does (the low byte
 uncompressed, the predictor on the top 16 bits). It follows Apple's
 reference decoder (`unpc_block`, `dyn_decomp`, Apache 2.0).
 
-Measured on the S3 Gateway (240 MHz, `-O2`), mono, music:
+Measured on the S3 Streamer (240 MHz, `-O2`), mono, music:
 
 | | esp_alac_enc | light, order 4 | Size (both) |
 |---|---|---|---|
@@ -204,7 +204,7 @@ Up to 500 entries in the queue.
 - The USB file source reads up to 1 MB ahead in its own task (512 KB when
   PSRAM is short).
 - Both busy tasks rest one tick a second, so the idle tasks run and the
-  task watchdog stays quiet. FreeRTOS runs at 100 Hz on the Gateway, so a
+  task watchdog stays quiet. FreeRTOS runs at 100 Hz on the Streamer, so a
   short wait is at least one tick (`pdMS_TO_TICKS(<10)` is 0).
 - ESP-IDF 6.1's `vStreamBufferDeleteWithCaps` frees the buffer twice, so the
   reader's stream buffer is static (`xStreamBufferCreateStatic`).
@@ -213,7 +213,7 @@ Up to 500 entries in the queue.
 
 The speaker holds 6 MiB of compressed audio (`ap2_buffered_fifo`), about
 54 s of a mono 48/24 lane, so the speaker does not limit the lead; the
-Gateway's Wi-Fi does (about 8–9 Mbit/s in all). Start-up and a seek fill
+Streamer's Wi-Fi does (about 8–9 Mbit/s in all). Start-up and a seek fill
 the lead at up to 2× real time.
 
 | | |

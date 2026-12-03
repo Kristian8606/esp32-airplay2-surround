@@ -96,7 +96,7 @@ static esp_err_t install(void) {
   const size_t len = (size_t)(gw_c6_fw_end_sym - gw_c6_fw_start_sym);
   esp_hosted_coprocessor_fwver_t v = {0};
   const bool have_ver = esp_hosted_get_coprocessor_fwversion(&v) == ESP_OK;
-  ESP_LOGW(TAG, "installing %s %s on the C6 (%u bytes); the Gateway restarts after it",
+  ESP_LOGW(TAG, "installing %s %s on the C6 (%u bytes); the Streamer restarts after it",
            s_img.project_name, s_img.version, (unsigned)len);
   set_state(GW_C6_FW_UPDATING, 0, "Installing %s on the C6", s_img.version);
   const int64_t t0 = esp_timer_get_time();
@@ -131,7 +131,7 @@ static esp_err_t install(void) {
     err = esp_hosted_slave_ota_activate();
     if (err != ESP_OK) ESP_LOGW(TAG, "OTA activate: %s", esp_err_to_name(err));
   }
-  ESP_LOGI(TAG, "C6 update sent in %.1f s; restarting the Gateway with the C6",
+  ESP_LOGI(TAG, "C6 update sent in %.1f s; restarting the Streamer with the C6",
            (double)(esp_timer_get_time() - t0) / 1e6);
   vTaskDelay(pdMS_TO_TICKS(RESTART_DELAY_MS));
   esp_restart();
@@ -169,15 +169,15 @@ static void check_task(void *arg) {
   xSemaphoreGive(s_lock);
   if (st.hello && strcmp(st.c6_name, s_img.project_name) == 0 &&
       strcmp(st.c6_version, s_img.version) == 0) {
-    ESP_LOGI(TAG, "the C6 runs %s %s, as the Gateway carries", st.c6_name, st.c6_version);
+    ESP_LOGI(TAG, "the C6 runs %s %s, as the Streamer carries", st.c6_name, st.c6_version);
     set_state(GW_C6_FW_CURRENT, 0, "Up to date");
     if (tries_get() != 0) tries_set(0);
   } else {
     if (st.hello) {
-      ESP_LOGW(TAG, "the C6 runs %s %s, the Gateway carries %s %s", st.c6_name, st.c6_version,
+      ESP_LOGW(TAG, "the C6 runs %s %s, the Streamer carries %s %s", st.c6_name, st.c6_version,
                s_img.project_name, s_img.version);
     } else {
-      ESP_LOGW(TAG, "no HELLO from the C6 in %u s: it does not run the Gateway's C6 firmware",
+      ESP_LOGW(TAG, "no HELLO from the C6 in %u s: it does not run the Streamer's C6 firmware",
                (unsigned)(GW_C6_FW_HELLO_WAIT_MS / 1000));
     }
     s_busy = true;

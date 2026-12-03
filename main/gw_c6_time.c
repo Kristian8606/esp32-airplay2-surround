@@ -273,7 +273,7 @@ static bool line_add(uint64_t c6, int64_t local_ns) {
 static bool proto_ok(const uint8_t *d, size_t len) {
   if (len >= 1 && d[0] == GW_C6_PROTO) return true;
   if (!s_proto_warned) {
-    ESP_LOGE(TAG, "the C6 speaks protocol %d, this Gateway %d: no time from it",
+    ESP_LOGE(TAG, "the C6 speaks protocol %d, this Streamer %d: no time from it",
              len ? d[0] : -1, GW_C6_PROTO);
     s_proto_warned = true;
   }
@@ -494,7 +494,7 @@ static void status_task(void *arg) {
       (void)esp_hosted_send_custom_data(GW_C6_MSG_HELLO_REQ, &b, 1);
       last_req = now;
       if (now > 15000000LL && !said_waiting) {
-        ESP_LOGW(TAG, "no answer from the C6: it does not run the Gateway's C6 "
+        ESP_LOGW(TAG, "no answer from the C6: it does not run the Streamer's C6 "
                       "firmware, so there is no TIME for the speakers");
         said_waiting = true;
       }

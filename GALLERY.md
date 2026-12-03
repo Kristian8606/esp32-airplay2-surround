@@ -5,14 +5,14 @@
 # Gallery
 
 **From an ESP32 AirPlay receiver to a wireless surround streamer.** One
-Gateway, now also on the ESP32-P4, plays AirPlay, web radio and music from
+Streamer, now also on the ESP32-P4, plays AirPlay, web radio and music from
 a USB stick to up to eight wireless speakers, 7.1, 5.1 or stereo with a
 subwoofer, every speaker its own channel.
 
 Click an image to open it full size. Back to the [README](README.md).
 
 *The picture above is an illustration. A display and an enclosure for the
-Gateway are planned. Today the Gateway is a bare board, and everything is
+Streamer are planned. Today the Streamer is a bare board, and everything is
 controlled from its web page.*
 
 ## The system
@@ -21,11 +21,11 @@ controlled from its web page.*
   <tr>
     <td align="center" width="50%">
       <a href="images/airplay-surround-dark.png"><img src="images/airplay-surround-dark.png" alt="ESP32 AirPlay 2 Surround 7.1" width="100%"></a>
-      <br><sub><b>7.1 around the listener:</b> one Gateway, one ESP32-S3 board in every speaker</sub>
+      <br><sub><b>7.1 around the listener:</b> one Streamer, one ESP32-S3 board in every speaker</sub>
     </td>
     <td align="center" width="50%">
       <a href="images/airplay-surround-light.png"><img src="images/airplay-surround-light.png" alt="Surround setup around a TV" width="100%"></a>
-      <br><sub><b>No cables between the speakers:</b> the Gateway feeds them all over Wi-Fi</sub>
+      <br><sub><b>No cables between the speakers:</b> the Streamer feeds them all over Wi-Fi</sub>
     </td>
   </tr>
 </table>
@@ -41,19 +41,19 @@ controlled from its web page.*
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <a href="images/gateway-amp-problem.png"><img src="images/gateway-amp-problem.png" alt="A speaker's tile on the Gateway's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a>
-      <br><sub><b>An amplifier problem</b> on the Gateway: the speaker's tile turns red, says the speaker is silent and links to its Amplifier card</sub>
+      <a href="images/gateway-amp-problem.png"><img src="images/gateway-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a>
+      <br><sub><b>An amplifier problem</b> on the Streamer: the speaker's tile turns red, says the speaker is silent and links to its Amplifier card</sub>
     </td>
   </tr>
 </table>
 
-## The Gateway's speakers page
+## The Streamer's speakers page
 
 <table>
   <tr>
     <td align="center" colspan="2">
       <a href="images/speakers-page-airplay.png"><img src="images/speakers-page-airplay.png" alt="Speakers page while AirPlay plays: Now playing with the album artwork, format, controls, and the room map with the front pair playing" width="100%"></a>
-      <br><sub><b>AirPlay plays:</b> the sender's artwork (ESP32-P4 Gateway), the format, play/pause, skip and volume that go to the Apple device, and the room map with the speakers that play</sub>
+      <br><sub><b>AirPlay plays:</b> the sender's artwork (ESP32-P4 Streamer), the format, play/pause, skip and volume that go to the Apple device, and the room map with the speakers that play</sub>
     </td>
   </tr>
   <tr>
@@ -90,7 +90,7 @@ controlled from its web page.*
   <tr>
     <td align="center" colspan="2">
       <a href="images/speakers-page-calibration-5.png"><img src="images/speakers-page-calibration-5.png" alt="Room calibration: distance, delay and level of five speakers measured from the seat" width="100%"></a>
-      <br><sub><b>Room calibration:</b> five speakers measured from the seat with the Gateway's microphone, distance, delay and level each</sub>
+      <br><sub><b>Room calibration:</b> five speakers measured from the seat with the Streamer's microphone, distance, delay and level each</sub>
     </td>
   </tr>
   <tr>
@@ -110,7 +110,7 @@ controlled from its web page.*
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="images/rew-window.png"><img src="images/rew-window.png" alt="The Set up with REW window: output AirPlay to the Gateway, the room map with the speakers FL and FR, EQ while measuring, Close and Exit REW mode" width="100%"></a>
+      <a href="images/rew-window.png"><img src="images/rew-window.png" alt="The Set up with REW window: output AirPlay to the Streamer, the room map with the speakers FL and FR, EQ while measuring, Close and Exit REW mode" width="100%"></a>
       <br><sub><b>Only the speaker you click plays:</b> REW on a Mac measures it through AirPlay; a bi-amp speaker also by driver</sub>
     </td>
     <td align="center" width="50%">
@@ -125,7 +125,7 @@ controlled from its web page.*
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="images/homekit-gateway.jpg"><img src="images/homekit-gateway.jpg" alt="The Gateway in Apple Home with artwork, playback and volume controls" width="300"></a>
+      <a href="images/homekit-gateway.jpg"><img src="images/homekit-gateway.jpg" alt="The Streamer in Apple Home with artwork, playback and volume controls" width="300"></a>
       <br><sub><b>The whole system as one speaker</b> in Apple Home</sub>
     </td>
     <td align="center" width="50%">

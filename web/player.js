@@ -1,4 +1,4 @@
-/* The Gateway's USB player on the Speakers page (gw_player.c serves this
+/* The Streamer's USB player on the Speakers page (gw_player.c serves this
  * file; docs/player-design.md). As the radio: a Music button in the
  * header while it does not play, a player bar above the Room while it plays
  * (what plays, what each speaker gets, play/pause/next/prev/seek, volume),
@@ -164,8 +164,8 @@ async function openDir(d) {
   if (tab !== 'usb') return;
   list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the drive…'));
   let r;
-  try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return; }
-  if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway.' : 'The USB drive: ' + r.usb)); return; }
+  try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return; }
+  if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
   if (r.error && d !== '/') { openDir('/'); return; }
   entries = r.entries || []; deep = null;
   drawPath();
@@ -175,7 +175,7 @@ async function openDir(d) {
 const hasSub = () => entries.some(e => e.dir);
 async function loadDeep(d) {
   list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the songs in the subfolders…'));
-  let r; try { r = await fetchJ('/api/player/files?deep=1&path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return null; }
+  let r; try { r = await fetchJ('/api/player/files?deep=1&path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return null; }
   if (tab !== 'usb' || dir !== d) return null;
   deep = r;
   if (deepMode) { drawTools(); drawDeep(); }
@@ -275,7 +275,7 @@ function drawTools(more) {
 /* ---- the USB port: the drive or the sound card (gw_uac.h) ---- */
 function cardText() {
   const c = (cur && cur.usb && cur.usb.card) || {};
-  return 'The USB port is the Gateway\'s sound card. ' + (c.connected
+  return 'The USB port is the Streamer\'s sound card. ' + (c.connected
     ? 'A computer uses it' + (c.playing ? ', playing (' + c.out_bits + ' bits)' : '') + (c.recording ? ', recording from the microphone' : '') + '.'
     : 'Connect a computer to it: it shows up as a sound card at 44.1 kHz / 16 bit.');
 }
@@ -284,9 +284,9 @@ function portTools() {
   const card = u.port === 'card';
   const b = el('button', 'btn sec', card ? 'Use the port for a USB drive' : 'Use the port as a sound card'); b.type = 'button';
   b.onclick = async () => {
-    const note = card ? 'The Gateway restarts, and its USB port takes a drive again.'
-      : 'The Gateway restarts, and its USB port becomes a sound card for a computer (44.1 kHz / 16 bit): music from the computer to the speakers.' +
-        ' The port\'s 5 V is the Gateway\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Gateway from that port only.';
+    const note = card ? 'The Streamer restarts, and its USB port takes a drive again.'
+      : 'The Streamer restarts, and its USB port becomes a sound card for a computer (44.1 kHz / 16 bit): music from the computer to the speakers.' +
+        ' The port\'s 5 V is the Streamer\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Streamer from that port only.';
     if (!confirm(note + ' Continue?')) return;
     try { const r = await post({ cmd: 'usb_port', mode: card ? 'drive' : 'card' }); setMsg(r.restarting ? 'Restarting into the new mode…' : 'Saved.'); }
     catch (e) { setMsg('Not switched: ' + e.message, true); }
@@ -307,7 +307,7 @@ function drawList() {
     if (e.dir) {
       r.append(el('span', 'go', '›'));
       r.onclick = () => openDir(join(dir, e.name));
-    } else if (isList(e)) { /* a playlist: the Gateway reads it and plays its files */
+    } else if (isList(e)) { /* a playlist: the Streamer reads it and plays its files */
       r.append(el('small', '', 'playlist'));
       r.onclick = () => playList(e.name);
     } else if (e.play) {
@@ -332,7 +332,7 @@ async function playFrom(i) {
   const first = Math.max(0, Math.min(i, files.length - 1));
   const urls = files.slice(first, first + QMAX).map(e => 'usb:' + join(dir, e.name));
   setMsg((cur && cur.active ? 'Switching to ' : 'Starting ') + files[first].name + '…');
-  try { render(await post({ cmd: 'play', urls, index: 0 })); close(); } catch (e) { setMsg(String(e.message || e), true); } /* the Gateway keeps the volume */
+  try { render(await post({ cmd: 'play', urls, index: 0 })); close(); } catch (e) { setMsg(String(e.message || e), true); } /* the Streamer keeps the volume */
   poll(500);
 }
 async function playList(name) {
@@ -388,12 +388,12 @@ async function addMenu(after, urls, what, one) {
   item('+ New playlist…', () => newPlaylist(urls), 'new');
 }
 function noDrive(r) {
-  list.appendChild(el('div', 'r-empty', r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Gateway: the playlists are kept on it, in its Playlists folder.' : 'The USB drive: ' + r.usb));
+  list.appendChild(el('div', 'r-empty', r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer: the playlists are kept on it, in its Playlists folder.' : 'The USB drive: ' + r.usb));
 }
 async function drawPlaylists() {
   plOpen = null; path.textContent = ''; tools.textContent = ''; list.textContent = '';
   list.appendChild(el('div', 'r-empty', 'Reading the playlists…'));
-  let r; try { r = await plLoad(); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Gateway did not answer.')); return; }
+  let r; try { r = await plLoad(); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return; }
   if (tab !== 'lists' || plOpen) return;
   list.textContent = '';
   if (r.usb !== 'ready') { noDrive(r); return; }
@@ -541,7 +541,7 @@ const sendVol = live => {
 vol.oninput = () => { dragging = true; updatePlaybackRange(vol); volT.textContent = vol.value + '%'; const n = Date.now(); clearTimeout(volTimer); if (n - volT0 > 250) { volT0 = n; sendVol(true); } else volTimer = setTimeout(() => sendVol(true), 250); };
 vol.onchange = () => { clearTimeout(volTimer); sendVol(false); setTimeout(() => { dragging = false; }, 600); };
 
-/* ---- what the Gateway says ---- */
+/* ---- what the Streamer says ---- */
 function laneRates(d) {
   const t = Date.now() / 1000;
   (d.lanes || []).forEach(l => {

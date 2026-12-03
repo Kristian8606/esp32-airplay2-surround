@@ -52,7 +52,7 @@ static int http_get(const update_job_t *job, uint8_t *buf, uint8_t **body,
                           SURROUND_FW_PATH, ip);
   if (connect(fd, (struct sockaddr *)&a, sizeof(a)) != 0 ||
       send(fd, req, (size_t)rl, 0) != rl) {
-    ESP_LOGE(TAG, "cannot reach the Gateway at %s:%u", ip, (unsigned)job->m.http_port);
+    ESP_LOGE(TAG, "cannot reach the Streamer at %s:%u", ip, (unsigned)job->m.http_port);
     close(fd);
     return -1;
   }
@@ -70,7 +70,7 @@ static int http_get(const update_job_t *job, uint8_t *buf, uint8_t **body,
   if (!end || have < 12U || strncmp((char *)buf + 8, " 200", 4) != 0) {
     char *eol = strstr((char *)buf, "\r\n");
     if (eol) *eol = '\0';
-    ESP_LOGE(TAG, "Gateway answered \"%s\"", have ? (char *)buf : "nothing");
+    ESP_LOGE(TAG, "Streamer answered \"%s\"", have ? (char *)buf : "nothing");
     close(fd);
     return -1;
   }
@@ -128,7 +128,7 @@ static esp_err_t install(const update_job_t *job) {
   uint8_t digest[crypto_hash_sha256_BYTES];
   crypto_hash_sha256_final(&sha, digest);
   if (err == ESP_OK && memcmp(digest, job->m.sha256, sizeof(digest)) != 0) {
-    ESP_LOGE(TAG, "SHA-256 of the download differs from the Gateway's");
+    ESP_LOGE(TAG, "SHA-256 of the download differs from the Streamer's");
     err = ESP_ERR_INVALID_CRC;
   }
   if (err == ESP_OK) {
@@ -142,7 +142,7 @@ static esp_err_t install(const update_job_t *job) {
 
 static void update_task(void *arg) {
   update_job_t *job = arg;
-  AP_LOGI(TAG, "installing firmware from the Gateway (%u bytes)",
+  AP_LOGI(TAG, "installing firmware from the Streamer (%u bytes)",
           (unsigned)job->m.size);
   /* spk_link stopped any stream before and ignores stream commands until
    * this ends: the update never waits for the playback. */
@@ -189,6 +189,6 @@ void spk_update_confirm(void) {
   if (running && esp_ota_get_state_partition(running, &state) == ESP_OK &&
       state == ESP_OTA_IMG_PENDING_VERIFY) {
     const esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
-    AP_LOGI(TAG, "new firmware reached the Gateway: kept (%s)", esp_err_to_name(err));
+    AP_LOGI(TAG, "new firmware reached the Streamer: kept (%s)", esp_err_to_name(err));
   }
 }

@@ -106,7 +106,7 @@ Then build as always (`idf.py build` in `speaker/`). The boot log shows
 
 ## Put it into the system
 
-1. **Upload the speaker firmware to the Gateway** (Speakers page → Speaker
+1. **Upload the speaker firmware to the Streamer** (Speakers page → Speaker
    firmware). **Every** speaker installs it, one after the other.
 2. The **TAS5805M speaker** finds its amplifier and plays. Its log:
 
@@ -118,7 +118,7 @@ Then build as always (`idf.py build` in `speaker/`). The boot log shows
    ```
 
 3. A speaker **with a DAC or a MAX98357A** finds no TAS. It stays silent,
-   its Amplifier card is red, and its tile on the Gateway's Speakers page
+   its Amplifier card is red, and its tile on the Streamer's Speakers page
    gets a red outline with **Set amplifier**. Click it, choose **I2S DAC +
    amplifier**, and the speaker restarts and plays as before. It keeps that
    choice through every later update, so this happens once.
@@ -126,7 +126,7 @@ Then build as always (`idf.py build` in `speaker/`). The boot log shows
 ## The Amplifier card
 
 On the speaker's own page (`http://<speaker-ip>/#amp`; the tile's **Set
-amplifier** link or **Page** on the Gateway lead there). Changes need the
+amplifier** link or **Page** on the Streamer lead there). Changes need the
 admin password, when one is set.
 
 | Field | What it is for |
@@ -146,11 +146,11 @@ admin password, when one is set.
 | **Advanced → PVDD of this board** | when your supply is not what the build says, enter it and **Save PVDD**: 100 % is worked out again. **Build value** goes back to the `menuconfig` value. |
 
 When the TAS does not answer, or a fault keeps it silent, the card turns
-**red** and says why, and the speaker's tile on the Gateway does too:
+**red** and says why, and the speaker's tile on the Streamer does too:
 **Amplifier problem: the speaker is silent**, with a **Set amplifier** link
 to this card.
 
-<p align="center"><a href="../images/gateway-amp-problem.png"><img src="../images/gateway-amp-problem.png" alt="A speaker's tile on the Gateway's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a></p>
+<p align="center"><a href="../images/gateway-amp-problem.png"><img src="../images/gateway-amp-problem.png" alt="A speaker's tile on the Streamer's speakers page with a red border: Amplifier problem, the speaker is silent, Set amplifier" width="360"></a></p>
 
 ## Choosing the level
 
@@ -170,13 +170,13 @@ into the impedance, not what the board can deliver.
 - **Turn it down** for a small or delicate tweeter, or when a speaker is
   much louder than the others at full phone volume.
 - It sets **how loud this speaker can get**. The balance between the
-  speakers is still done by the Gateway (**Calibrate**, Level on the tiles)
+  speakers is still done by the Streamer (**Calibrate**, Level on the tiles)
   and the balance between woofer and tweeter by the speaker's EQ page.
-- **After changing it, run Calibrate on the Gateway again**: the speaker is
+- **After changing it, run Calibrate on the Streamer again**: the speaker is
   now louder or quieter than when it was measured.
-- The Gateway's test signals (Calibrate, Room EQ) are relative to each
+- The Streamer's test signals (Calibrate, Room EQ) are relative to each
   speaker's full scale, so a speaker turned down also tests quieter: at
-  50 % about 6 dB. The Gateway's **Test level** caps how loud they get
+  50 % about 6 dB. The Streamer's **Test level** caps how loud they get
   ([Room calibration](calibration.md#room-calibration)).
 
 ## BTL and PBTL
@@ -217,7 +217,7 @@ fault.
 | `I2C scan …: 0x..` (another address) | something else answers | the ADR/FAULT resistor and its contact |
 | `fault registers: not readable` … `readable again after N bad reads` | I2C failed for a while, then came back | a loose wire (this is what a loose contact looks like), or a weak bus: add the 4.7 kΩ pull-ups |
 | `TAS5805M did not answer after 3 attempts` | no TAS found: the speaker stays silent | the lines above; after a fix press **Try again** |
-| a TAS speaker turns back into an old firmware | the Gateway installed its own speaker firmware on it | upload the TAS build to the Gateway, not only over USB |
+| a TAS speaker turns back into an old firmware | the Streamer installed its own speaker firmware on it | upload the TAS build to the Streamer, not only over USB |
 
 ## Safety
 

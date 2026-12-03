@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Gateway firmware (ESP32-S3, ESP-IDF v6.1) is an AirPlay 2 receiver.
+The Streamer firmware (ESP32-S3, ESP-IDF v6.1) is an AirPlay 2 receiver.
 iPhones, iPads, Macs and Apple TVs find it through mDNS (Bonjour): two
 services on TCP 7000, `_airplay._tcp` and `_raop._tcp`, with TXT records
 that say what it is and what it supports. This part starts mDNS, sets the
@@ -12,7 +12,7 @@ The interface is `deps/mdns_airplay.h`. Its name and signature stay as they
 are; the firmware's start-up already calls it. The public header goes to
 `include/mdns_airplay.h`.
 
-Sources: **[board]** the records a running Gateway announces, read on a Mac
+Sources: **[board]** the records a running Streamer announces, read on a Mac
 with `dns-sd -B` / `dns-sd -L` on 2026-11-07; **[callers]** the code that
 calls this function and the functions this part calls; **[ESP-IDF]**
 ESP-IDF v6.1 and the Espressif `mdns` component 1.14.1 (its public API,
@@ -52,7 +52,7 @@ settings, Wi-Fi and identity functions.
   setting the component keeps at most 64 bytes of a host or instance name
   and cuts longer ones without saying so [ESP-IDF, `mdns.h`
   `MDNS_NAME_MAX_LEN`].
-- Gateway start-up, in one task [callers]: settings, Wi-Fi
+- Streamer start-up, in one task [callers]: settings, Wi-Fi
   (`wifi_init_apsta`), the device identity (`ap2_hap_identity_init`), the
   audio engine, then `mdns_airplay_init()`, then the RTSP server on TCP
   7000, then the speaker control link, which adds `_apsurround._tcp` with
@@ -70,7 +70,7 @@ In this order:
 2. Read the device name with `settings_get_device_name()` into a buffer of
    65 bytes (64 bytes and the NUL, as the speaker control link does) [callers]. On
    an error, or an empty name, the instance name is
-   `AirPlay Surround Gateway`, the name the speaker control link uses in the same
+   `AirPlay Surround Streamer`, the name the speaker control link uses in the same
    case [callers] (decided). An error is logged (one `ESP_LOGE`, see
    "Log lines"); an empty name is not. So the name that arrives has at
    most 64 bytes; how the settings shorten a longer saved name is theirs
@@ -142,7 +142,7 @@ is one label [RFC 6763 4.1.1]. The names are cut so that they fit:
   the end). If a cut leaves an empty name, the fallback name is used
   instead, for that instance (decided).
 
-The fallback name `AirPlay Surround Gateway` follows the same rules.
+The fallback name `AirPlay Surround Streamer` follows the same rules.
 
 ### `_airplay._tcp` TXT records [board]
 
@@ -207,7 +207,7 @@ mdns_service_add("AABBCC010203@Living Room", "_raop", "_tcp", 7000,
   sf=0x4 tp=UDP vn=65537 vs=377.40.00 vv=2)
 ```
 
-The running Gateway [board], device name `ESP32 AirPlay EC8`, MAC
+The running Streamer [board], device name `ESP32 AirPlay EC8`, MAC
 `14:C1:9F:27:BE:C8`:
 
 ```

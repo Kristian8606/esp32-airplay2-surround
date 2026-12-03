@@ -41,8 +41,11 @@ if(NOT IDF_TARGET STREQUAL "esp32s3")
 endif()
 
 # The project name is also the generated .bin basename:
-# build/airplay-gateway_vX.Y.Z.bin, never to be confused with a speaker's.
-project("airplay-gateway_${AIRPLAY_PROJECT_VERSION}")
+# build/airplay-streamer_vX.Y.Z.bin, never to be confused with a speaker's.
+# Until v4.5.122 it was airplay-gateway_; OTA takes either name as the same
+# firmware (components/ota), so a Streamer on v4.5.122 or later updates
+# from one to the other and back.
+project("airplay-streamer_${AIRPLAY_PROJECT_VERSION}")
 
 # 16 MB flash with the 8 MB partition table: a warning (see the file).
 include("${CMAKE_SOURCE_DIR}/common/cmake/flash_layout.cmake")
@@ -67,7 +70,7 @@ if(CONFIG_IDF_TARGET_ESP32P4 AND CONFIG_AIRPLAY_ROLE_GATEWAY)
     if(CONFIG_AIRPLAY_P4_REV_V3 AND CONFIG_ESP32P4_SELECTS_REV_LESS_V3)
         message(FATAL_ERROR "ESP32-P4 chip revision is v3.x, but the build still targets v1.x: "
             "in menuconfig turn off Component config -> Hardware Settings -> Chip revision -> "
-            "\"Select ESP32-P4 revisions <3.0\", or choose v1.x under Gateway board.")
+            "\"Select ESP32-P4 revisions <3.0\", or choose v1.x under Streamer board.")
     endif()
     if(CONFIG_AIRPLAY_P4_REV_V3 AND CONFIG_BOOTLOADER_LOG_LEVEL GREATER 2)
         message(FATAL_ERROR "ESP32-P4 v3.x: the bootloader logging at Info does not fit the 24 KiB "

@@ -46,7 +46,7 @@ static void withdraw(const char *why) {
   AP_LOGI(TAG, "sender time withdrawn: %s", why);
 }
 
-void spk_time_reset(void) { withdraw("link to the Gateway lost"); }
+void spk_time_reset(void) { withdraw("link to the Streamer lost"); }
 
 bool spk_time_tsf_at(int64_t local_ns, int64_t *tsf_ns) {
   return tsf_fit_tsf_at(&s_fit, local_ns, tsf_ns);
@@ -78,7 +78,7 @@ void spk_time_handle(const surround_time_t *m) {
     /* Each access point (also each node of a mesh) has its own TSF. */
     if (warn_now(now_us)) {
       AP_LOGW(TAG,
-              "Gateway is on access point %02x:%02x:%02x:%02x:%02x:%02x, this "
+              "Streamer is on access point %02x:%02x:%02x:%02x:%02x:%02x, this "
               "speaker on %02x:%02x:%02x:%02x:%02x:%02x: no common TSF, no "
               "sender time",
               m->bssid[0], m->bssid[1], m->bssid[2], m->bssid[3], m->bssid[4],
@@ -95,7 +95,7 @@ void spk_time_handle(const surround_time_t *m) {
                  "restarted");
   }
   if ((m->flags & SURROUND_TIME_PTP_VALID) == 0U) {
-    withdraw("the Gateway has no sender time");
+    withdraw("the Streamer has no sender time");
     return;
   }
   int64_t at_ns = 0;
@@ -103,7 +103,7 @@ void spk_time_handle(const surround_time_t *m) {
   const int64_t delay_ns = local_ns - at_ns;
   if (delay_ns < SPK_TIME_MIN_DELAY_NS || delay_ns > SPK_TIME_MAX_DELAY_NS) {
     if (warn_now(now_us)) {
-      AP_LOGW(TAG, "TIME for %+.1f ms from now: the Gateway's TSF and ours "
+      AP_LOGW(TAG, "TIME for %+.1f ms from now: the Streamer's TSF and ours "
                    "disagree, ignored",
               (double)-delay_ns / 1e6);
     }
@@ -134,7 +134,7 @@ void spk_time_handle(const surround_time_t *m) {
   };
   ptp_clock_set_external(&ext);
   if (!s_published) {
-    AP_LOGI(TAG, "sender time from the Gateway: gm=%016" PRIx64
+    AP_LOGI(TAG, "sender time from the Streamer: gm=%016" PRIx64
                  " offset=%" PRId64 " ns",
             m->grandmaster_clock_id, ext.offset_ns);
   }

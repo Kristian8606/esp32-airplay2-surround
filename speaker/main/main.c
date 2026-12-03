@@ -44,7 +44,7 @@ static void print_firmware_banner(void) {
 #if defined(CONFIG_AIRPLAY_MULTICHANNEL) && CONFIG_AIRPLAY_MULTICHANNEL
   ESP_LOGI(TAG, "CORE PLAN: multichannel: Core0=FDK AAC decode; Core1=WiFi/LwIP + AAC TCP reader + I2S playout + status/LED/log");
 #endif
-  ESP_LOGI(TAG, "ROLE: Surround speaker (follows the Gateway)");
+  ESP_LOGI(TAG, "ROLE: Surround speaker (follows the Streamer)");
 #if CONFIG_SPK_AMP_TAS5805M
   ESP_LOGI(TAG, "AMPLIFIER: TAS5805M build (I2C SDA=%d SCL=%d)",
            CONFIG_SPK_TAS5805M_SDA_GPIO, CONFIG_SPK_TAS5805M_SCL_GPIO);

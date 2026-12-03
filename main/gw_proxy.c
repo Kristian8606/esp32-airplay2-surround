@@ -66,7 +66,7 @@ esp_err_t sound_engine_init(void) {
   s.initialized = true;
   taskEXIT_CRITICAL(&s_mux);
   (void)gw_relay_reserve(); /* logged; the first stream tries again */
-  ESP_LOGI(TAG, "Gateway proxy ready: no decoder, no I2S; sound_engine "
+  ESP_LOGI(TAG, "Streamer proxy ready: no decoder, no I2S; sound_engine "
                 "calls are logged as FWD");
   return ESP_OK;
 }
@@ -164,7 +164,7 @@ esp_err_t sound_engine_start_buffered(uint16_t tcp_port) {
   s.buffered_port = bound;
   taskEXIT_CRITICAL(&s_mux);
   if (!was_started) {
-    AP_LOGI(TAG, "FWD start_buffered (Gateway listens on port %u)",
+    AP_LOGI(TAG, "FWD start_buffered (Streamer listens on port %u)",
             (unsigned)bound);
     gw_speakers_send(SURROUND_MSG_START_BUFFERED, NULL, 0);
   }
@@ -196,7 +196,7 @@ esp_err_t sound_engine_start_stream(uint16_t data_port, uint16_t control_port,
     s.session = true;
     taskEXIT_CRITICAL(&s_mux);
     if (!was_started) {
-      AP_LOGI(TAG, "FWD start_stream realtime (Gateway data %u control %u)",
+      AP_LOGI(TAG, "FWD start_stream realtime (Streamer data %u control %u)",
               (unsigned)data_port, (unsigned)control_port);
       gw_speakers_send(SURROUND_MSG_START_STREAM, NULL, 0);
     }
@@ -326,13 +326,13 @@ void sound_engine_set_anchor_time(uint64_t clock_id, uint64_t network_time_ns,
         ((int64_t)local_ns - (int64_t)esp_timer_get_time() * 1000LL) / 1000000LL;
     AP_LOGI(TAG,
             "FWD set_anchor_time clock=%016" PRIx64 " ptp=%" PRIu64
-            " rtp=%" PRIu32 " (Gateway apple_clock ready=%d: anchor %+" PRId64
+            " rtp=%" PRIu32 " (Streamer apple_clock ready=%d: anchor %+" PRId64
             " ms from now)",
             clock_id, network_time_ns, rtp_time, ps.ready ? 1 : 0, in_ms);
   } else {
     AP_LOGI(TAG,
             "FWD set_anchor_time clock=%016" PRIx64 " ptp=%" PRIu64
-            " rtp=%" PRIu32 " (Gateway apple_clock not ready)",
+            " rtp=%" PRIu32 " (Streamer apple_clock not ready)",
             clock_id, network_time_ns, rtp_time);
   }
   const surround_anchor_t m = {.clock_id = clock_id,
@@ -371,7 +371,7 @@ void sound_engine_set_client_control(uint32_t client_ip,
   gw_rt_relay_set_sender_control(client_ip, client_control_port);
   const surround_client_control_t m = {.port = gw_rt_relay_control_port()};
   AP_LOGI(TAG,
-          "FWD set_client_control sender %u.%u.%u.%u:%u, speakers -> Gateway "
+          "FWD set_client_control sender %u.%u.%u.%u:%u, speakers -> Streamer "
           "port %u",
           (unsigned)(client_ip & 0xffU), (unsigned)((client_ip >> 8) & 0xffU),
           (unsigned)((client_ip >> 16) & 0xffU),

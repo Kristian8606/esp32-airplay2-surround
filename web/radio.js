@@ -4,7 +4,7 @@
  * while AirPlay plays disconnects the AirPlay sender first. Station lists and search: Radio Browser
  * (radio-browser.info), straight from this browser; the country tab starts at
  * the browser's own country and names the countries in its language. The
- * Gateway keeps only the favourites and the volume. */
+ * Streamer keeps only the favourites and the volume. */
 (function () {
 'use strict';
 const RB = ['de1', 'fi1', 'nl1', 'de2'].map(h => 'https://' + h + '.api.radio-browser.info');
@@ -209,12 +209,12 @@ ccSel.onchange = () => {
 };
 async function showCountry() {
   const want = cc;
-  if (ccCache[want]) { fill(ccCache[want], 'No stations that the Gateway can play.'); return; }
+  if (ccCache[want]) { fill(ccCache[want], 'No stations that the Streamer can play.'); return; }
   fill([], 'Loading…');
   try {
     const r = await rb('/json/stations/bycountrycodeexact/' + want + '?hidebroken=true&order=clickcount&reverse=true&limit=100');
     ccCache[want] = r.data.map(toStation).filter(usable);
-    if (tab === 'cc' && cc === want) fill(ccCache[want], 'No stations that the Gateway can play.');
+    if (tab === 'cc' && cc === want) fill(ccCache[want], 'No stations that the Streamer can play.');
   } catch (e) { if (tab === 'cc' && cc === want) fill([], 'The station list needs internet on this phone or computer.'); }
 }
 async function search() {
@@ -275,9 +275,9 @@ pill.onclick = open; bSt.onclick = open; x.onclick = close; shade.onclick = clos
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 bStop.onclick = async () => { bStop.disabled = true; try { render(await fetchJ('/api/radio/stop', { method: 'POST' })); } catch (e) {} bStop.disabled = false; };
 
-/* ---- volume: live while dragging, kept on the Gateway ---- */
+/* ---- volume: live while dragging, kept on the Streamer ---- */
 let volT0 = 0, volTimer = null;
-/* live: still dragging, the Gateway only plays it; the last value it also saves. */
+/* live: still dragging, the Streamer only plays it; the last value it also saves. */
 let volumeRequest = Promise.resolve();
 const sendVol = live => {
   const url = '/api/radio/volume?pct=' + vol.value + (live ? '&live=1' : '');
@@ -288,7 +288,7 @@ const sendVol = live => {
 vol.oninput = () => { dragging = true; updatePlaybackRange(vol); volT.textContent = vol.value + '%'; const n = Date.now(); clearTimeout(volTimer); if (n - volT0 > 250) { volT0 = n; sendVol(true); } else volTimer = setTimeout(() => sendVol(true), 250); };
 vol.onchange = () => { clearTimeout(volTimer); sendVol(false); setTimeout(() => { dragging = false; }, 600); };
 
-/* ---- what the Gateway says ---- */
+/* ---- what the Streamer says ---- */
 const rate = r => r ? (r % 1000 ? (r / 1000).toFixed(1) : r / 1000) : '';
 function chip(t, c) { return el('span', 'chip ' + c, t); }
 function render(d) {

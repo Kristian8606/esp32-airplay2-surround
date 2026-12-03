@@ -1,4 +1,4 @@
-menu "Gateway C6"
+menu "Streamer C6"
 
     config GW_C6_WAKEUP_GPIO
         int "Time pulse GPIO (the WAKEUP line to the P4)"

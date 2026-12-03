@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Both firmwares (ESP32-S3, ESP-IDF v6.1), a Gateway and the speakers,
+Both firmwares (ESP32-S3, ESP-IDF v6.1), a Streamer and the speakers,
 keep a few settings in NVS: the device name, up to 8 Wi-Fi networks, the
 AirPlay volume and the speaker's audio settings. This part reads and
 writes them.

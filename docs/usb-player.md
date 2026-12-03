@@ -10,7 +10,7 @@
 </table>
 
 **Plug in a USB stick, open the page, press play.** No phone, no app, no
-streaming service: the Gateway itself becomes a music player for the whole
+streaming service: the Streamer itself becomes a music player for the whole
 surround system.
 
 And it does not cut corners. A FLAC or WAV reaches every speaker **bit for
@@ -41,10 +41,10 @@ receiver.
   They are kept on the stick (see **Playlists** below).
 - ⏯️ **All the controls:** seek, pause, next, previous and volume (shared
   with the web radio and kept over a restart), from the page or the
-  hardware buttons on the Gateway.
+  hardware buttons on the Streamer.
 - 📊 **You see what plays where:** the format, a *bit for bit* badge, which
   speaker gets which channel, and the room map lighting up.
-- 🔌 **Plug and play:** put the stick in and pull it out while the Gateway
+- 🔌 **Plug and play:** put the stick in and pull it out while the Streamer
   runs. AirPlay and the web radio still work as before; whoever starts
   playing takes the speakers.
 
@@ -62,13 +62,13 @@ the player cannot play just shows a message, and the next song starts.
 
 **Which USB stick**
 
-- **Any small USB 2.0 stick** is enough. On an **ESP32-S3** Gateway a USB 3
+- **Any small USB 2.0 stick** is enough. On an **ESP32-S3** Streamer a USB 3
   stick works too but is not faster: the S3's USB port runs at USB 1.1
   speed (about 1 MB/s). The **ESP32-P4** has a high-speed USB 2.0 port.
 - Format it **FAT32** with a **Master Boot Record** (on a Mac: Disk Utility →
   *MS-DOS (FAT)*, scheme *Master Boot Record*). exFAT, NTFS and APFS are
   not read.
-- It is powered by the Gateway board, so pick one that draws little power;
+- It is powered by the Streamer board, so pick one that draws little power;
   a hard disk needs a powered USB hub.
 - **On an ESP32-S3, prefer FLAC to WAV.** FLAC is the same sound, bit for
   bit, at half the size. Stereo WAV plays fine, but a 5.1 / 7.1 WAV is too
@@ -95,7 +95,7 @@ folder, or else the picture in its first FLAC or MP3 file. Tap a song and everyt
 of them, **Add to playlist** adds all of them. In the Folders view, **Play
 folder** plays the songs of that folder alone and **Play all with
 subfolders** the songs under it. One view and the queue take up to 500
-songs. The Gateway reads the folders when you open them; there is no
+songs. The Streamer reads the folders when you open them; there is no
 library index to build.
 
 **Playlists**
@@ -120,27 +120,27 @@ playlist, marked *not on the drive*, and is skipped when it plays. The
 playlists live on the stick: another stick has its own.
 
 The player can also play files from a web server on your network, through
-the Gateway's `/api/player` (play, pause, seek, next, previous, queue,
+the Streamer's `/api/player` (play, pause, seek, next, previous, queue,
 volume, stop).
 
 ## Build
 
 The player is **on by default** in both firmwares: a plain `idf.py build`
-gives a Gateway with the player and the USB drive, and speakers that take
-its streams. On an **ESP32-S3** the drive takes the Gateway's **native USB
-port** (GPIO19/20), so the Gateway's **console, logs and flashing are on
+gives a Streamer with the player and the USB drive, and speakers that take
+its streams. On an **ESP32-S3** the drive takes the Streamer's **native USB
+port** (GPIO19/20), so the Streamer's **console, logs and flashing are on
 its UART port** (UART0, GPIO43/44, 115200 baud; on a DevKitC the connector
 marked *UART* or *COM*), or OTA from its page. The **ESP32-P4** has a
 separate high-speed USB port for the drive. The speakers keep their USB
 port as before.
 
-To build a Gateway without the player (and with the console back on the
-native USB port), turn off **USB Player (experimental) → Gateway player** in
+To build a Streamer without the player (and with the console back on the
+native USB port), turn off **USB Player (experimental) → Streamer player** in
 `idf.py menuconfig`, and set **Component config → ESP System Settings →
-Channel for console output** to **USB Serial/JTAG** (S3). The S3 Gateway
+Channel for console output** to **USB Serial/JTAG** (S3). The S3 Streamer
 image with the player is about 2.1 MB and fits the 8 MB table (the P4's is
 about 3.4 MB in a 6 MB slot); the speaker image with player streams still
-fits the Gateway's copy of it.
+fits the Streamer's copy of it.
 
 > [!NOTE]
 > An existing `sdkconfig` keeps the choices it already has: after an update

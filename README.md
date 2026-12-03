@@ -7,16 +7,16 @@
 
 <p align="center">
   <a href="images/stream.png"><img src="images/stream.png" alt="Wireless surround 7.1 / 5.1 / 2.1 from an ESP32 streamer: USB, radio and AirPlay to wireless speakers" width="100%"></a>
-  <br><sub><i>An illustration. A display and an enclosure for the Gateway are planned.</i></sub>
+  <br><sub><i>An illustration. A display and an enclosure for the Streamer are planned.</i></sub>
 </p>
 
-# ESP32 AirPlay 2 Surround Gateway
+# ESP32 AirPlay 2 Surround Streamer
 
 **Wireless 5.1 / 7.1 surround sound from an Apple TV, built from low-cost
-ESP32 boards: one Gateway (an ESP32-S3, or an ESP32-P4 for the most
+ESP32 boards: one Streamer (an ESP32-S3, or an ESP32-P4 for the most
 features), and one ESP32-S3 per speaker.**
 
-The Apple TV sees **one AirPlay 2 speaker: the Gateway**. The Gateway takes
+The Apple TV sees **one AirPlay 2 speaker: the Streamer**. The Streamer takes
 the complete surround stream and passes it on, unchanged, to up to **eight
 speaker boards** over your Wi-Fi. Every speaker decodes **only its own
 channel** (Front Left, Centre, Subwoofer, Rear Right, …) and plays it through
@@ -33,8 +33,8 @@ system.
 - 🎵 **Stereo** from any AirPlay 2 sender: ALAC 44.1 kHz/16-bit and
   **lossless 48 kHz/24-bit**, AAC 44.1 / 48 kHz. A stereo song plays on the
   front pair and the subwoofer, as on an AV receiver.
-- 📡 **One AirPlay target.** You pick the Gateway, not eight speakers. Pairing,
-  RTSP and the Apple TV's clock are handled once, by the Gateway.
+- 📡 **One AirPlay target.** You pick the Streamer, not eight speakers. Pairing,
+  RTSP and the Apple TV's clock are handled once, by the Streamer.
 - ⏱️ **Microsecond clock alignment** between speakers through the access
   point's beacon timer (TSF). No extra hardware, no cables.
 - 🔀 **Format changes on the fly**: the Apple TV can switch between stereo and
@@ -46,7 +46,7 @@ system.
 
 - 🏠 **Apple Home (HomeKit)**: artwork, playback and volume for the whole
   system as one speaker ([Apple Home](#apple-home-homekit)).
-- 📻 **Web radio** on the Gateway: stations of your country, a search, your
+- 📻 **Web radio** on the Streamer: stations of your country, a search, your
   favourites or any stream address (MP3 or AAC over HTTP / HTTPS). It plays
   like a stereo AirPlay stream: the front pair, the subwoofer and any Mono
   mix speaker. AirPlay always takes over.
@@ -56,14 +56,14 @@ system.
   channel on its own speaker; gapless between tracks of the same format,
   with tags, covers and m3u playlists
   ([USB player](docs/usb-player.md#usb-player-experimental)).
-- 🧪 **USB sound card** (experimental): the Gateway's USB port becomes a sound
+- 🧪 **USB sound card** (experimental): the Streamer's USB port becomes a sound
   card for a computer, stereo at 44.1 kHz / 16 bit, and REW can measure
   through it. The sound is **about 1 s behind**: it goes to the speakers as
   a realtime AirPlay stream over UDP, where a speaker asks again for a
   packet lost on Wi-Fi, and 1 s leaves time for that. Tested only on an
   ESP32-P4 with macOS; no microphone input yet. Connect the
   computer through a **USB power blocker** (a cable or adapter without
-  VBUS): the Gateway boards join the port's 5 V to their own
+  VBUS): the Streamer boards join the port's 5 V to their own
   ([why](docs/usb-audio-design.md#power-a-usb-power-blocker)).
 
 **Tuning the room**
@@ -72,7 +72,7 @@ system.
   and a live view of what each one plays. Each speaker keeps its own
   2 × 24-band parametric EQ, mono or **bi-amp** (woofer + tweeter through a
   Linkwitz-Riley crossover), loudness and latency settings.
-- 🎤 **Room calibration** with an INMP441 microphone on the Gateway (or the
+- 🎤 **Room calibration** with an INMP441 microphone on the Streamer (or the
   ESP32-P4 board's own): distance, delay and level of every speaker measured
   from your seat, applied with one click.
 - 📈 **Room EQ** with the same microphone, as REW works: its sweep, graph,
@@ -80,16 +80,16 @@ system.
   and checked by measuring it again; a bi-amp speaker gets its woofer and
   tweeter aligned.
 - 📐 **Set up with REW**: REW measures through AirPlay from a Mac, or
-  through the Gateway's USB sound card, while only the speaker or driver you
+  through the Streamer's USB sound card, while only the speaker or driver you
   click plays, and its filters go straight to that speaker
   ([Set up with REW](docs/calibration.md#set-up-with-rew)).
 
 **Hardware**
 
-- 🚀 **ESP32-S3 or ESP32-P4 Gateway, one codebase**: an ESP32-S3, the same board
+- 🚀 **ESP32-S3 or ESP32-P4 Streamer, one codebase**: an ESP32-S3, the same board
   as the speakers, or an ESP32-P4, which does the most: twice the relay
   buffer, a fast USB port, quick cover thumbnails and a microphone on the
-  board ([S3 or P4](#gateway-esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
+  board ([S3 or P4](#streamer-esp32-s3-or-esp32-p4)). P4 boards: the **DFRobot
   FireBeetle 2 ESP32-P4**, the **Waveshare ESP32-P4-NANO** or a custom one,
   picked in menuconfig ([P4 boards](docs/install.md#p4-boards)).
 - 🔌 **Any amplifier on a speaker**: a MAX98357A, or a DAC with any analogue
@@ -100,15 +100,15 @@ system.
   ([TAS5805M amplifier](docs/tas5805m-amplifier.md)).
 - 🔗 **Speakers belong to the system**: a speaker is not an AirPlay
   receiver of its own and never shows up on an iPhone; it just follows the
-  Gateway. (For a speaker that is its own AirPlay receiver, see
+  Streamer. (For a speaker that is its own AirPlay receiver, see
   [airplay-esp32](https://github.com/Kristian8606/airplay-esp32).)
 
 **Planned:** 📺 **DLNA** (play from DLNA / UPnP apps, not only AirPlay) and
-🖥️ **a display and an enclosure for the Gateway** (what plays, its cover,
+🖥️ **a display and an enclosure for the Streamer** (what plays, its cover,
 the source and the controls).
 
 > [!NOTE]
-> **The project is under active development.** A Gateway and five speakers
+> **The project is under active development.** A Streamer and five speakers
 > (front pair, centre, side pair) play 5.1 and 7.1 from an Apple TV and
 > stereo from an iPhone, each speaker its own channel, audibly in sync.
 > Features, defaults and wiring may still change, and this README is updated
@@ -116,12 +116,12 @@ the source and the controls).
 
 > [!IMPORTANT]
 > **16 MB flash modules (ESP32-S3 N16R8).** The 8 MB flash of the N8R8
-> boards is nearly full: the Gateway keeps a copy of the speaker firmware to
+> boards is nearly full: the Streamer keeps a copy of the speaker firmware to
 > update the speakers, and that copy has only about 110 KB of room left. A
 > board with 16 MB can already use its full flash
 > ([16 MB flash](docs/install.md#16-mb-flash)); new features will need it. **If you buy
 > boards now, buy N16R8.** 8 MB boards build and update as before. The
-> ESP32-P4 Gateway has 16 MB anyway.
+> ESP32-P4 Streamer has 16 MB anyway.
 
 ## Contents
 
@@ -144,15 +144,15 @@ Step by step, in the order you need them. All are in [`docs/`](docs/).
 |---|---|
 | [Speaker wiring: I2S amplifier or DAC](docs/hardware.md) | wire a speaker with a MAX98357A, or with a DAC and any amplifier (one driver, or woofer + tweeter); the GPIOs and the optional extras (LED, amplifier switch, latency wire) |
 | [TAS5805M amplifier](docs/tas5805m-amplifier.md) | use a TAS5805M amplifier on a speaker: wiring, `menuconfig`, the speaker's **Amplifier** card, choosing its level, BTL or PBTL, its faults and what they mean |
-| [Installation](docs/install.md) | install ESP-IDF, build and flash the Gateway and the speakers, choose a P4 board, 16 MB flash, and update them later |
+| [Installation](docs/install.md) | install ESP-IDF, build and flash the Streamer and the speakers, choose a P4 board, 16 MB flash, and update them later |
 
 **2. Set it up and use it**
 
 | Guide | Read it when you want to… |
 |---|---|
-| [Settings](docs/web-pages.md) | know what every card and button on the Gateway's and the speakers' pages does: roles, levels, delays, EQ, bi-amp, latency, the Amplifier card, web radio |
+| [Settings](docs/web-pages.md) | know what every card and button on the Streamer's and the speakers' pages does: roles, levels, delays, EQ, bi-amp, latency, the Amplifier card, web radio |
 | [Room calibration and Room EQ](docs/calibration.md) | measure the speakers from your seat with a microphone: distance, delay and level in one click, the **Test level** that keeps the tests quiet, a frequency-response correction (Room EQ) step by step, or REW on a Mac |
-| [USB player](docs/usb-player.md) | play music from a USB drive on the Gateway (experimental) |
+| [USB player](docs/usb-player.md) | play music from a USB drive on the Streamer (experimental) |
 
 **3. When something is wrong, or to know more**
 
@@ -170,24 +170,24 @@ included: [GALLERY.md](GALLERY.md).
   <tr>
     <td align="center" width="50%">
       <a href="images/airplay-surround-dark.png"><img src="images/airplay-surround-dark.png" alt="ESP32 AirPlay 2 Surround 7.1" width="100%"></a>
-      <br><sub><b>7.1 around the listener:</b> one Gateway, one ESP32-S3 board in every speaker</sub>
+      <br><sub><b>7.1 around the listener:</b> one Streamer, one ESP32-S3 board in every speaker</sub>
     </td>
     <td align="center" width="50%">
       <a href="images/airplay-surround-light.png"><img src="images/airplay-surround-light.png" alt="Surround setup around a TV" width="100%"></a>
-      <br><sub>One board in every speaker, all fed wirelessly through the Gateway</sub>
+      <br><sub>One board in every speaker, all fed wirelessly through the Streamer</sub>
     </td>
   </tr>
   <tr>
     <td align="center" colspan="2">
-      <a href="images/speakers-page.png"><img src="images/speakers-page.png" alt="Gateway speakers page in the Warm theme: an album from the USB stick playing with its cover, and the room map with the front pair lit" width="100%"></a>
-      <br><sub><b>Gateway speakers page:</b> what plays now, here an album from the USB stick bit for bit on the front pair, and the room map with the positions that play</sub>
+      <a href="images/speakers-page.png"><img src="images/speakers-page.png" alt="Streamer speakers page in the Warm theme: an album from the USB stick playing with its cover, and the room map with the front pair lit" width="100%"></a>
+      <br><sub><b>Streamer speakers page:</b> what plays now, here an album from the USB stick bit for bit on the front pair, and the room map with the positions that play</sub>
     </td>
   </tr>
 </table>
 
 ## Apple Home (HomeKit)
 
-Add the Gateway as a speaker in **Apple Home** to see artwork for the current
+Add the Streamer as a speaker in **Apple Home** to see artwork for the current
 music or video and control playback and volume. The surround system appears
 as **one accessory**, with every speaker keeping its assigned channel.
 
@@ -197,8 +197,8 @@ configured under **AirPlay Receiver** in `idf.py menuconfig`.
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="images/homekit-gateway.jpg"><img src="images/homekit-gateway.jpg" alt="ESP32 Gateway in Apple Home with film artwork, playback and volume controls" width="300"></a>
-      <br><sub>The Gateway in Apple Home</sub>
+      <a href="images/homekit-gateway.jpg"><img src="images/homekit-gateway.jpg" alt="ESP32 Streamer in Apple Home with film artwork, playback and volume controls" width="300"></a>
+      <br><sub>The Streamer in Apple Home</sub>
     </td>
     <td align="center" width="50%">
       <a href="images/homekit-player.jpg"><img src="images/homekit-player.jpg" alt="Apple Home speaker view showing artwork and playback controls" width="300"></a>
@@ -210,44 +210,44 @@ configured under **AirPlay Receiver** in `idf.py menuconfig`.
 ## How it works
 
 The Apple TV sends surround sound over AirPlay 2 only to a receiver that says
-it accepts it. The Gateway says so, receives the whole multichannel stream
+it accepts it. The Streamer says so, receives the whole multichannel stream
 and shares it with the speakers:
 
-1. **The Gateway is the only AirPlay receiver.** It announces 5.1 and 7.1, so
+1. **The Streamer is the only AirPlay receiver.** It announces 5.1 and 7.1, so
    the Apple TV sends it the full multichannel stream. mDNS, HAP pairing,
    RTSP and the Apple TV's PTP clock all run there.
 2. **It forwards, it does not decode.** Every instruction from the Apple TV
    (format, key, start, flush, pause, volume, timing) is passed to the
    speakers over a small control protocol, and every encrypted audio packet
-   is copied byte for byte to each speaker. The Gateway reads the stream into
+   is copied byte for byte to each speaker. The Streamer reads the stream into
    a 4 MiB buffer (8 MiB on the ESP32-P4) and sends each speaker from it, so
    at a track change the
    old track is dropped from the buffer at once instead of being sent only
    to be thrown away.
 3. **Every speaker decodes only its own channel.** One ESP32-S3 cannot decode
    all eight channels in real time, and it does not need to. A speaker is
-   not an AirPlay receiver: it finds the Gateway by mDNS, decrypts the stream
-   with the key the Gateway passed on and plays its channel
+   not an AirPlay receiver: it finds the Streamer by mDNS, decrypts the stream
+   with the key the Streamer passed on and plays its channel
    on **both outputs** of its DAC or amplifier (L = R), so you can drive one
    speaker or a subwoofer amplifier, or, in **bi-amp** mode, the woofer on one
    output and the tweeter on the other through its crossover.
-4. **One two-way Apple clock for all.** The Gateway measures both directions
+4. **One two-way Apple clock for all.** The Streamer measures both directions
    of the PTP path with Sync / Follow_Up and Delay_Req / Delay_Resp, then
    publishes one smooth clock line. Every board on the same access point
-   shares its beacon timer (TSF). Eight times a second the Gateway tells the
+   shares its beacon timer (TSF). Eight times a second the Streamer tells the
    speakers "the Apple TV's time P is TSF T". Each speaker converts T to its
    own clock and plays every sample at the moment the Apple TV scheduled it.
    (On the ESP32-P4 the Wi-Fi radio is the board's ESP32-C6: a firmware of
-   this project on the C6, installed by the Gateway itself, marks the TSF
+   this project on the C6, installed by the Streamer itself, marks the TSF
    with a pulse on a wire that the P4 timestamps in hardware.)
 
 You choose each speaker's role (Front Left, Centre, Subwoofer, …) on the
-Gateway's page, even while music is playing. Start with two or three
+Streamer's page, even while music is playing. Start with two or three
 speakers and add the rest later.
 
 ```
                        ┌─────────────────────────────┐
-   Apple TV ──AirPlay──►  Gateway (ESP32-S3 or -P4)   │
+   Apple TV ──AirPlay──►  Streamer (ESP32-S3 or -P4)  │
    (PTP clock)         │  pairing · RTSP · PTP        │
                        │  no decoder, no audio output │
                        └─────┬──────────────┬─────────┘
@@ -275,7 +275,7 @@ speakers and add the rest later.
 
 The time messages carry a TSF timestamp rather than "now", so their travel
 time over Wi-Fi is not added to the speaker's clock offset. TSF reading and
-fit errors still matter. Speaker playout logs measure following the Gateway
+fit errors still matter. Speaker playout logs measure following the Streamer
 line; they do not measure the acoustic offset to a HomePod.
 
 In a captured **v4.5.33** cold start the Apple clock became ready **80 ms**
@@ -299,27 +299,27 @@ page as well, or the bass is cut twice.
 
 ## What you need
 
-### The Gateway
+### The Streamer
 
 | Part | Notes |
 |---|---|
 | **One ESP32-S3 board**, the same type as the speakers (N8R8, or N16R8: see the note at the top), with a **UART port** besides its native USB port (DevKitC boards have both) | It has no audio output: no DAC, no amplifier, no wiring. A USB supply is all it needs. It is flashed and logs over its UART port; the native USB port takes the [USB player](docs/usb-player.md#usb-player-experimental)'s drive. |
-| *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Gateway with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](docs/install.md#p4-boards), [how it works](docs/p4-gateway-bringup.md)). The speakers stay ESP32-S3. |
+| *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Streamer with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](docs/install.md#p4-boards), [how it works](docs/p4-gateway-bringup.md)). The speakers stay ESP32-S3. |
 | **A place with a good signal** | It receives the stream from the Apple TV and sends it again to every speaker, so it carries the most Wi-Fi traffic. Near the access point is best. |
 | *Optional:* **a USB stick** | Music for the [USB player](docs/usb-player.md#usb-player-experimental): FAT32. On the S3 it goes on the native USB port, which needs 5 V from the board; on the P4 on its high-speed USB port. |
 | *Optional:* **INMP441 I2S microphone** | For [room calibration](docs/calibration.md#room-calibration): VDD → 3V3, GND and L/R → GND, SCK → GPIO 5, WS → GPIO 6 (GPIO 52 on the P4), SD → GPIO 4 (changeable in `menuconfig`). The FireBeetle 2 ESP32-P4 has a PDM microphone on the board and the Waveshare ESP32-P4-NANO an ES8311 codec's; each board's own is used by default. |
 
-#### Gateway: ESP32-S3 or ESP32-P4
+#### Streamer: ESP32-S3 or ESP32-P4
 
-The Gateway (the streamer) runs the same firmware on both, built for its
-chip. A **P4 Gateway supports the most features**; an S3 Gateway does
-everything the speakers need, with the limits below. The speakers are
-always ESP32-S3.
+The Streamer (called the Gateway before v4.5.123) runs the same firmware
+on both, built for its chip. A **P4 Streamer supports the most
+features**; an S3 Streamer does everything the speakers need, with the
+limits below. The speakers are always ESP32-S3.
 
-| Gateway | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
+| Streamer | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
 |---|---|---|
 | CPU, memory | 2 cores at 240 MHz, 8 MB PSRAM | 2 cores at 360 MHz (chip v1.x) or 400 MHz (v3.x), 32 MB PSRAM |
-| Wi-Fi | its own, 2.4 GHz | the board's ESP32-C6, 2.4 GHz; the Gateway installs the C6's firmware itself |
+| Wi-Fi | its own, 2.4 GHz | the board's ESP32-C6, 2.4 GHz; the Streamer installs the C6's firmware itself |
 | Relay buffer (AirPlay music and films) | 4 MiB | 8 MiB |
 | USB port for the player | full speed, about **8.4 Mbit/s** measured: a **5.1 / 7.1 WAV** is too heavy and stops every few seconds to buffer; FLAC of the same file plays | **high speed** (USB 2.0), its own port: a heavy **7.1 WAV** plays without a stop, no bitrate warning |
 | 7.1 at 24-bit from the USB player | a dense film mix is at the limit of the CPU and stops now and then; 16-bit plays | more CPU to spare |
@@ -330,8 +330,8 @@ always ESP32-S3.
 | Console, flashing | its UART port (the native USB port is the player's) | the board's USB-C: USB-Serial/JTAG on the FireBeetle 2, a UART on the Waveshare P4-NANO |
 | Flash | 8 MB, or 16 MB ([16 MB flash](docs/install.md#16-mb-flash)) | 16 MB, with 6 MB firmware slots |
 
-Both Gateways are measured: an S3 Gateway's limits above, and on a P4
-Gateway a heavy 7.1 WAV from the USB stick plays without a stop.
+Both Streamers are measured: an S3 Streamer's limits above, and on a P4
+Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
 ### Per speaker (one set for every position)
 
@@ -351,9 +351,9 @@ Gateway a heavy 7.1 WAV from the USB stick plays without a stop.
 
 | System | Boards | Positions |
 |---|---|---|
-| 5.1 | 1 Gateway + 6 speakers | Front L, Front R, Centre, Subwoofer, Side L, Side R |
-| 7.1 | 1 Gateway + 8 speakers | the 5.1 positions + Rear L, Rear R |
-| Start small | 1 Gateway + 2–3 speakers | e.g. Front L + Front R (+ Centre) |
+| 5.1 | 1 Streamer + 6 speakers | Front L, Front R, Centre, Subwoofer, Side L, Side R |
+| 7.1 | 1 Streamer + 8 speakers | the 5.1 positions + Rear L, Rear R |
+| Start small | 1 Streamer + 2–3 speakers | e.g. Front L + Front R (+ Centre) |
 
 A channel without a speaker is simply not played. The **centre carries most
 of the dialogue**, so build it early.
@@ -399,8 +399,8 @@ version v6.1, does both.
 The folder from step 1 brings its own installer, `install.sh`. It downloads
 the compilers and the Python packages that ESP-IDF needs, which takes a few
 minutes. The words after it name the chips to install the compilers for:
-this project uses only the ESP32-S3 (the speakers, an S3 Gateway) and the
-ESP32-P4 (a P4 Gateway), so nothing else is downloaded.
+this project uses only the ESP32-S3 (the speakers, an S3 Streamer) and the
+ESP32-P4 (a P4 Streamer), so nothing else is downloaded.
 
 ```bash
 ~/esp-idf-v6.1/install.sh esp32s3,esp32p4
@@ -428,21 +428,21 @@ On Windows, open the **ESP-IDF terminal** the installer added to the Start
 menu, then `cd` into the project folder. If a command later says
 `idf.py: command not found`, this step was skipped in that terminal.
 
-### Step 5. Choose the Gateway's chip (once)
+### Step 5. Choose the Streamer's chip (once)
 
-The project folder builds the Gateway. Pick the line for your board:
+The project folder builds the Streamer. Pick the line for your board:
 
-- **ESP32-S3 Gateway:** nothing to do; the S3 is the default. With a 16 MB
+- **ESP32-S3 Streamer:** nothing to do; the S3 is the default. With a 16 MB
   board (N16R8), set the flash size and the partition table in
   `idf.py menuconfig` first ([16 MB flash](docs/install.md#16-mb-flash)).
-- **ESP32-P4 Gateway, DFRobot FireBeetle 2:**
+- **ESP32-P4 Streamer, DFRobot FireBeetle 2:**
 
   ```bash
   idf.py set-target esp32p4
   ```
 
-- **ESP32-P4 Gateway, Waveshare ESP32-P4-NANO:** the same `set-target`, then
-  pick the board in `idf.py menuconfig`: **Gateway board (ESP32-P4)** →
+- **ESP32-P4 Streamer, Waveshare ESP32-P4-NANO:** the same `set-target`, then
+  pick the board in `idf.py menuconfig`: **Streamer board (ESP32-P4)** →
   **Board:** Waveshare ESP32-P4-NANO, and **Chip revision** (the one on your
   board). Save with `S`, leave with `Q`.
 
@@ -455,11 +455,11 @@ Everything else a P4 board needs (console, chip revision, bootloader log)
 the build sets by itself ([P4 boards](docs/install.md#p4-boards)). Other
 `menuconfig` settings are optional: the defaults work.
 
-### Step 6. Connect the Gateway and find its port (once per board)
+### Step 6. Connect the Streamer and find its port (once per board)
 
-Connect the Gateway with a USB cable to this port:
+Connect the Streamer with a USB cable to this port:
 
-| ESP32-S3 Gateway | FireBeetle 2 ESP32-P4 | Waveshare ESP32-P4-NANO |
+| ESP32-S3 Streamer | FireBeetle 2 ESP32-P4 | Waveshare ESP32-P4-NANO |
 |---|---|---|
 | the **UART** port | the **USB-C** port | the **Type-C** port (a UART) |
 
@@ -467,17 +467,17 @@ Its name, which the next step calls `PORT`, is `/dev/cu.usbserial-…` or
 `/dev/cu.usbmodem…` on a Mac (list them with `ls /dev/cu.*`),
 `/dev/ttyUSB0` or `/dev/ttyACM0` on Linux and `COMx` on Windows.
 
-### Step 7. Build and flash the Gateway
+### Step 7. Build and flash the Streamer
 
 ```bash
 idf.py -p PORT build flash monitor
 ```
 
 `build` compiles the firmware (the first time takes a few minutes; the file
-is `build/airplay-gateway_<version>.bin`), `flash` writes it to the board,
+is `build/airplay-streamer_<version>.bin`), `flash` writes it to the board,
 `monitor` shows the board's log. Leave the log with `Ctrl+]`.
 
-A P4 Gateway whose C6 does not run this project's firmware yet installs it
+A P4 Streamer whose C6 does not run this project's firmware yet installs it
 by itself on the first start and restarts once.
 
 ### Step 8. Build and flash every speaker
@@ -494,10 +494,10 @@ idf.py -p PORT build flash monitor
 For the next speaker, connect it and run only the `idf.py` line again. A
 speaker with a TAS5805M amplifier needs its option in `menuconfig` first
 ([TAS5805M amplifier](docs/tas5805m-amplifier.md#build-the-firmware)).
-`cd ..` goes back to the Gateway.
+`cd ..` goes back to the Streamer.
 
 Then [First start](#first-start): Wi-Fi, names, roles. Later versions go
-over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the Gateway.
+over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the Streamer.
 
 > [!NOTE]
 > `set-target` starts the settings again from the defaults. To go back from
@@ -528,20 +528,20 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
    opens by itself (or go to `http://192.168.4.1/`). Choose your network,
    enter the password, **Connect to WiFi**.
 2. **Name the boards.** Find each IP address in your router (or the serial
-   log), open `http://<board-ip>/` (on the Gateway **⚙ Settings**, or
-   `http://<gateway-ip>/settings`) and set its name (**AirPlay Device Name**
-   on the Gateway, **Speaker Name** on a speaker). The
-   Gateway's name is what the Apple TV shows; clear speaker names
+   log), open `http://<board-ip>/` (on the Streamer **⚙ Settings**, or
+   `http://<streamer-ip>/settings`) and set its name (**AirPlay Device Name**
+   on the Streamer, **Speaker Name** on a speaker). The
+   Streamer's name is what the Apple TV shows; clear speaker names
    (*Front Left*, *Centre*, …) make the speakers page easy to read.
-3. **Speakers connect by themselves.** A speaker finds the Gateway on the
-   network and shows up on the Gateway's speakers page; there is nothing to
+3. **Speakers connect by themselves.** A speaker finds the Streamer on the
+   network and shows up on the Streamer's speakers page; there is nothing to
    switch on.
-4. **Give every speaker its role.** Open the Gateway's page
-   `http://<gateway-ip>/` (the speakers page), pick a role, level and delay
+4. **Give every speaker its role.** Open the Streamer's page
+   `http://<streamer-ip>/` (the speakers page), pick a role, level and delay
    for each speaker, **Save**.
-5. **Choose the Gateway on the Apple TV.** Open Control Center, select the
-   **AirPlay / audio output** icon and tick **only the Gateway**. The speakers
-   are not listed there; they follow the Gateway.
+5. **Choose the Streamer on the Apple TV.** Open Control Center, select the
+   **AirPlay / audio output** icon and tick **only the Streamer**. The speakers
+   are not listed there; they follow the Streamer.
 6. **Play** something in surround (a film, or an Apple Music Dolby Atmos
    track). The speakers page shows what every speaker plays right now, e.g.
    *AAC · 48 kHz · 24-bit · 7.1 · plays: Front Left*. That format is what the
@@ -578,7 +578,7 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
   own copy of the license and a `NOTICE`. The exceptions are below.
 - **AirPlay 2 protocol core** (`components/ap2_core`,
   `components/apple_clock`, Apache License 2.0) is part of this repository;
-  the Gateway and the speakers share the one copy. Its **FairPlay setup
+  the Streamer and the speakers share the one copy. Its **FairPlay setup
   replies** (`components/ap2_core/src/fairplay/fairplay_tables.c`) are fixed
   interop data from reverse engineering, not under the Apache License; see
   [`components/ap2_core/NOTICE`](components/ap2_core/NOTICE).
@@ -598,7 +598,7 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 Sister project by the same author:
 [airplay-esp32](https://github.com/Kristian8606/airplay-esp32), a stereo
 AirPlay 2 speaker for the ESP32-S3 that is its own AirPlay receiver, without
-a Gateway. AAC decoding through
+a Streamer. AAC decoding through
 [fdk-aac](https://github.com/mstorsjo/fdk-aac).
 
 AirPlay, Apple TV and HomePod are trademarks of Apple Inc. This project is not

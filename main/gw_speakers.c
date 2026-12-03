@@ -345,7 +345,7 @@ static void fw_send(gw_speaker_t *sp, const surround_hello_t *h,
   strlcpy(s_fw_busy.ip, sp->ip, sizeof(s_fw_busy.ip));
   s_fw_busy.since_us = now_us;
   s_fw_busy.left = false;
-  AP_LOGI(TAG, "speaker %s (%s) runs %s: installing %s from the Gateway", h->name,
+  AP_LOGI(TAG, "speaker %s (%s) runs %s: installing %s from the Streamer", h->name,
           sp->ip, h->firmware, img->id);
 }
 
@@ -497,7 +497,7 @@ static void handle_hello(gw_speaker_t *sp, const uint8_t *p, size_t len) {
   h.firmware[sizeof(h.firmware) - 1] = '\0';
   const bool version_supported = h.version == SURROUND_PROTO_VERSION;
   if (h.magic != SURROUND_HELLO_MAGIC || !version_supported) {
-    AP_LOGW(TAG, "%s: protocol version %u, Gateway speaks %u", sp->ip,
+    AP_LOGW(TAG, "%s: protocol version %u, Streamer speaks %u", sp->ip,
             (unsigned)h.version, (unsigned)SURROUND_PROTO_VERSION);
     /* It cannot join, but it can take the firmware that lets it. */
     const int64_t now_us = esp_timer_get_time();
@@ -1088,7 +1088,7 @@ esp_err_t gw_speakers_start(void) {
 
   char name[65] = {0};
   if (settings_get_device_name(name, sizeof(name)) != ESP_OK || !name[0]) {
-    strlcpy(name, "AirPlay Surround Gateway", sizeof(name));
+    strlcpy(name, "AirPlay Surround Streamer", sizeof(name));
   }
   mdns_txt_item_t txt[] = {{"ver", SURROUND_STR(SURROUND_PROTO_VERSION)}};
   esp_err_t err = mdns_service_add(name, SURROUND_MDNS_SERVICE,

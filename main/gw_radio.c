@@ -846,7 +846,7 @@ static void take_speakers(uint64_t clock_id) {
   taskEXIT_CRITICAL(&s_mux);
   s_owns_since_us = esp_timer_get_time();
   atomic_store(&s_owns, true);
-  ESP_LOGI(TAG, "the speakers follow the Gateway's clock %016" PRIx64 " (epoch %u)",
+  ESP_LOGI(TAG, "the speakers follow the Streamer's clock %016" PRIx64 " (epoch %u)",
            l.grandmaster_clock_id, (unsigned)l.epoch);
 }
 
@@ -855,7 +855,7 @@ static void take_speakers(uint64_t clock_id) {
 static void radio_run(const char *url) {
   const uint64_t clock_id = radio_clock_id();
   if (!clock_id) {
-    st_set(R_FAILED, "The Gateway clock identity is unavailable");
+    st_set(R_FAILED, "The Streamer clock identity is unavailable");
     return;
   }
 #if CONFIG_GATEWAY_USB_AUDIO

@@ -24,7 +24,7 @@ names and function signatures).
 
 `src/mdns/` was written the same way, in a separate session with only a
 behaviour specification (`docs/mdns-airplay-spec.md`) and the headers it
-calls. The specification was written from the records a running Gateway
+calls. The specification was written from the records a running Streamer
 announces, black-box tests of the receiver, the call sites, the public API
 of the Espressif `mdns` component and RFC 1035/6763. Measured against the
 history of the code it replaces, 10% of its lines of 20 or more characters

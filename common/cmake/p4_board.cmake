@@ -126,7 +126,7 @@ if(EXISTS "${p4_board_sdkconfig}")
             # fetched now (its component, esp_codec_dev).
             file(REMOVE "${CMAKE_BINARY_DIR}/config/sdkconfig.json")
             string(REPLACE ";" ", " p4_board_what "${p4_board_what}")
-            message(STATUS "Gateway board: set in sdkconfig: ${p4_board_what}")
+            message(STATUS "Streamer board: set in sdkconfig: ${p4_board_what}")
         endif()
     endif()
 endif()

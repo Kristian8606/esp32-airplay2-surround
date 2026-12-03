@@ -1,4 +1,4 @@
-/* The colours of the web pages, shared by the Gateway and the speakers.
+/* The colours of the web pages, shared by the Streamer and the speakers.
  * Warm is the default: every page's first script sets
  * <html data-palette="warm"> unless the browser chose Violet with the
  * palette switch (localStorage "palette"). Violet is what every page sets

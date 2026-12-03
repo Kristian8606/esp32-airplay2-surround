@@ -14,7 +14,7 @@ in REW.
 ## Why the first Room EQ was not as smooth as REW
 
 The first version was measured against REW on the Centre speaker (bi-amp,
-2.5 kHz LR8 crossover, P4 Gateway with its PDM microphone). Five causes,
+2.5 kHz LR8 crossover, P4 Streamer with its PDM microphone). Five causes,
 the biggest first:
 
 1. **Low SNR in the bass.** What counts is the SNR of the **impulse
@@ -48,7 +48,7 @@ the biggest first:
 | | As built |
 |---|---|
 | Sweep | exponential, 128k / **256k** (REW's default) / 512k samples at 48 kHz, 1 s of silence between repeats, as REW |
-| Level | in dBFS **RMS**, as REW states it (a sine sweep's peak is 3 dB higher); the Gateway's Test level caps it ([calibration.md](calibration.md)) |
+| Level | in dBFS **RMS**, as REW states it (a sine sweep's peak is 3 dB higher); the Streamer's Test level caps it ([calibration.md](calibration.md)) |
 | Repeats | 1, 2 or 4, averaged in the browser on the complex spectra with each repeat's fractional start (REW: one longer sweep beats more of them) |
 | Check levels | 3 s of pink noise at the sweep's level; the input's RMS against REW's range (−30 to −12 dB) with REW's colours, and an approximate SPL with a 75 dB target |
 | Window | REW's: 125 ms left, 500 ms right, for all frequencies; FDW optional |
@@ -79,4 +79,4 @@ sweep's length in ms, its range in Hz, its RMS level in tenths of a dB and
 the number of repeats, and a pink-noise kind for Check levels. The speaker
 makes the sweep from them, with the same fades as before. The room
 calibration's chirps are unchanged. A speaker with another protocol is
-updated by the Gateway, as for any version change.
+updated by the Streamer, as for any version change.

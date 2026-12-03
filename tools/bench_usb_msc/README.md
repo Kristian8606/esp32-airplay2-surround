@@ -1,7 +1,7 @@
 # bench_usb_msc — USB read speed (for the USB player, docs/player-design.md)
 
 A small test app for **any spare ESP32-S3 board** (N8R8 or N16R8). It is not
-part of the Gateway firmware and changes nothing there.
+part of the Streamer firmware and changes nothing there.
 
 It mounts a USB flash drive (FAT32) on the S3's native USB port as USB host,
 lists the root folder, then reads the largest file in the root folder:

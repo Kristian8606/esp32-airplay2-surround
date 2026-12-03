@@ -244,7 +244,7 @@ static char s_product[48];
 static char s_serial[16];
 static const char *s_strings[STR_COUNT] = {
     [STR_LANG] = (const char[]){0x09, 0x04}, /* English (United States) */
-    [STR_MANUF] = "AirPlay Gateway",
+    [STR_MANUF] = "AirPlay Streamer",
     [STR_PRODUCT] = s_product,
     [STR_SERIAL] = s_serial,
 };
@@ -607,7 +607,7 @@ static void event_cb(tinyusb_event_t *e, void *arg) {
 
 esp_err_t gw_uac_start(void) {
   if (settings_get_device_name(s_product, sizeof(s_product)) != ESP_OK || !s_product[0])
-    strlcpy(s_product, "AirPlay Gateway", sizeof(s_product));
+    strlcpy(s_product, "AirPlay Streamer", sizeof(s_product));
   uint8_t mac[6] = {0};
   (void)esp_read_mac(mac, ESP_MAC_BASE);
   snprintf(s_serial, sizeof(s_serial), "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4],

@@ -234,7 +234,7 @@ select:disabled,input:disabled{opacity:.45}
 .links{margin-left:0}
 /* Set up with REW: shown by /rew.js, which a build without the REW mode does not have. */
 .rew-open-btn[hidden],.rew-only[hidden]{display:none}
-/* The Firmware panel: a row for the Gateway, a row for its speakers. */
+/* The Firmware panel: a row for the Streamer, a row for its speakers. */
 .fwc-sec{padding:12px 0;border-top:1px solid var(--line)}
 .fwc-sec:first-child{border-top:0;padding-top:4px}
 .fwc-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
@@ -249,22 +249,22 @@ select:disabled,input:disabled{opacity:.45}
 .fwc-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
 </style></head><body><div class='wrap'>
 <div class='header'>
- <div><div class='kick'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4'/></svg>AirPlay Gateway <a href='/settings'>&#9881;&#xFE0E; Settings</a></div><h1><b>Surround</b> Speakers</h1><div class='bar'></div><p>Role, level and delay of every speaker.</p><p id='gw-fw' style='margin-top:4px;font-size:11px'></p></div>
+ <div><div class='kick'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4'/></svg>AirPlay Streamer <a href='/settings'>&#9881;&#xFE0E; Settings</a></div><h1><b>Surround</b> Speakers</h1><div class='bar'></div><p>Role, level and delay of every speaker.</p><p id='gw-fw' style='margin-top:4px;font-size:11px'></p></div>
  <div class='now'><div class='stat'><label>Now playing</label><span id='now-fmt'>&mdash;</span></div><div class='stat'><label>Speakers</label><span id='now-count'>&mdash;</span></div><div class='pal' role='group' aria-label='Colours'><button type='button' data-p='violet'>Violet</button><button type='button' data-p='warm'>Warm</button></div><script>(function(){var r=document.documentElement,b=document.querySelectorAll('.pal button');function set(p){if(p!=='violet')r.dataset.palette='warm';else delete r.dataset.palette;b.forEach(function(x){var on=x.dataset.p===(p==='violet'?'violet':'warm');x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})}var p=null;try{p=localStorage.getItem('palette')}catch(e){}set(p);b.forEach(function(x){x.onclick=function(){try{localStorage.setItem('palette',x.dataset.p)}catch(e){}set(x.dataset.p)}})})()</script></div>
 </div>
 <div class='top'>
-<div class='np' id='np'><div class='panel np-idle'><div class='np-h'><h2>Now playing</h2><span id='np-src-name'></span></div><div class='p-kick' id='np-kick' style='display:none'>AirPlay</div><img class='np-air-cover' id='np-air-cover' alt='AirPlay artwork' hidden><div class='np-fmt' id='np-fmt'>Nothing plays</div><p id='np-text'>Play music from the USB stick or a web radio station, or pick the Gateway as the speaker on an Apple device.</p><div class='np-src' id='np-src'></div><div class='np-air' id='np-air' style='display:none'><div class='a-ctl'><button type='button' class='a-ib' data-c='volume_down' title='Volume down' aria-label='Volume down'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 9h4l5-4v14l-5-4H3z'/><rect x='15' y='11' width='7' height='2' rx='1'/></svg></button><div class='a-btns'><button type='button' class='a-ib' data-c='previous' title='Previous' aria-label='Previous'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4' y='5' width='2.6' height='14' rx='1'/><path d='M19 5.5v13L8.5 12z'/></svg></button><button type='button' class='a-ib main' data-c='toggle' title='Play or pause' aria-label='Play or pause'></button><button type='button' class='a-ib' data-c='next' title='Next' aria-label='Next'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='17.4' y='5' width='2.6' height='14' rx='1'/><path d='M5 5.5v13L15.5 12z'/></svg></button></div><button type='button' class='a-ib' data-c='volume_up' title='Volume up' aria-label='Volume up'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M2 9h4l5-4v14l-5-4H2z'/><path d='M14 11h3V8h2v3h3v2h-3v3h-2v-3h-3z'/></svg></button></div><div class='a-msg' id='np-air-msg'></div></div></div></div>
+<div class='np' id='np'><div class='panel np-idle'><div class='np-h'><h2>Now playing</h2><span id='np-src-name'></span></div><div class='p-kick' id='np-kick' style='display:none'>AirPlay</div><img class='np-air-cover' id='np-air-cover' alt='AirPlay artwork' hidden><div class='np-fmt' id='np-fmt'>Nothing plays</div><p id='np-text'>Play music from the USB stick or a web radio station, or pick the Streamer as the speaker on an Apple device.</p><div class='np-src' id='np-src'></div><div class='np-air' id='np-air' style='display:none'><div class='a-ctl'><button type='button' class='a-ib' data-c='volume_down' title='Volume down' aria-label='Volume down'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 9h4l5-4v14l-5-4H3z'/><rect x='15' y='11' width='7' height='2' rx='1'/></svg></button><div class='a-btns'><button type='button' class='a-ib' data-c='previous' title='Previous' aria-label='Previous'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4' y='5' width='2.6' height='14' rx='1'/><path d='M19 5.5v13L8.5 12z'/></svg></button><button type='button' class='a-ib main' data-c='toggle' title='Play or pause' aria-label='Play or pause'></button><button type='button' class='a-ib' data-c='next' title='Next' aria-label='Next'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='17.4' y='5' width='2.6' height='14' rx='1'/><path d='M5 5.5v13L15.5 12z'/></svg></button></div><button type='button' class='a-ib' data-c='volume_up' title='Volume up' aria-label='Volume up'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M2 9h4l5-4v14l-5-4H2z'/><path d='M14 11h3V8h2v3h3v2h-3v3h-2v-3h-3z'/></svg></button></div><div class='a-msg' id='np-air-msg'></div></div></div></div>
 <div class='panel roomp'><div class='np-h'><h2>Room</h2><span>Top view<button type='button' class='eq-btn rew-open-btn' hidden>Set up with REW</button></span></div><div class='room' id='room'><div class='floor'></div><div class='ring'></div><div class='screen'></div><div class='seat' title='You'><svg viewBox='0 0 24 24' role='img' aria-label='Your seat'><path d='M6 10V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3'/><path d='M4 13a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v4H4z'/><path d='M6 17v2M18 17v2'/></svg></div></div><div class='legend'><span><i class='l-play'></i>Playing</span><span><i class='l-conn'></i>Connected</span><span><i class='l-none'></i>Unassigned</span></div><div class='mixlist' id='mixlist'></div></div>
 </div>
 <div class='panel cal acc' id='cal' style='display:none'>
  <button class='acc-h' aria-expanded='false'><span class='chev'>&#9662;</span><span class='acc-t'>Room calibration</span><span class='chip c-dim' id='cal-chip'>Microphone not tested</span></button>
  <div class='acc-b'><div class='acc-in'><div class='acc-p'>
  <div class='cal-top'>
-  <div><p>Put the Gateway with its microphone at your seat, ear height, and keep the room quiet. <a class='eq-btn' href='/roomeq'>Room EQ</a> measures each speaker's frequency response.<span class='rew-only' hidden> <button type='button' class='eq-btn rew-open-btn'>Set up with REW</button> measures them with REW on a Mac instead.</span></p></div>
+  <div><p>Put the Streamer with its microphone at your seat, ear height, and keep the room quiet. <a class='eq-btn' href='/roomeq'>Room EQ</a> measures each speaker's frequency response.<span class='rew-only' hidden> <button type='button' class='eq-btn rew-open-btn'>Set up with REW</button> measures them with REW on a Mac instead.</span></p></div>
   <div class='cal-btns'><button class='btn sec' id='cal-test'>Test mic</button><button class='btn' id='cal-start'>Calibrate</button></div>
  </div>
  <div class='cal-tl'><label for='cal-tl'>Test level</label><input id='cal-tl' type='number' min='-40' max='-6' step='0.5' inputmode='decimal'><span>dBFS peak</span><button class='btn sec' id='cal-tlset' type='button'>Set</button>
-  <span class='cal-tl-hint'>The loudest any test signal the Gateway plays may get, for all speakers: the Calibrate chirps, the Room EQ sweep and Check levels. Relative to each speaker's full scale: a speaker turned down on its own page (a TAS5805M at 50 %) also tests 6 dB quieter.</span></div>
+  <span class='cal-tl-hint'>The loudest any test signal the Streamer plays may get, for all speakers: the Calibrate chirps, the Room EQ sweep and Check levels. Relative to each speaker's full scale: a speaker turned down on its own page (a TAS5805M at 50 %) also tests 6 dB quieter.</span></div>
  <div class='cal-bar'><div id='cal-bar'></div></div>
  <div class='cal-row'><div class='cal-msg' id='cal-msg'></div><button class='cal-toggle' id='cal-toggle' style='display:none'><span id='cal-toggle-t'>Hide results</span><span class='chev'>&#9662;</span></button></div>
  <table class='cal-table' id='cal-table' style='display:none'><thead><tr><th>Role</th><th>Speaker</th><th>Distance</th><th>Delay</th><th>Level</th></tr></thead><tbody id='cal-rows'></tbody></table>
@@ -276,8 +276,8 @@ select:disabled,input:disabled{opacity:.45}
  <div class='acc-b'><div class='acc-in'><div class='acc-p'>
  <div class='fwc'>
   <div class='fwc-sec'>
-   <div class='fwc-hd'><div><div class='fwc-t'>Gateway</div><div class='v' id='fw-gw'>&hellip;</div></div>
-    <div class='cal-btns'><input type='file' id='fw-gw-file' accept='.bin' hidden><button class='btn sec' id='fw-gw-pick'>Choose .bin</button><button class='btn' id='fw-gw-up' disabled>Update Gateway</button></div></div>
+   <div class='fwc-hd'><div><div class='fwc-t'>Streamer</div><div class='v' id='fw-gw'>&hellip;</div></div>
+    <div class='cal-btns'><input type='file' id='fw-gw-file' accept='.bin' hidden><button class='btn sec' id='fw-gw-pick'>Choose .bin</button><button class='btn' id='fw-gw-up' disabled>Update Streamer</button></div></div>
    <div class='fwc-fn' id='fw-gw-fn'></div>
   </div>
   <div class='fwc-sec'>
@@ -285,7 +285,7 @@ select:disabled,input:disabled{opacity:.45}
     <div class='cal-btns'><input type='file' id='fw-sp-file' accept='.bin' hidden><button class='btn sec' id='fw-sp-pick'>Choose .bin</button><button class='btn' id='fw-sp-up' disabled>Update speakers</button></div></div>
    <div class='fwc-list' id='fw-list'><span class='n'>No speaker connected</span><span></span></div>
    <div class='fwc-fn' id='fw-sp-fn'></div>
-   <p class='fwc-note'>The Gateway keeps this firmware, and every speaker with another build installs it by itself, one at a time; a playing speaker stops for its update and plays again from the next track, skip or seek. A single speaker can also be updated on its own page (Page on its tile).</p>
+   <p class='fwc-note'>The Streamer keeps this firmware, and every speaker with another build installs it by itself, one at a time; a playing speaker stops for its update and plays again from the next track, skip or seek. A single speaker can also be updated on its own page (Page on its tile).</p>
   </div>
  </div>
  <div class='cal-bar'><div id='fw-bar'></div></div>
@@ -293,7 +293,7 @@ select:disabled,input:disabled{opacity:.45}
  </div></div></div>
 </div>
 <div class='grid' id='list'><div class='panel empty'>Loading...</div></div>
-<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 7.1 play each channel on its own speaker only: with 5.1 the rear pair is silent, and with 7.1 the rear channels are not heard if there is no rear speaker. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> the subwoofer plays only below it, the stereo mix and the LFE channel alike (24 dB/octave; 120 Hz suits both); the other speakers play their full range. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/7.1 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Gateway.</div>
+<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 7.1 play each channel on its own speaker only: with 5.1 the rear pair is silent, and with 7.1 the rear channels are not heard if there is no rear speaker. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> the subwoofer plays only below it, the stereo mix and the LFE channel alike (24 dB/octave; 120 Hz suits both); the other speakers play their full range. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/7.1 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Streamer.</div>
 </div><script>
 function updatePlaybackRange(range){
  const min=Number(range.min), span=Number(range.max)-min;
@@ -392,10 +392,10 @@ function update(c,s,dup,common){
  const live=audible(s.playback,s.channel);
  b.textContent=wait?'Waits for a skip':live?'Playing':s.audio?'Silent':'Connected';b.className='badge '+(wait?'wait':(live?'on':''));
  const odd=common&&s.firmware!==common;
- /* With a firmware on the Gateway, its build is the reference. */
+ /* With a firmware on the Streamer, its build is the reference. */
  const fwState=s.fw_update,fwBad=fwState?fwState!=='current':odd;
  c.el.querySelector('.meta').textContent=(s.name||s.ip)+' · '+s.ip;
- const fw=c.el.querySelector('.fw');fw.textContent='Firmware '+(s.firmware||'?')+(FWS[fwState]||'');fw.className='fw'+(fwBad?' odd':'');fw.title=fwBad?'Another build than '+(fwState?'the Gateway holds':'the other speakers'):'';
+ const fw=c.el.querySelector('.fw');fw.textContent='Firmware '+(s.firmware||'?')+(FWS[fwState]||'');fw.className='fw'+(fwBad?' odd':'');fw.title=fwBad?'Another build than '+(fwState?'the Streamer holds':'the other speakers'):'';
  c.el.querySelector('.links').innerHTML="<a href='http://"+esc(s.ip)+"/' target='_blank'>Page</a><a href='http://"+esc(s.ip)+"/eq' target='_blank'>EQ</a>";
  /* The amplifier's alert: a line under the firmware, a red outline. */
  let al=c.el.querySelector('.amp-line');
@@ -421,9 +421,9 @@ function update(c,s,dup,common){
  const notes=[];
  if(have&&!s.multichannel)notes.push('This speaker was built without multichannel support: it ignores the role and plays the stereo mix.');
  if(dup)notes.push('Another speaker has the same role.');
- if(fwState==='failed')notes.push('Installing the firmware from the Gateway failed three times: update this speaker on its own page.');
+ if(fwState==='failed')notes.push('Installing the firmware from the Streamer failed three times: update this speaker on its own page.');
  else if(fwState==='halted')notes.push('The firmware update stopped at another speaker that did not come back with it (see Speaker firmware below).');
- else if(fwState==='manual')notes.push('This firmware is too old to update from the Gateway: install the new one once on its own page.');
+ else if(fwState==='manual')notes.push('This firmware is too old to update from the Streamer: install the new one once on its own page.');
  else if(!fwState&&odd)notes.push('Different firmware build from the other speakers ('+common+'): upload the speaker firmware below.');
  c.note.style.display=notes.length?'block':'none';c.note.textContent=notes.join(' ');
  c.el.classList.toggle('warn',notes.length>0);
@@ -467,7 +467,7 @@ function drawNp(){
   document.getElementById('np-src-name').textContent='USB sound card';
   document.getElementById('np-air').style.display='none';
   nf.textContent='44.1 kHz · '+(usbCard.out_bits||16)+' bit';
-  nt.textContent='A computer plays to the speakers through the Gateway\'s USB port, '+(usbCard.lead_ms||0)+' ms ahead. AirPlay, Music or Radio takes the speakers over.';
+  nt.textContent='A computer plays to the speakers through the Streamer\'s USB port, '+(usbCard.lead_ms||0)+' ms ahead. AirPlay, Music or Radio takes the speakers over.';
   return;
  }
  document.getElementById('np-kick').textContent='AirPlay';
@@ -475,7 +475,7 @@ function drawNp(){
  document.getElementById('np-src-name').textContent=air?'AirPlay':'';
  document.getElementById('np-air').style.display=airOn?'':'none';
  nf.textContent=npP?npT:air?'Connected':'Nothing plays';
- nt.textContent=npP?'An Apple device plays to the speakers. The buttons below go to it; Music or Radio takes the speakers over.':air?'An Apple device is connected and paused.':'Play music from the USB stick or a web radio station, or pick the Gateway as the speaker on an Apple device.';
+ nt.textContent=npP?'An Apple device plays to the speakers. The buttons below go to it; Music or Radio takes the speakers over.':air?'An Apple device is connected and paused.':'Play music from the USB stick or a web radio station, or pick the Streamer as the speaker on an Apple device.';
  const pp=document.querySelector('#np-air .a-ib.main'),on=!!(npP&&npP.playing);
  if(pp&&pp.dataset.on!==String(on)){pp.dataset.on=String(on);pp.innerHTML=on?NP_PAUSE:NP_PLAY;}
 }
@@ -489,7 +489,7 @@ async function airPoll(){
 document.querySelectorAll('#np-air [data-c]').forEach(b=>b.onclick=async()=>{
  const m=document.getElementById('np-air-msg');m.textContent='';
  try{const r=await fetch('/api/audio/remote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:b.dataset.c})});if(!r.ok)m.textContent=await r.text();}
- catch(e){m.textContent='The command did not reach the Gateway';}
+ catch(e){m.textContent='The command did not reach the Streamer';}
 });
 airPoll();
 function updateNow(list){
@@ -512,7 +512,7 @@ async function load(){
  const ranked=Object.keys(builds).sort((a,b)=>builds[b]-builds[a]);
  const common=ranked.length>1&&builds[ranked[0]]>builds[ranked[1]]?ranked[0]:null;
  updateRoom(d.speakers);updateNow(d.speakers);
- if(!d.speakers.length){list.innerHTML="<div class='panel empty'>No speaker connected.<br>Speakers find the Gateway by themselves on the same Wi-Fi.</div>";for(const k in cards)delete cards[k];return;}
+ if(!d.speakers.length){list.innerHTML="<div class='panel empty'>No speaker connected.<br>Speakers find the Streamer by themselves on the same Wi-Fi.</div>";for(const k in cards)delete cards[k];return;}
  const empty=list.querySelector('.empty');if(empty)empty.remove();
  /* Tiles never move once shown: moving a node closes an open dropdown and
   * makes the page jump. Speakers present at the first load come in role
@@ -542,10 +542,10 @@ function accBusy(id,busy,open){const b=document.getElementById(id);b.classList.t
 ['cal','fwbox'].forEach(id=>{const b=document.getElementById(id);let o=false;try{o=localStorage.getItem('acc_'+id)==='1';}catch(e){}accSet(b,o);
  b.querySelector('.acc-h').onclick=()=>{const n=!b.classList.contains('open');accSet(b,n);try{localStorage.setItem('acc_'+id,n?'1':'0');}catch(e){}};});
 function chipSet(id,cls,t){const c=document.getElementById(id);c.className='chip '+cls;c.textContent=t;}
-/* ---- Firmware: the Gateway's own and the speaker firmware it holds ---- */
+/* ---- Firmware: the Streamer's own and the speaker firmware it holds ---- */
 const FWS={pending:' · will update',updating:' · updating…',failed:' · update failed',halted:' · update stopped',manual:' · update by hand'};
 let fwUploading=false,fwWasBusy=false,fwGwRestart=false;
-/* The Gateway's running build, the speaker build it stores, whether every
+/* The Streamer's running build, the speaker build it stores, whether every
  * speaker runs that one, and the file chosen in each row: {f,kind,build}. */
 let fwGw=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={gateway:null,speaker:null};
 function mb(b){return (b/1048576).toFixed(2)+' MB';}
@@ -553,7 +553,7 @@ function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
  * project_name at +48, app_elf_sha256 at +144. The build is the id a
  * firmware reports (firmware_id.c, cut like gw_fw.c); the project name
- * (airplay-gateway_ or airplay-streamer_<version>, the Gateway's new name,
+ * (airplay-streamer_<version>, or airplay-gateway_ up to v4.5.122,
  * or airplay-speaker_<version>) says which. */
 async function fwInfoOf(f){
  try{const b=new Uint8Array(await f.slice(0,256).arrayBuffer());
@@ -564,15 +564,15 @@ async function fwInfoOf(f){
   const kind=/^airplay-(gateway|streamer)_/.test(pr)?'gateway':/^airplay-speaker_/.test(pr)?'speaker':null;
   return {kind,build:(v+' '+h).slice(0,23)};}catch(e){return {kind:null,build:null};}
 }
-const FWR={gateway:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Gateway firmware: choose it in the Gateway row'}};
+const FWR={gateway:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
 /* The chosen file of a row: whether it can go, and the line under the row. */
 function fwCheck(row){
  const x=fwSel[row];if(!x)return null;
  if(!x.kind)return {ok:false,t:'Not a firmware of this project.'};
  if(x.kind!==row)return {ok:false,t:'This is the '+FWR[row].other+'.'};
- if(row==='gateway'&&fwGw&&x.build===fwGw.slice(0,23))return {ok:false,same:true,t:x.build+' · this Gateway already runs it.'};
+ if(row==='gateway'&&fwGw&&x.build===fwGw.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
  if(row==='speaker'&&fwAllCurrent&&fwStored!==null&&x.build===fwStored)return {ok:false,same:true,t:x.build+' · every speaker already runs it.'};
- return {ok:true,t:x.build+(row==='gateway'?' · the Gateway restarts, the music stops for a moment.':' · the speakers install it one by one.')};
+ return {ok:true,t:x.build+(row==='gateway'?' · the Streamer restarts, the music stops for a moment.':' · the speakers install it one by one.')};
 }
 function fwButton(){
  ['gateway','speaker'].forEach(row=>{
@@ -589,12 +589,12 @@ function fwSpeakersSet(list){
   :"<span class='n'>No speaker connected</span><span></span>";
  fwButton();
 }
-function fwGwSet(b){fwGw=b||null;document.getElementById('fw-gw').textContent=fwGw||'?';document.getElementById('gw-fw').textContent='Gateway fw '+(fwGw||'?');fwButton();}
+function fwGwSet(b){fwGw=b||null;document.getElementById('fw-gw').textContent=fwGw||'?';document.getElementById('gw-fw').textContent='Streamer fw '+(fwGw||'?');fwButton();}
 async function fwLoad(){
  if(fwUploading||fwGwRestart)return;
  let d;try{const r=await fetch('/api/speakers/firmware',{cache:'no-store'});d=await r.json();}catch(e){return;}
  const msg=document.getElementById('fw-msg');msg.className='cal-msg';
- document.getElementById('fw-sp-h').textContent=d.stored?'the Gateway holds '+d.build+' ('+mb(d.size)+')':'the Gateway holds no speaker firmware yet ('+mb(d.capacity)+' fit)';
+ document.getElementById('fw-sp-h').textContent=d.stored?'the Streamer holds '+d.build+' ('+mb(d.size)+')':'the Streamer holds no speaker firmware yet ('+mb(d.capacity)+' fit)';
  fwStored=d.stored?d.build:null;fwButton();
  let t='';
  if(d.updating)t='Installing on '+d.updating.name+' ('+d.updating.ip+') for '+d.updating.seconds+' s…';
@@ -615,12 +615,12 @@ function fwSend(url,f,what){return new Promise(res=>{
  x.onload=()=>res({status:x.status,text:x.responseText});
  x.onerror=()=>res({status:0,text:''});
  x.setRequestHeader('Content-Type','application/octet-stream');x.send(f);});}
-/* After its own update the Gateway restarts: the page comes back with it. */
+/* After its own update the Streamer restarts: the page comes back with it. */
 function fwWaitGateway(){
  const t0=Date.now(),msg=document.getElementById('fw-msg');
  const tick=async()=>{
   try{const r=await fetch('/api/system/info',{cache:'no-store'});const d=await r.json();if(d.success&&Date.now()-t0>4000){location.reload();return;}}catch(e){}
-  if(Date.now()-t0>120000){msg.className='cal-msg err';msg.textContent='The Gateway has not come back in 2 minutes: reload the page.';return;}
+  if(Date.now()-t0>120000){msg.className='cal-msg err';msg.textContent='The Streamer has not come back in 2 minutes: reload the page.';return;}
   setTimeout(tick,2000);};
  setTimeout(tick,3000);
 }
@@ -639,15 +639,15 @@ document.getElementById('fw-sp-up').onclick=async()=>{
 };
 document.getElementById('fw-gw-up').onclick=async()=>{
  const c=fwCheck('gateway');if(!c||!c.ok)return;const x=fwSel.gateway,msg=document.getElementById('fw-msg');
- fwUploading=true;fwButton();accBusy('fwbox',true,false);msg.className='cal-msg';msg.textContent='Uploading the Gateway firmware '+x.f.name+'…';
- const r=await fwSend('/api/ota/update',x.f,'Gateway');
- if(r.status!==200){fwDone();msg.className='cal-msg err';msg.textContent='Gateway update failed: '+((r.text||'').trim()||('HTTP '+r.status))+'. It keeps running its firmware.';chipSet('fw-chip','c-bad','Gateway update failed');return;}
+ fwUploading=true;fwButton();accBusy('fwbox',true,false);msg.className='cal-msg';msg.textContent='Uploading the Streamer firmware '+x.f.name+'…';
+ const r=await fwSend('/api/ota/update',x.f,'Streamer');
+ if(r.status!==200){fwDone();msg.className='cal-msg err';msg.textContent='Streamer update failed: '+((r.text||'').trim()||('HTTP '+r.status))+'. It keeps running its firmware.';chipSet('fw-chip','c-bad','Streamer update failed');return;}
  fwUploading=false;fwGwRestart=true;fwButton();document.getElementById('fw-bar').style.width='100%';
- chipSet('fw-chip','c-rt','Gateway restarting…');
- msg.textContent='The Gateway installed '+x.build+' and restarts; this page reloads when it is back.';
+ chipSet('fw-chip','c-rt','Streamer restarting…');
+ msg.textContent='The Streamer installed '+x.build+' and restarts; this page reloads when it is back.';
  fwWaitGateway();
 };
-/* /#fw (the Gateway's settings page links here) opens this panel. */
+/* /#fw (the Streamer's settings page links here) opens this panel. */
 if(location.hash==='#fw'){accSet(document.getElementById('fwbox'),true);document.getElementById('fwbox').scrollIntoView();}
 /* ---- Room calibration ---- */
 let calTimer=null,calStream=false,calWasBusy=false;
@@ -661,7 +661,7 @@ function calRender(c){
  box.style.display='';
  const busy=c.state==='busy';
  const msg=document.getElementById('cal-msg');
- msg.textContent=(c.message||'')+(c.sender_stopped&&!busy?' The Apple TV was disconnected: pick the Gateway again as its audio output.':'')||(c.stream_active?'The Apple TV is connected: Calibrate disconnects it for the measurement.':'');
+ msg.textContent=(c.message||'')+(c.sender_stopped&&!busy?' The Apple TV was disconnected: pick the Streamer again as its audio output.':'')||(c.stream_active?'The Apple TV is connected: Calibrate disconnects it for the measurement.':'');
  msg.className='cal-msg'+(c.state==='failed'?' err':'');
  document.getElementById('cal-bar').style.width=busy?(c.steps?Math.max(5,100*(c.step-0.5)/c.steps):5)+'%':(c.state==='done'&&!c.mic_test?'100%':'0');
  const chip=document.getElementById('cal-chip');
@@ -719,7 +719,7 @@ document.getElementById('cal-tlset').onclick=async()=>{
 };
 document.getElementById('cal-toggle').onclick=()=>{calSetHidden(!calHidden);calLoad();};
 document.getElementById('cal-start').onclick=()=>{
- if(calStream&&!confirm('The Apple TV is connected to the Gateway. The calibration disconnects it for about a minute; afterwards pick the Gateway again as its audio output. Continue?'))return;
+ if(calStream&&!confirm('The Apple TV is connected to the Streamer. The calibration disconnects it for about a minute; afterwards pick the Streamer again as its audio output. Continue?'))return;
  calPost('start');
 };
 document.getElementById('cal-apply').onclick=()=>calPost('apply');
