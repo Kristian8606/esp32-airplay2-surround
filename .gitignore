@@ -8,7 +8,6 @@ sdkconfig
 sdkconfig.*
 !sdkconfig.defaults
 !sdkconfig.defaults.*
-!sdkconfig.rename
 
 # macOS metadata
 .DS_Store

@@ -86,10 +86,10 @@ endif()
 
 # Embed the matching C6 application for the P4's ESP-Hosted transport.
 if(CONFIG_ESP_HOSTED_HOST)
-    file(GLOB strm_c6_fw "${CMAKE_CURRENT_LIST_DIR}/../coprocessor/c6/prebuilt/airplay-gw-c6_v*.bin")
+    file(GLOB strm_c6_fw "${CMAKE_CURRENT_LIST_DIR}/../coprocessor/c6/prebuilt/airplay-streamer-c6_v*.bin")
     list(LENGTH strm_c6_fw strm_c6_fw_count)
     if(NOT strm_c6_fw_count EQUAL 1)
-        message(FATAL_ERROR "coprocessor/c6/prebuilt/ must hold exactly one airplay-gw-c6_v*.bin")
+        message(FATAL_ERROR "coprocessor/c6/prebuilt/ must hold exactly one airplay-streamer-c6_v*.bin")
     endif()
     target_add_binary_data(${COMPONENT_LIB} "${strm_c6_fw}" BINARY RENAME_TO strm_c6_fw_bin)
 endif()

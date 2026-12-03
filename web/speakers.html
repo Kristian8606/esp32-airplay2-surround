@@ -249,7 +249,7 @@ select:disabled,input:disabled{opacity:.45}
 .fwc-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
 </style></head><body><div class='wrap'>
 <div class='header'>
- <div><div class='kick'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4'/></svg>AirPlay Streamer <a href='/settings'>&#9881;&#xFE0E; Settings</a></div><h1><b>Surround</b> Speakers</h1><div class='bar'></div><p>Role, level and delay of every speaker.</p><p id='gw-fw' style='margin-top:4px;font-size:11px'></p></div>
+ <div><div class='kick'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4'/></svg>AirPlay Streamer <a href='/settings'>&#9881;&#xFE0E; Settings</a></div><h1><b>Surround</b> Speakers</h1><div class='bar'></div><p>Role, level and delay of every speaker.</p><p id='strm-fw' style='margin-top:4px;font-size:11px'></p></div>
  <div class='now'><div class='stat'><label>Now playing</label><span id='now-fmt'>&mdash;</span></div><div class='stat'><label>Speakers</label><span id='now-count'>&mdash;</span></div><div class='pal' role='group' aria-label='Colours'><button type='button' data-p='violet'>Violet</button><button type='button' data-p='warm'>Warm</button></div><script>(function(){var r=document.documentElement,b=document.querySelectorAll('.pal button');function set(p){if(p!=='violet')r.dataset.palette='warm';else delete r.dataset.palette;b.forEach(function(x){var on=x.dataset.p===(p==='violet'?'violet':'warm');x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})}var p=null;try{p=localStorage.getItem('palette')}catch(e){}set(p);b.forEach(function(x){x.onclick=function(){try{localStorage.setItem('palette',x.dataset.p)}catch(e){}set(x.dataset.p)}})})()</script></div>
 </div>
 <div class='top'>
@@ -276,9 +276,9 @@ select:disabled,input:disabled{opacity:.45}
  <div class='acc-b'><div class='acc-in'><div class='acc-p'>
  <div class='fwc'>
   <div class='fwc-sec'>
-   <div class='fwc-hd'><div><div class='fwc-t'>Streamer</div><div class='v' id='fw-gw'>&hellip;</div></div>
-    <div class='cal-btns'><input type='file' id='fw-gw-file' accept='.bin' hidden><button class='btn sec' id='fw-gw-pick'>Choose .bin</button><button class='btn' id='fw-gw-up' disabled>Update Streamer</button></div></div>
-   <div class='fwc-fn' id='fw-gw-fn'></div>
+   <div class='fwc-hd'><div><div class='fwc-t'>Streamer</div><div class='v' id='fw-strm'>&hellip;</div></div>
+    <div class='cal-btns'><input type='file' id='fw-strm-file' accept='.bin' hidden><button class='btn sec' id='fw-strm-pick'>Choose .bin</button><button class='btn' id='fw-strm-up' disabled>Update Streamer</button></div></div>
+   <div class='fwc-fn' id='fw-strm-fn'></div>
   </div>
   <div class='fwc-sec'>
    <div class='fwc-hd'><div><div class='fwc-t'>Speakers</div><div class='v' id='fw-sp-h'>&hellip;</div></div>
@@ -449,7 +449,7 @@ function updateRoom(list){
  * AirPlay (what the speakers play, and the sender's remote) or nothing. */
 let npP=null,npT='—',airOn=false,airCover='',usbCard=null;
 /* player.js: the USB sound card, when the computer plays to the speakers. */
-window.addEventListener('gw-usbcard',ev=>{usbCard=ev.detail;drawNp();});
+window.addEventListener('strm-usbcard',ev=>{usbCard=ev.detail;drawNp();});
 const airCoverImg=document.getElementById('np-air-cover');
 airCoverImg.addEventListener('load',()=>{airCoverImg.hidden=!airCoverImg.getAttribute('src');});
 airCoverImg.addEventListener('error',()=>{airCoverImg.hidden=true;});
@@ -503,7 +503,7 @@ function updateNow(list){
 }
 async function load(){
  let d;try{const r=await fetch('/api/speakers',{cache:'no-store'});d=await r.json();}catch(e){return;}
- window.dispatchEvent(new CustomEvent('gw-speakers',{detail:d.speakers||[]})); /* player.js: no fetch of its own */
+ window.dispatchEvent(new CustomEvent('strm-speakers',{detail:d.speakers||[]})); /* player.js: no fetch of its own */
  fwSpeakersSet(d.speakers);
  const list=document.getElementById('list'),seen={},count={};
  d.speakers.forEach(s=>{if(s.channel!==undefined&&s.channel>=0)count[s.channel]=(count[s.channel]||0)+1;});
@@ -547,30 +547,29 @@ const FWS={pending:' · will update',updating:' · updating…',failed:' · upda
 let fwUploading=false,fwWasBusy=false,fwGwRestart=false;
 /* The Streamer's running build, the speaker build it stores, whether every
  * speaker runs that one, and the file chosen in each row: {f,kind,build}. */
-let fwGw=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
+let fwStrm=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
 function mb(b){return (b/1048576).toFixed(2)+' MB';}
 function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
  * project_name at +48, app_elf_sha256 at +144. The build is the id a
  * firmware reports (firmware_id.c, cut like strm_fw.c); the project name
- * (airplay-streamer_<version>, or airplay-gateway_ up to v4.5.122,
- * or airplay-speaker_<version>) says which. */
+ * (airplay-streamer_<version> or airplay-speaker_<version>) says which. */
 async function fwInfoOf(f){
  try{const b=new Uint8Array(await f.slice(0,256).arrayBuffer());
   if(b.length<256||b[0]!==0xE9||new DataView(b.buffer).getUint32(32,true)!==0xABCD5432)return {kind:null,build:null};
   const str=(o,n)=>{let t='';for(let i=o;i<o+n&&b[i];i++)t+=String.fromCharCode(b[i]);return t;};
   const v=str(48,32),pr=str(80,32);
   const h=Array.from(b.slice(176,180),x=>x.toString(16).padStart(2,'0')).join('');
-  const kind=/^airplay-(gateway|streamer)_/.test(pr)?'streamer':/^airplay-speaker_/.test(pr)?'speaker':null;
+  const kind=/^airplay-streamer_/.test(pr)?'streamer':/^airplay-speaker_/.test(pr)?'speaker':null;
   return {kind,build:(v+' '+h).slice(0,23)};}catch(e){return {kind:null,build:null};}
 }
-const FWR={streamer:{id:'gw',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
+const FWR={streamer:{id:'strm',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
 /* The chosen file of a row: whether it can go, and the line under the row. */
 function fwCheck(row){
  const x=fwSel[row];if(!x)return null;
  if(!x.kind)return {ok:false,t:'Not a firmware of this project.'};
  if(x.kind!==row)return {ok:false,t:'This is the '+FWR[row].other+'.'};
- if(row==='streamer'&&fwGw&&x.build===fwGw.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
+ if(row==='streamer'&&fwStrm&&x.build===fwStrm.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
  if(row==='speaker'&&fwAllCurrent&&fwStored!==null&&x.build===fwStored)return {ok:false,same:true,t:x.build+' · every speaker already runs it.'};
  return {ok:true,t:x.build+(row==='streamer'?' · the Streamer restarts, the music stops for a moment.':' · the speakers install it one by one.')};
 }
@@ -589,7 +588,7 @@ function fwSpeakersSet(list){
   :"<span class='n'>No speaker connected</span><span></span>";
  fwButton();
 }
-function fwGwSet(b){fwGw=b||null;document.getElementById('fw-gw').textContent=fwGw||'?';document.getElementById('gw-fw').textContent='Streamer fw '+(fwGw||'?');fwButton();}
+function fwGwSet(b){fwStrm=b||null;document.getElementById('fw-strm').textContent=fwStrm||'?';document.getElementById('strm-fw').textContent='Streamer fw '+(fwStrm||'?');fwButton();}
 async function fwLoad(){
  if(fwUploading||fwGwRestart)return;
  let d;try{const r=await fetch('/api/speakers/firmware',{cache:'no-store'});d=await r.json();}catch(e){return;}
@@ -616,7 +615,7 @@ function fwSend(url,f,what){return new Promise(res=>{
  x.onerror=()=>res({status:0,text:''});
  x.setRequestHeader('Content-Type','application/octet-stream');x.send(f);});}
 /* After its own update the Streamer restarts: the page comes back with it. */
-function fwWaitGateway(){
+function fwWaitStreamer(){
  const t0=Date.now(),msg=document.getElementById('fw-msg');
  const tick=async()=>{
   try{const r=await fetch('/api/system/info',{cache:'no-store'});const d=await r.json();if(d.success&&Date.now()-t0>4000){location.reload();return;}}catch(e){}
@@ -637,7 +636,7 @@ document.getElementById('fw-sp-up').onclick=async()=>{
  msg.textContent='Stored '+d.build+'. Speakers with another build update one by one now.';
  fwSel.speaker=null;document.getElementById('fw-sp-file').value='';fwButton();setTimeout(fwLoad,1500);load();
 };
-document.getElementById('fw-gw-up').onclick=async()=>{
+document.getElementById('fw-strm-up').onclick=async()=>{
  const c=fwCheck('streamer');if(!c||!c.ok)return;const x=fwSel.streamer,msg=document.getElementById('fw-msg');
  fwUploading=true;fwButton();accBusy('fwbox',true,false);msg.className='cal-msg';msg.textContent='Uploading the Streamer firmware '+x.f.name+'…';
  const r=await fwSend('/api/ota/update',x.f,'Streamer');
@@ -645,7 +644,7 @@ document.getElementById('fw-gw-up').onclick=async()=>{
  fwUploading=false;fwGwRestart=true;fwButton();document.getElementById('fw-bar').style.width='100%';
  chipSet('fw-chip','c-rt','Streamer restarting…');
  msg.textContent='The Streamer installed '+x.build+' and restarts; this page reloads when it is back.';
- fwWaitGateway();
+ fwWaitStreamer();
 };
 /* /#fw (the Streamer's settings page links here) opens this panel. */
 if(location.hash==='#fw'){accSet(document.getElementById('fwbox'),true);document.getElementById('fwbox').scrollIntoView();}

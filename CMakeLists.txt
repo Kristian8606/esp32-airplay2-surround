@@ -42,9 +42,6 @@ endif()
 
 # The project name is also the generated .bin basename:
 # build/airplay-streamer_vX.Y.Z.bin, never to be confused with a speaker's.
-# Until v4.5.122 it was airplay-gateway_; OTA takes either name as the same
-# firmware (components/ota), so a Streamer on v4.5.122 or later updates
-# from one to the other and back.
 project("airplay-streamer_${AIRPLAY_PROJECT_VERSION}")
 
 # 16 MB flash with the 8 MB partition table: a warning (see the file).

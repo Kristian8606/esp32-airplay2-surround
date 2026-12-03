@@ -825,24 +825,24 @@ static void link_task(void *arg) {
       vTaskDelay(pdMS_TO_TICKS(100));
       continue;
     }
-    struct sockaddr_in gw;
-    if (!find_streamer(&gw)) {
+    struct sockaddr_in strm;
+    if (!find_streamer(&strm)) {
       AP_LOGI(TAG, "no Streamer found (%s.%s); retrying", SURROUND_MDNS_SERVICE,
               SURROUND_MDNS_PROTO);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
       continue;
     }
     char ip[16];
-    inet_ntoa_r(gw.sin_addr, ip, sizeof(ip));
+    inet_ntoa_r(strm.sin_addr, ip, sizeof(ip));
     const int fd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
     if (fd < 0) {
       ESP_LOGE(TAG, "socket errno=%d", errno);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
       continue;
     }
-    if (connect(fd, (struct sockaddr *)&gw, sizeof(gw)) != 0) {
+    if (connect(fd, (struct sockaddr *)&strm, sizeof(strm)) != 0) {
       AP_LOGW(TAG, "connect to Streamer %s:%u failed errno=%d", ip,
-              (unsigned)ntohs(gw.sin_port), errno);
+              (unsigned)ntohs(strm.sin_port), errno);
       close(fd);
       vTaskDelay(pdMS_TO_TICKS(SPK_LINK_RETRY_MS));
       continue;
@@ -857,8 +857,8 @@ static void link_task(void *arg) {
     (void)setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tx_tv, sizeof(tx_tv));
 
     ESP_LOGI(TAG, "connected to Streamer %s:%u", ip,
-             (unsigned)ntohs(gw.sin_port));
-    s_streamer_ip = gw.sin_addr.s_addr;
+             (unsigned)ntohs(strm.sin_port));
+    s_streamer_ip = strm.sin_addr.s_addr;
     s_idle = false;
     s_link_fd = fd;
     if (s_suspend) shutdown(fd, SHUT_RDWR); /* raced with spk_link_suspend() */

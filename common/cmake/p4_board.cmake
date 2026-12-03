@@ -33,26 +33,10 @@ endfunction()
 
 if(EXISTS "${p4_board_sdkconfig}")
     file(READ "${p4_board_sdkconfig}" p4_board_old)
-    # Option names up to v4.5.123, when the Streamer was the Gateway: ESP-IDF
-    # renames them (components/airplay_options/sdkconfig.rename), but only
-    # after this reads sdkconfig, so the names are moved here first.
-    set(p4_board_moved "${p4_board_old}")
-    foreach(pair "CONFIG_AIRPLAY_GW_|CONFIG_AIRPLAY_STREAMER_"
-                 "CONFIG_AIRPLAY_ROLE_GATEWAY|CONFIG_AIRPLAY_ROLE_STREAMER"
-                 "CONFIG_AIRPLAY_SURROUND_GATEWAY_HOST|CONFIG_AIRPLAY_SURROUND_STREAMER_HOST"
-                 "CONFIG_GATEWAY_|CONFIG_STREAMER_")
-        string(REPLACE "|" ";" pair "${pair}")
-        list(GET pair 0 from)
-        list(GET pair 1 to)
-        string(REPLACE "${from}" "${to}" p4_board_moved "${p4_board_moved}")
-    endforeach()
-    if(p4_board_moved MATCHES "\nCONFIG_IDF_TARGET=\"esp32p4\"" AND
-       p4_board_moved MATCHES "\nCONFIG_AIRPLAY_ROLE_STREAMER=y")
-        set(p4_board_new "${p4_board_moved}")
+    if(p4_board_old MATCHES "\nCONFIG_IDF_TARGET=\"esp32p4\"" AND
+       p4_board_old MATCHES "\nCONFIG_AIRPLAY_ROLE_STREAMER=y")
+        set(p4_board_new "${p4_board_old}")
         set(p4_board_what "")
-        if(NOT p4_board_moved STREQUAL p4_board_old)
-            list(APPEND p4_board_what "option names of the Streamer (were Gateway)")
-        endif()
 
         if(p4_board_new MATCHES "\nCONFIG_AIRPLAY_P4_REV_V3=y")
             if(p4_board_new MATCHES "\nCONFIG_ESP32P4_SELECTS_REV_LESS_V3=y")

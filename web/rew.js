@@ -210,7 +210,7 @@ function buildWin(){
  ov=document.createElement('div');ov.className='rew-ov';ov.hidden=true;
  ov.innerHTML="<div class='rew-dlg' role='dialog' aria-modal='true' aria-labelledby='rew-t'>"+
   "<div class='rew-h'><h2 id='rew-t'>Set up with REW</h2><button type='button' class='rew-x' aria-label='Close'>&times;</button></div>"+
-  "<p class='rew-hint'>In REW: output <b>AirPlay to <span class='rew-gw'></span></b>. Channel L or R (L+R plays 6 dB louder and clips from about -6 dBFS). No timing reference is needed. Only the speaker you click plays; the others stay silent. <b>Start with the volume low</b>: REW and the phone's volume set the level here, not the Streamer's Test level.</p>"+
+  "<p class='rew-hint'>In REW: output <b>AirPlay to <span class='rew-strm'></span></b>. Channel L or R (L+R plays 6 dB louder and clips from about -6 dBFS). No timing reference is needed. Only the speaker you click plays; the others stay silent. <b>Start with the volume low</b>: REW and the phone's volume set the level here, not the Streamer's Test level.</p>"+
   "<div class='rew-warn rew-mc' hidden>A 5.1 or 7.1 stream is playing: the marked speaker plays its own channel, not L+R. Play stereo from REW.</div>"+
   "<div class='rew-warn rew-clip' hidden></div>"+
   "<div class='room rew-room'><div class='floor'></div><div class='ring'></div><div class='screen'></div><div class='seat' title='You'>"+SEAT+"</div></div>"+
@@ -247,8 +247,8 @@ function buildWin(){
  ov.querySelector('.rew-to').onchange=()=>drawImport();
  ov.querySelector('.rew-apply').onclick=()=>applyImport('apply');
  ov.querySelector('.rew-save').onclick=()=>applyImport('both');
- fetch('/api/system/info').then(r=>r.json()).then(d=>{gwName=(d.info&&d.info.device_name)||gwName;ov.querySelector('.rew-gw').textContent=gwName;}).catch(()=>{});
- ov.querySelector('.rew-gw').textContent=gwName;
+ fetch('/api/system/info').then(r=>r.json()).then(d=>{gwName=(d.info&&d.info.device_name)||gwName;ov.querySelector('.rew-strm').textContent=gwName;}).catch(()=>{});
+ ov.querySelector('.rew-strm').textContent=gwName;
 }
 function select(mac){
  if(busy)return;
@@ -370,7 +370,7 @@ function closeWin(){if(ov)ov.hidden=true;poll();}
 if(page){
  opens.forEach(b=>{b.onclick=openWin;b.hidden=false;});
  document.querySelectorAll('.rew-only').forEach(e=>e.hidden=false);
- window.addEventListener('gw-speakers',ev=>{speakers=ev.detail||[];if(ov&&!ov.hidden)drawWin();});
+ window.addEventListener('strm-speakers',ev=>{speakers=ev.detail||[];if(ov&&!ov.hidden)drawWin();});
 }
 get();poll();
 })();

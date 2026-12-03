@@ -311,8 +311,7 @@ page as well, or the bass is cut twice.
 
 #### Streamer: ESP32-S3 or ESP32-P4
 
-The Streamer (called the Gateway before v4.5.123) runs the same firmware
-on both, built for its chip. A **P4 Streamer supports the most
+The Streamer runs the same firmware on both, built for its chip. A **P4 Streamer supports the most
 features**; an S3 Streamer does everything the speakers need, with the
 limits below. The speakers are always ESP32-S3.
 

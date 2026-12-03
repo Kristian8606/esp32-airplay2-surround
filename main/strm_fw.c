@@ -18,7 +18,7 @@
 static const char *TAG = "strm_fw";
 
 #define STRM_FW_PARTITION   "storage"
-#define STRM_FW_NVS_NS      "gw_fw"
+#define STRM_FW_NVS_NS      "strm_fw"
 #define STRM_FW_NVS_KEY     "image"
 #define STRM_FW_NVS_HALT    "halt" /* name of the speaker that stopped it */
 #define STRM_FW_NVS_MAGIC   0x47574657U /* "GWFW" */
@@ -162,9 +162,7 @@ static bool image_id(const uint8_t *head, size_t len, char *id, size_t id_len,
   d.project_name[sizeof(d.project_name) - 1] = '\0';
   d.version[sizeof(d.version) - 1] = '\0';
   if (strncmp(d.project_name, STRM_FW_PROJECT, strlen(STRM_FW_PROJECT)) != 0) {
-    /* airplay-gateway_ is the Streamer's name up to v4.5.122 */
-    *why = strncmp(d.project_name, "airplay-gateway_", 16) == 0 ||
-                   strncmp(d.project_name, "airplay-streamer_", 17) == 0
+    *why = strncmp(d.project_name, "airplay-streamer_", 17) == 0
                ? "This is the Streamer firmware: choose it in the Streamer row of the Firmware panel"
                : "Not a speaker firmware (airplay-speaker_*.bin)";
     return false;

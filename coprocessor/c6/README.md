@@ -2,7 +2,7 @@
 
 Firmware of the ESP32-C6 next to an ESP32-P4 Streamer (FireBeetle 2 ESP32-P4):
 the Wi-Fi radio, as the standard [ESP-Hosted](https://github.com/espressif/esp-hosted-mcu)
-co-processor over SDIO. Project name `airplay-gw-c6`, version in `VERSION`.
+co-processor over SDIO. Project name `airplay-streamer-c6`, version in `VERSION`.
 
 On top of that it keeps the time for the Streamer: a pulse on the WAKEUP line
 every 125 ms, the AP's TSF at each edge and receive timestamps of PTP packets,

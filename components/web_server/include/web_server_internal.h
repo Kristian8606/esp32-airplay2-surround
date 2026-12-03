@@ -43,8 +43,7 @@ esp_err_t web_audio_resume(httpd_req_t *req, const char *what);
 
 /* ---- Implemented by each firmware ---- */
 
-/* "streamer" or "speaker", for the page (/api/system/info); the pages also
- * take "gateway", the Streamer's role up to v4.5.123. */
+/* "streamer" or "speaker", for the page (/api/system/info). */
 const char *web_role_name(void);
 /* Its own pages and APIs. */
 void web_role_register(httpd_handle_t server);

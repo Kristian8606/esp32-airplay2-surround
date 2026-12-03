@@ -13,7 +13,7 @@ if(NOT C6_FW_VERSION MATCHES "^v[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-z]+)*$")
     message(FATAL_ERROR "Invalid VERSION '${C6_FW_VERSION}'. Expected e.g. v0.1.0")
 endif()
 
-# esp_app_desc_t: project name "airplay-gw-c6" and this version.
+# esp_app_desc_t: project name "airplay-streamer-c6" and this version.
 set(PROJECT_VER "${C6_FW_VERSION}")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(airplay-gw-c6)
+project(airplay-streamer-c6)

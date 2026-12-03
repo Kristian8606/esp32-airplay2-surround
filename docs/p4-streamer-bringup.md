@@ -111,7 +111,7 @@ retries `apple_clock_start()` for up to 10 s.
 
 The speakers play by the access point's beacon timer, so the Streamer needs
 TSF samples. On the P4 they come from **this project's firmware on the C6**
-(`coprocessor/c6/`, project `airplay-gw-c6`), which is ESP-Hosted's standard
+(`coprocessor/c6/`, project `airplay-streamer-c6`), which is ESP-Hosted's standard
 co-processor plus four small parts.
 
 ### On the C6

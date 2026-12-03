@@ -29,7 +29,7 @@ extern const uint8_t strm_c6_fw_end_sym[] asm("_binary_strm_c6_fw_bin_end");
  * lost link. The Streamer restarts first, cleanly, and resets the C6 again as
  * ESP-Hosted starts. */
 #define RESTART_DELAY_MS 300
-#define NVS_NS "gw_c6"
+#define NVS_NS "strm_c6"
 
 static SemaphoreHandle_t s_lock;
 static strm_c6_fw_status_t s_st;

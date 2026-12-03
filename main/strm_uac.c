@@ -25,7 +25,7 @@ bool usbd_edpt_busy(uint8_t rhport, uint8_t ep_addr);
 
 static const char *TAG = "strm_uac";
 
-#define UAC_NVS_NS  "gw_usb"
+#define UAC_NVS_NS  "strm_usb"
 #define UAC_NVS_KEY "port"
 
 #define UAC_TASK_STACK    4096

@@ -40,7 +40,7 @@ cd ~/esp32-airplay2-surround
 
 | Folder | Builds | Firmware file |
 |---|---|---|
-| the repository folder | the **Streamer** (ESP32-S3 or ESP32-P4) | `build/airplay-streamer_<version>.bin` (`airplay-gateway_` up to v4.5.122) |
+| the repository folder | the **Streamer** (ESP32-S3 or ESP32-P4) | `build/airplay-streamer_<version>.bin` |
 | `speaker/` | the **speakers** | `speaker/build/airplay-speaker_<version>.bin` |
 
 | Code | Where |
@@ -56,12 +56,6 @@ or `sdkconfig.defaults.esp32p4` for the chip. Each is an ordinary ESP-IDF
 project: go into its folder and run `idf.py` as usual. The speaker is its
 own project with its own `build/` and settings: it is always built for the
 ESP32-S3, whatever chip the Streamer was set to. No `set-target` is needed.
-
-An `sdkconfig` from before v4.5.124 has the old option names (`GATEWAY`,
-`AIRPLAY_GW_` …, when the Streamer was the Gateway). The next build renames
-them and keeps every value (`components/airplay_options/sdkconfig.rename`);
-ESP-IDF lists the old names once more at the end of `sdkconfig`, under
-*Deprecated options for backward compatibility*.
 The ESP32-C6
 firmware of the P4 board is in `coprocessor/c6/`; the Streamer carries a
 built copy and installs it on the C6 by itself.
@@ -224,10 +218,7 @@ Both are in the **Firmware** panel of the Streamer's speakers page
 - **Streamer:** row **Streamer** → **Choose .bin** →
   `build/airplay-streamer_<version>.bin` → **Update Streamer**. The Streamer
   restarts, which stops the music for a moment, and the page reloads when it
-  is back. Up to v4.5.122 the file was `airplay-gateway_<version>.bin` (the
-  Streamer was called the Gateway). A Streamer on v4.5.122 or later takes
-  either name; **an older one refuses `airplay-streamer_`**: install
-  `airplay-gateway_v4.5.122.bin` on it first, or flash it over USB.
+  is back.
 - **Speakers, all at once:** row **Speakers** → **Choose .bin** →
   `speaker/build/airplay-speaker_<version>.bin` → **Update speakers**. The Streamer
   keeps it in its otherwise unused `storage` partition (1.9 MB, 3 MB with

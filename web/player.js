@@ -568,7 +568,7 @@ function drawGets(d) {
 }
 function render(d) {
   /* The USB sound card's state for the Now playing card (speakers.html). */
-  window.dispatchEvent(new CustomEvent('gw-usbcard', { detail: (d.usb && d.usb.card) || null }));
+  window.dispatchEvent(new CustomEvent('strm-usbcard', { detail: (d.usb && d.usb.card) || null }));
   if (Array.isArray(d.queue)) { qCache = d.queue; qGen = d.queue_gen ?? -1; } else d.queue = qCache;
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'paused', 'finishing', 'stopping'].includes(d.state);
@@ -640,7 +640,7 @@ async function loadSpeakers() {
   try { const s = await fetchJ('/api/speakers'); speakers = (s && s.speakers) || []; } catch (e) {}
 }
 let spkFed = false;
-window.addEventListener('gw-speakers', e => { spkFed = true; speakers = e.detail || []; });
+window.addEventListener('strm-speakers', e => { spkFed = true; speakers = e.detail || []; });
 async function poll(ms) {
   clearTimeout(pollT);
   pollT = setTimeout(async () => {
