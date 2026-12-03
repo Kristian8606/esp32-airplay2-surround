@@ -32,6 +32,33 @@ const css = `
 .p-path button.cur{background:var(--panel2);border-color:transparent;color:var(--muted);cursor:default}
 .p-path .p-back{background:#fff;color:#000;border-color:#fff;font-weight:600;padding:8px 18px}
 .p-path .p-back:hover{background:#dcdcdc}
+.p-path.p-nav{display:block}
+.p-lib{display:flex;gap:14px;flex:1;min-height:0}
+.p-pane{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.p-pane .p-list{flex:1;min-height:0}
+@media(min-width:900px){.p-sheet.r-sheet{width:min(940px,94vw)}}
+.p-tree{display:none;flex:none;width:240px;overflow-y:auto;border-right:1px solid var(--line);padding:6px 10px 6px 0;margin-top:12px;font-size:14px}
+.p-tree.show{display:block}
+.p-tree.pop{width:auto;border:1px solid var(--line2);border-radius:12px;background:var(--panel2);padding:6px;margin-top:10px;max-height:45vh}
+.p-tn{display:flex;align-items:center;gap:4px;border-radius:8px;min-height:34px;color:var(--muted)}
+.p-tn .ar{flex:none;width:26px;height:30px;display:flex;align-items:center;justify-content:center;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:0;font-family:inherit}
+.p-tn .ar:hover{color:var(--text)}
+.p-tn .tn{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:inherit;font-size:14px;padding:6px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:6px}
+.p-tn .tn:hover{background:rgba(255,255,255,.06)}
+.p-tn.path{color:var(--text)}
+.p-tn.here{background:var(--accent-soft,rgba(139,92,255,.16));color:var(--accent-2,#c4b2ff)}
+.p-tn.here .tn{font-weight:600}
+.p-tn .wait{color:var(--muted);font-size:12px;padding-left:6px}
+.p-path .p-crumbs .p-treebtn{border:1px solid var(--line2);color:var(--text);font-size:15px;padding:3px 9px;margin-right:6px}
+
+.p-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-top:10px;font-size:13px;color:var(--muted)}
+.p-path .p-crumbs button{background:none;border:0;border-radius:6px;color:var(--muted);font-size:13px;padding:4px 6px;min-height:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-path .p-crumbs button:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.p-path .p-crumbs button.cur{color:var(--text);font-weight:600;cursor:default;background:none}
+.p-title h3{font-size:26px;font-weight:700;line-height:1.15;margin:4px 0 2px;color:var(--text);overflow-wrap:anywhere}
+.p-title .p-sub{font-size:12px;color:var(--muted)}
+.p-row.came{border-color:var(--accent,#8b5cff)}
+.r-msg .p-retry{margin-left:8px;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer}
 .p-list{overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
 .p-row{display:flex;align-items:center;gap:12px;background:#0a0a0b;border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer;color:var(--text);text-align:left;font-family:inherit;font-size:14px;width:100%;min-height:62px}
 .p-row:hover{border-color:var(--line2)}
@@ -134,7 +161,12 @@ root.append(shade, sheet);
 const tabs = el('div', 'r-tabs'), x = el('button', 'r-x', 'Close ✕');
 const head = el('div', 'r-head'); head.append(tabs, x);
 const msg = el('div', 'r-msg'), path = el('div', 'p-path'), tools = el('div', 'p-tools'), list = el('div', 'p-list');
-sheet.append(el('div', 'r-grip'), head, msg, path, tools, list);
+/* the USB tab: the folder tree on the left (wide) or over the list (narrow) */
+const tree = el('div', 'p-tree'), pane = el('div', 'p-pane'), lib = el('div', 'p-lib');
+tree.setAttribute('aria-label', 'Folders');
+pane.append(path, tools, list); lib.append(tree, pane);
+sheet.classList.add('p-sheet');
+sheet.append(el('div', 'r-grip'), head, msg, lib);
 let tab = 'usb';
 try { tab = localStorage.getItem('playerTab') || 'usb'; } catch (e) {}
 [['usb', 'USB'], ['lists', 'Playlists'], ['next', 'Up next']].forEach(([k, t]) => { const b = el('button', 'r-tab', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
@@ -158,19 +190,114 @@ const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 
 function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'r-msg' + (err ? ' err' : ''); }
 function chip(t, c) { return el('span', 'chip ' + c, t); }
 
-/* ---- the drive ---- */
-async function openDir(d) {
-  dir = d; try { localStorage.setItem('playerDir', d); } catch (e) {}
-  if (tab !== 'usb') return;
-  list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the drive…'));
+/* ---- the folder tree ----
+ * Folders only. The path to where you are is open and the folder you are in
+ * is marked; the arrow opens a folder in the tree without going there, its
+ * name goes there. A folder's subfolders are read when it is first opened in
+ * the tree (or visited) and kept until the library is opened again. */
+const kids = {};             /* folder -> its subfolders' names, once read */
+const opened = new Set(['/']);
+let treePop = false;         /* narrow: the tree shown over the list */
+const wideQ = window.matchMedia('(min-width: 900px)');
+const isWide = () => wideQ.matches;
+const ancestors = d => { const p = d.split('/').filter(Boolean), out = ['/']; p.forEach((x, i) => out.push('/' + p.slice(0, i + 1).join('/'))); return out; };
+async function readKids(d) {
+  if (kids[d] !== undefined) return; /* read, or being read (null) */
+  kids[d] = null;
+  try {
+    const r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d));
+    kids[d] = r.usb === 'ready' && !r.error ? (r.entries || []).filter(e => e.dir).map(e => e.name) : [];
+  } catch (e) { delete kids[d]; }
+  drawTree(false);
+}
+function treeNode(d, depth, box) {
+  const here = d === dir, onPath = dir === d || dir.startsWith(d === '/' ? '/' : d + '/');
+  const open = opened.has(d), k = kids[d], leaf = Array.isArray(k) && !k.length;
+  const row = el('div', 'p-tn' + (here ? ' here' : onPath ? ' path' : ''));
+  row.style.paddingLeft = (depth * 14) + 'px';
+  const ar = el('button', 'ar', leaf ? '' : open ? '\u25be' : '\u25b8'); ar.type = 'button';
+  ar.setAttribute('aria-label', (open ? 'Close ' : 'Open ') + nameOf(d));
+  if (!leaf) ar.onclick = () => { if (open) opened.delete(d); else { opened.add(d); readKids(d); } drawTree(false); };
+  const nm = el('button', 'tn', nameOf(d)); nm.type = 'button'; nm.title = nameOf(d);
+  nm.onclick = () => { if (!isWide()) { treePop = false; layoutTree(); } if (d !== dir) openDir(d); else drawPath(); };
+  row.append(ar, nm); box.appendChild(row);
+  if (open && !leaf) {
+    if (!Array.isArray(k)) { const w = el('div', 'p-tn'); w.style.paddingLeft = ((depth + 1) * 14 + 26) + 'px'; w.appendChild(el('span', 'wait', 'Reading\u2026')); box.appendChild(w); }
+    else k.forEach(c => treeNode(join(d, c), depth + 1, box));
+  }
+}
+/* toHere: scroll the tree to the folder you are in */
+function drawTree(toHere) {
+  if (tab !== 'usb' || !tree.classList.contains('show')) return;
+  const top = tree.scrollTop;
+  tree.textContent = '';
+  treeNode('/', 0, tree);
+  tree.scrollTop = top;
+  const h = toHere && tree.querySelector('.p-tn.here');
+  if (h) h.scrollIntoView({ block: 'nearest' });
+}
+/* where the tree goes: beside the list, over it, or nowhere */
+function layoutTree() {
+  const on = tab === 'usb' && (isWide() || treePop);
+  tree.classList.toggle('show', on);
+  tree.classList.toggle('pop', on && !isWide());
+  if (isWide()) { if (tree.parentNode !== lib) lib.insertBefore(tree, pane); }
+  else if (tree.parentNode !== pane) pane.insertBefore(tree, tools);
+  if (on) drawTree(true);
+}
+wideQ.addEventListener('change', () => { treePop = false; layoutTree(); if (tab === 'usb') drawPath(); });
+
+/* ---- the drive ----
+ * One folder at a time: a newer click cancels the older request, and the
+ * path, title and list change together with the answer, never before.
+ * Coming back up, the folder you came from is marked and in view; any
+ * other folder opens where you left it (this visit). */
+let navSeq = 0, navAbort = null, cameFrom = null, crumbsOpen = false;
+const scrollAt = {};
+const nameOf = d => d === '/' ? 'USB' : d.split('/').filter(Boolean).pop();
+const parentOf = d => '/' + d.split('/').filter(Boolean).slice(0, -1).join('/');
+function retryMsg(t, fn) {
+  msg.textContent = t; msg.className = 'r-msg err';
+  const b = el('button', 'p-retry', 'Try again'); b.type = 'button'; b.onclick = fn; msg.appendChild(b);
+}
+async function openDir(d, missing) {
+  if (tab !== 'usb') { dir = d; try { localStorage.setItem('playerDir', d); } catch (e) {} return; }
+  if (list.dataset.dir) scrollAt[list.dataset.dir] = list.scrollTop;
+  const my = ++navSeq, from = dir;
+  if (navAbort) navAbort.abort();
+  navAbort = new AbortController();
+  if (!list.dataset.dir) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Reading the drive…')); }
+  else setMsg('Opening ' + nameOf(d) + '…');
   let r;
-  try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return; }
-  if (r.usb !== 'ready') { entries = []; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
-  if (r.error && d !== '/') { openDir('/'); return; }
+  try { r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d), { signal: navAbort.signal }); }
+  catch (e) {
+    if (my !== navSeq) return; /* a newer click took over */
+    retryMsg('The Streamer did not answer.', () => openDir(d, missing));
+    if (!list.dataset.dir) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'Nothing read yet.')); }
+    return;
+  }
+  if (my !== navSeq) return;
+  if (r.usb === 'ready' && r.error && d !== '/') { delete kids[d]; delete kids[parentOf(d)]; openDir(parentOf(d), missing || nameOf(d)); return; } /* the nearest folder still there */
+  dir = d; try { localStorage.setItem('playerDir', d); } catch (e) {}
+  crumbsOpen = false;
+  const under = d === '/' ? '/' : d + '/';
+  cameFrom = from && from !== d && from.startsWith(under) ? from.slice(under.length).split('/')[0] : null;
+  setMsg(missing ? '“' + missing + '” is no longer on the drive: this is the nearest folder.' : '', !!missing);
+  if (r.usb !== 'ready') { for (const k in kids) delete kids[k]; drawTree(false); entries = []; deep = null; list.dataset.dir = ''; drawPath(); tools.textContent = ''; portTools(); list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
   entries = r.entries || []; deep = null;
+  list.dataset.dir = d;
+  kids[d] = entries.filter(e => e.dir).map(e => e.name);
+  ancestors(d).forEach(a => { opened.add(a); readKids(a); });
+  drawTree(true);
   drawPath();
-  if (deepMode && hasSub()) { drawTools(r.more); await loadDeep(d); return; }
-  drawTools(r.more); drawList();
+  if (deepMode && hasSub()) { drawTools(r.more); if (await loadDeep(d)) samePlace(d); return; }
+  drawTools(r.more); drawList(); samePlace(d);
+}
+/* Back up: the folder you came from in view; else where you left it. */
+function samePlace(d) {
+  const row = cameFrom && [...list.children].find(x => x.dataset.name === cameFrom);
+  if (row) { row.classList.add('came'); row.scrollIntoView({ block: 'center' }); }
+  else list.scrollTop = scrollAt[d] || 0;
 }
 const hasSub = () => entries.some(e => e.dir);
 async function loadDeep(d) {
@@ -178,7 +305,7 @@ async function loadDeep(d) {
   let r; try { r = await fetchJ('/api/player/files?deep=1&path=' + encodeURIComponent(d)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return null; }
   if (tab !== 'usb' || dir !== d) return null;
   deep = r;
-  if (deepMode) { drawTools(); drawDeep(); }
+  if (deepMode) { drawTools(); drawDeep(); drawSub(); }
   return r;
 }
 /* the urls of All songs, in order */
@@ -191,6 +318,7 @@ function drawDeep() {
   let k = 0;
   gs.forEach(g => {
     const h = el('div', 'p-grp'), cv = el('div', 'cv'), t = el('div', 't');
+    if (g.dir && !list.querySelector('[data-name="' + CSS.escape(g.dir.split('/')[0]) + '"]')) h.dataset.name = g.dir.split('/')[0];
     cv.innerHTML = FOLDER; /* until the cover comes, or when there is none */
     /* in the page (lazy loading waits for that), shown once it is there */
     const im = el('img'); im.alt = ''; im.loading = 'lazy';
@@ -221,19 +349,49 @@ async function playUrls(urls, i, name) {
   poll(500);
 }
 async function deepAll() { const r = deep || await loadDeep(dir); return r ? deepUrls() : []; }
+let pathSub = null;
 function drawPath() {
-  path.textContent = '';
+  path.textContent = ''; path.className = 'p-path p-nav'; pathSub = null;
   if (tab !== 'usb') return;
   const parts = dir.split('/').filter(Boolean);
-  const mk = (t, d, here) => { const b = el('button', here ? 'cur' : '', t); b.type = 'button'; if (!here) b.onclick = () => openDir(d); return b; };
-  if (parts.length) { /* one folder up */
-    const up = '/' + parts.slice(0, -1).join('/');
-    const back = el('button', 'p-back', '‹ Back'); back.type = 'button'; back.onclick = () => openDir(up);
+  if (parts.length && !isWide()) { /* wide: the tree shows the way up */
+    const up = parentOf(dir);
+    const back = el('button', 'p-back', '‹ Up to ' + nameOf(up)); back.type = 'button'; back.onclick = () => openDir(up);
     path.appendChild(back);
   }
-  path.appendChild(mk('USB', '/', !parts.length));
-  let acc = '';
-  parts.forEach((p, i) => { acc += '/' + p; path.append(el('span', '', '›'), mk(p, acc, i === parts.length - 1)); });
+  /* USB › … › parent › here on a narrow screen; … shows every folder */
+  const all = [['USB', '/']].concat(parts.map((p, i) => [p, '/' + parts.slice(0, i + 1).join('/')]));
+  const narrow = (sheet.clientWidth || window.innerWidth) < 560;
+  const shown = !crumbsOpen && narrow && all.length > 3 ? [all[0], null].concat(all.slice(-2)) : all;
+  const crumbs = el('div', 'p-crumbs');
+  if (!isWide()) {
+    const tb = el('button', 'p-treebtn', '\u2630'); tb.type = 'button'; tb.title = 'Folders';
+    tb.setAttribute('aria-label', 'Folders'); tb.setAttribute('aria-expanded', String(treePop));
+    tb.onclick = () => { treePop = !treePop; layoutTree(); drawPath(); };
+    crumbs.appendChild(tb);
+  }
+  shown.forEach((c, i) => {
+    if (i) crumbs.appendChild(el('span', '', '›'));
+    let b;
+    if (!c) { b = el('button', '', '…'); b.title = 'Show every folder'; b.onclick = () => { crumbsOpen = true; drawPath(); drawSub(); }; }
+    else { b = el('button', c[1] === dir ? 'cur' : '', c[0]); b.title = c[0]; if (c[1] !== dir) b.onclick = () => openDir(c[1]); }
+    b.type = 'button'; crumbs.appendChild(b);
+  });
+  const title = el('div', 'p-title'); pathSub = el('div', 'p-sub');
+  title.append(el('h3', '', nameOf(dir)), pathSub);
+  path.append(crumbs, title);
+  drawSub();
+}
+/* Under the name: what the folder holds, or where All songs come from. */
+function drawSub() {
+  if (!pathSub) return;
+  const n = (k, one, many) => k === 1 ? '1 ' + one : k + ' ' + many;
+  if (deepMode && hasSub()) {
+    pathSub.textContent = 'Songs in ' + nameOf(dir) + ' and its subfolders' + (deep ? ' · ' + n(deep.songs || 0, 'song', 'songs') + (deep.more ? ' (the first ' + QMAX + ')' : '') : '');
+    return;
+  }
+  const f = entries.filter(e => e.dir).length, sg = entries.filter(e => !e.dir && e.play && !isList(e)).length;
+  pathSub.textContent = [f ? n(f, 'folder', 'folders') : '', sg ? n(sg, 'song', 'songs') : ''].filter(Boolean).join(' · ') || 'Empty';
 }
 const isList = e => e.type === 'm3u' || e.type === 'm3u8';
 const playable = () => entries.filter(e => !e.dir && e.play && !isList(e));
@@ -245,7 +403,7 @@ function drawTools(more) {
     const seg = el('div', 'p-seg');
     [['Folders', false], ['All songs', true]].forEach(([t, v]) => {
       const b = el('button', deepMode === v ? 'on' : '', t); b.type = 'button';
-      b.onclick = () => { if (deepMode === v) return; deepMode = v; try { localStorage.setItem('playerDeep', v ? '1' : '0'); } catch (e) {} drawTools(more); if (v) { if (deep) drawDeep(); else loadDeep(dir); } else drawList(); };
+      b.onclick = () => { if (deepMode === v) return; deepMode = v; try { localStorage.setItem('playerDeep', v ? '1' : '0'); } catch (e) {} drawTools(more); drawSub(); if (v) { if (deep) drawDeep(); else loadDeep(dir); } else drawList(); };
       seg.appendChild(b);
     });
     tools.appendChild(seg);
@@ -299,7 +457,7 @@ function drawList() {
   if (!entries.length) { list.appendChild(el('div', 'r-empty', 'Nothing here.')); return; }
   const playing = cur && cur.active ? cur.url : '';
   entries.forEach(e => {
-    const r = el('div', 'p-row'); r.tabIndex = 0;
+    const r = el('div', 'p-row'); r.tabIndex = 0; r.dataset.name = e.name;
     const ic = el('div', e.dir || isList(e) ? 'ic dir' : 'ic', e.dir ? '' : isList(e) ? 'LIST' : (e.type || '·').toUpperCase().slice(0, 4));
     if (e.dir) ic.innerHTML = FOLDER;
     const nm = el('div', 'nm', e.dir ? e.name : e.name);
@@ -511,13 +669,21 @@ function drawQueue() {
   });
 }
 function show(k) {
+  /* leaving the USB list: keep its place; the others use the path plainly */
+  if (list.dataset.dir) { scrollAt[list.dataset.dir] = list.scrollTop; list.dataset.dir = ''; }
+  path.className = 'p-path';
   tab = k; try { localStorage.setItem('playerTab', k); } catch (e) {}
+  if (k !== 'usb') treePop = false;
+  layoutTree();
   [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
   setMsg(cur && cur.state === 'failed' && cur.message ? 'Last file: ' + cur.message : '', true);
   if (menuEl) { menuEl.remove(); menuEl = null; }
   if (k === 'usb') openDir(dir); else if (k === 'lists') { if (plOpen) openPlaylist(plOpen); else drawPlaylists(); } else drawQueue();
 }
-function open() { root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab); }
+function open() {
+  for (const k in kids) delete kids[k]; /* the drive may have changed */
+  root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab);
+}
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
 pill.onclick = open; bLib.onclick = () => { tab = 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('r-open')) close(); });
