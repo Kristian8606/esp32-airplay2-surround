@@ -313,7 +313,12 @@ typedef struct __attribute__((packed)) {
   uint16_t measure_clips;
   uint16_t measure_peak_db10;
 #endif
+  /* The access point's signal as the speaker hears it, dBm (0 = unknown).
+   * Added last: a STATUS without it (an older speaker) is
+   * SURROUND_STATUS_LEN_NO_RSSI bytes, and the Streamer takes both. */
+  int8_t rssi_dbm;
 } surround_status_t;
+#define SURROUND_STATUS_LEN_NO_RSSI (sizeof(surround_status_t) - 1U)
 
 /* REW measuring mode (SURROUND_MSG_SET_MEASURE, version 15). Every speaker
  * gets it, the one that plays with play = 1. A stereo source plays as L+R

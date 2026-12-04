@@ -563,8 +563,10 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
     case SURROUND_MSG_PONG:
       break;
     case SURROUND_MSG_STATUS:
-      if (len != sizeof(sp->status)) break;
-      memcpy(&sp->status, p, sizeof(sp->status));
+      /* an older speaker's STATUS has no signal: rssi_dbm stays 0 */
+      if (len != sizeof(sp->status) && len != SURROUND_STATUS_LEN_NO_RSSI) break;
+      memset(&sp->status, 0, sizeof(sp->status));
+      memcpy(&sp->status, p, len);
       sp->status.codec[sizeof(sp->status.codec) - 1] = '\0';
       sp->status.label[sizeof(sp->status.label) - 1] = '\0';
       sp->status_us = esp_timer_get_time();

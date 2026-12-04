@@ -66,6 +66,7 @@ Below it, one tile per connected speaker, side by side:
 | **Crossover (low-pass)** | subwoofer only: Off, 80, 100, 120 (default) or 150 Hz, a 24 dB/oct Linkwitz-Riley low-pass for everything it plays |
 | **LFE gain (5.1/7.1)** | subwoofer only: 0, +5 or +10 dB on the LFE channel of surround streams |
 | **Live status** | coloured tags: format, rate and bits (`AAC · 48 kHz · 24-bit`), layout (`7.1`, `5.1`, `Stereo`), the channel actually played, buffered or realtime stream, playout sync and I2S correction, buffer fill, TSF quality |
+| **Wi-Fi** | the access point's signal as the speaker hears it: bars beside the status and a row with dBm, green from −65 dBm up (strong, good), yellow to −72 (fair), red below (weak); it comes with the speaker's status every 2 s and the page shows it every 3 s, no extra request. A speaker with older firmware shows — until the Streamer updates it |
 | **Links** | the speaker's own page and its **EQ** |
 | **Amplifier line** | only when the speaker reports it: a red outline and *Amplifier problem: the speaker is silent* (its TAS5805M did not answer, or a fault), or a yellow *temperature warning*, with **Set amplifier** to its Amplifier card |
 

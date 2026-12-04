@@ -209,8 +209,8 @@ select:disabled,input:disabled{opacity:.45}
 .t-head{justify-content:space-between;margin-bottom:0}
 .rb{width:auto;min-width:48px;padding:0 10px;height:40px;font-size:16px}
 .tile.live .rb{background:var(--accent-soft);color:var(--accent-2,#c4b2ff);border-color:transparent}
-.badge{font-size:14px;border:none;padding:0;text-transform:none;letter-spacing:0;font-weight:600}
-.badge.on{color:var(--accent-2,#c4b2ff)}
+/* the state as a thin outlined pill: green while playing, yellow while waiting */
+.badge{font-size:12px;padding:3px 10px;text-transform:none;letter-spacing:0;font-weight:400}
 .t-name h2{font-size:26px;font-weight:800;letter-spacing:-.5px}
 .t-name .meta{font-size:14px;margin-top:4px}
 .play{display:block;margin:0;min-height:0}
@@ -220,6 +220,12 @@ select:disabled,input:disabled{opacity:.45}
 .stats dt{color:var(--muted)}
 .stats dd{text-align:right;font-variant-numeric:tabular-nums;margin:0}
 .stats .ok{color:#7ee2a0}.stats .wa{color:#f7c46c}.stats .bad{color:#ff8a80}
+/* Wi-Fi bars: the access point's signal as the speaker hears it */
+.t-right{display:flex;align-items:center;gap:12px}
+.wifi{display:flex;align-items:flex-end;gap:2px;height:14px}
+.wifi i{width:4px;border-radius:1px;background:rgba(255,255,255,.16)}
+.wifi i:nth-child(1){height:4px}.wifi i:nth-child(2){height:7px}.wifi i:nth-child(3){height:10px}.wifi i:nth-child(4){height:14px}
+.wifi.ok i.on{background:#7ee2a0}.wifi.wa i.on{background:#f7c46c}.wifi.bad i.on{background:#ff8a80}
 .t-dev{border-top:1px solid var(--line);padding-top:14px}
 .t-dev-h{font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent-2,#c4b2ff);margin-bottom:12px}
 .t-dev .fw{font-size:11px;color:var(--muted);font-family:ui-monospace,Menlo,monospace;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -322,9 +328,9 @@ function buildRoom(){
 function focusCard(k){const c=cards[k];if(!c)return;c.el.scrollIntoView({behavior:'smooth',block:'center'});c.el.classList.add('flash');setTimeout(()=>c.el.classList.remove('flash'),1200);}
 function makeCard(s){
  const k=key(s.mac),d=document.createElement('div');d.className='tile';d.id='c'+k;
- d.innerHTML="<div class='t-head'><div class='rb'></div><span class='badge'></span></div><div class='t-name'><h2></h2><div class='meta'></div></div>"+
+ d.innerHTML="<div class='t-head'><div class='rb'></div><span class='t-right'><span class='wifi' style='display:none'><i></i><i></i><i></i><i></i></span><span class='badge'></span></span></div><div class='t-name'><h2></h2><div class='meta'></div></div>"+
   "<div class='play'><div class='pl-what'></div><div class='pl-fmt'></div></div>"+
-  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd></dl>"+
+  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd></dl>"+
   "<div class='t-dev'><div class='t-dev-h'>Device details</div><div class='ctl'><div class='fg full'><label>Role</label><select>"+ROLES.map(r=>"<option value='"+r[0]+"'>"+r[1]+"</option>").join('')+"</select></div>"+
   "<div class='fg'><label>Level (dB)</label><input type='number' class='trim' min='-30' max='0' step='0.5'></div>"+
   "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div>"+
@@ -386,6 +392,12 @@ function playInfo(p,role){
  if(p.fifo_capacity_kib)r.buf=(p.fifo_kib/1024).toFixed(1)+' / '+(p.fifo_capacity_kib/1024).toFixed(1)+' MiB';
  return r;
 }
+/* The signal (dBm, from the speaker's STATUS every 2 s): bars, a word, a colour. */
+function wifiInfo(dbm){
+ if(dbm===undefined)return {n:0,c:'',t:'—'};
+ const l=dbm>=-55?[4,'ok','strong']:dbm>=-65?[3,'ok','good']:dbm>=-72?[2,'wa','fair']:[1,'bad','weak'];
+ return {n:l[0],c:l[1],t:'\u2212'+(-dbm)+' dBm · '+l[2]};
+}
 function update(c,s,dup,common){
  c.el.querySelector('h2').textContent=title(s.channel,s.name||s.ip);
  const b=c.el.querySelector('.badge'),wait=s.state.indexOf('waiting')===0;
@@ -410,6 +422,10 @@ function update(c,s,dup,common){
  q('.s-sync').textContent=pi.sync;q('.s-sync').className='s-sync '+pi.syncC;
  q('.s-i2s').textContent=pi.i2s;q('.s-buf').textContent=pi.buf;
  q('.s-tsf').textContent=pi.tsf;q('.s-tsf').className='s-tsf '+pi.tsfC;
+ const wi=wifiInfo(s.rssi),wb=q('.wifi');
+ q('.s-wifi').textContent=wi.t;q('.s-wifi').className='s-wifi '+wi.c;
+ wb.style.display=wi.n?'':'none';wb.className='wifi '+wi.c;wb.title=wi.n?'Wi-Fi '+wi.t:'';
+ wb.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',i<wi.n));
  c.el.classList.toggle('live',live);
  const have=s.channel!==undefined;
  [c.sel,c.trim,c.delay,c.lp,c.lg,c.btn].forEach(x=>x.disabled=!have);

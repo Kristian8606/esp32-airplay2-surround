@@ -22,6 +22,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
+#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mdns.h"
@@ -419,6 +420,10 @@ static void send_status(int fd) {
   if (amp & AMP_ALERT_FAULT) st.flags |= SURROUND_STATUS_AMP_FAULT;
   if (amp & AMP_ALERT_WARN) st.flags |= SURROUND_STATUS_AMP_WARN;
   st.tsf_rms_ns10 = (uint16_t)(rms_ns / 10U > 0xffffU ? 0xffffU : rms_ns / 10U);
+  /* The driver's last value: no scan, nothing sent */
+  int rssi = 0;
+  if (esp_wifi_sta_get_rssi(&rssi) == ESP_OK && rssi < 0)
+    st.rssi_dbm = (int8_t)(rssi < -127 ? -127 : rssi);
 #if defined(SURROUND_PROTO_MEASURE)
   float peak = 0.0f;
   const uint32_t clips = sound_engine_take_measure_clips(&peak);

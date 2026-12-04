@@ -84,6 +84,7 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
        * a warning; its own page (#amp) has the details. */
       if (st->flags & SURROUND_STATUS_AMP_FAULT) cJSON_AddBoolToObject(o, "amp_fault", true);
       if (st->flags & SURROUND_STATUS_AMP_WARN) cJSON_AddBoolToObject(o, "amp_warn", true);
+      if (st->rssi_dbm < 0) cJSON_AddNumberToObject(o, "rssi", st->rssi_dbm);
       cJSON *pb = cJSON_AddObjectToObject(o, "playback");
       cJSON_AddBoolToObject(pb, "active", (st->flags & SURROUND_STATUS_ACTIVE) != 0U);
       cJSON_AddBoolToObject(pb, "playing", (st->flags & SURROUND_STATUS_PLAYING) != 0U);
