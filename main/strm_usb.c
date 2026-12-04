@@ -25,7 +25,10 @@ static const char *TAG = "strm_usb";
 #define USB_LIB_PRIORITY  5
 #define USB_MSC_PRIORITY  5
 #define USB_TASK_STACK    6144 /* mounting: FatFs with long names */
-#define USB_MAX_FILES     5 /* audio, seek, metadata or cover, and library */
+/* Open at once: the audio (stream and seek), its metadata or cover, a cover
+ * thumbnail written on the P4, a folder's cover, a playlist read or written,
+ * and the library's listing. Each one's 4 KB cache is in PSRAM. */
+#define USB_MAX_FILES     8
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static strm_usb_status_t s_st = {.state = "starting"};

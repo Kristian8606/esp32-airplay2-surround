@@ -58,7 +58,7 @@ const css = `
 .p-title h3{font-size:26px;font-weight:700;line-height:1.15;margin:4px 0 2px;color:var(--text);overflow-wrap:anywhere}
 .p-title .p-sub{font-size:12px;color:var(--muted)}
 .p-row.came{border-color:var(--accent,#8b5cff)}
-.r-msg .p-retry{margin-left:8px;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer}
+.p-tree .p-retry,.r-msg .p-retry{margin-left:8px;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer}
 .p-list{overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
 .p-row{display:flex;align-items:center;gap:12px;background:#0a0a0b;border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer;color:var(--text);text-align:left;font-family:inherit;font-size:14px;width:100%;min-height:62px}
 .p-row:hover{border-color:var(--line2)}
@@ -207,14 +207,21 @@ let treePop = false;         /* narrow: the tree shown over the list */
 const wideQ = window.matchMedia('(min-width: 900px)');
 const isWide = () => wideQ.matches;
 const ancestors = d => { const p = d.split('/').filter(Boolean), out = ['/']; p.forEach((x, i) => out.push('/' + p.slice(0, i + 1).join('/'))); return out; };
-async function readKids(d) {
-  if (kids[d] !== undefined) return; /* read, or being read (null) */
+/* One tree read at a time (the Streamer answers one request at a time and
+ * also serves the list, the covers and the status); a failed read shows
+ * Try again instead of Reading… for ever. kids[d]: undefined not read,
+ * null being read, false failed, an array once read. */
+let treeReads = Promise.resolve();
+function readKids(d) {
+  if (kids[d] !== undefined && kids[d] !== false) return;
   kids[d] = null;
-  try {
-    const r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d));
-    kids[d] = r.usb === 'ready' && !r.error ? (r.entries || []).filter(e => e.dir).map(e => e.name) : [];
-  } catch (e) { delete kids[d]; }
-  drawTree(false);
+  treeReads = treeReads.then(async () => {
+    try {
+      const r = await fetchJ('/api/player/files?path=' + encodeURIComponent(d));
+      kids[d] = r.usb === 'ready' && !r.error ? (r.entries || []).filter(e => e.dir).map(e => e.name) : [];
+    } catch (e) { kids[d] = false; }
+    drawTree(false);
+  });
 }
 function treeNode(d, depth, box) {
   const here = d === dir, onPath = dir === d || dir.startsWith(d === '/' ? '/' : d + '/');
@@ -228,8 +235,19 @@ function treeNode(d, depth, box) {
   nm.onclick = () => { if (!isWide()) { treePop = false; layoutTree(); } if (d !== dir) openDir(d); else drawPath(); };
   row.append(ar, nm); box.appendChild(row);
   if (open && !leaf) {
-    if (!Array.isArray(k)) { const w = el('div', 'p-tn'); w.style.paddingLeft = ((depth + 1) * 14 + 26) + 'px'; w.appendChild(el('span', 'wait', 'Reading\u2026')); box.appendChild(w); }
-    else k.forEach(c => treeNode(join(d, c), depth + 1, box));
+    if (Array.isArray(k)) k.forEach(c => treeNode(join(d, c), depth + 1, box));
+    else {
+      const w = el('div', 'p-tn'); w.style.paddingLeft = ((depth + 1) * 14 + 26) + 'px';
+      if (k === false) {
+        w.appendChild(el('span', 'wait', 'Not read.'));
+        const b = el('button', 'p-retry', 'Try again'); b.type = 'button'; b.onclick = () => { readKids(d); drawTree(false); };
+        w.appendChild(b);
+      } else {
+        if (k === undefined) setTimeout(() => readKids(d)); /* open but never asked */
+        w.appendChild(el('span', 'wait', 'Reading\u2026'));
+      }
+      box.appendChild(w);
+    }
   }
 }
 /* toHere: scroll the tree to the folder you are in */
