@@ -54,3 +54,7 @@ CONFIG_AIRPLAY_MODEL_ID="AirPlaySpeaker1,1"
 # Check "MEM ... internalMin" in the boot/stream log after a change.
 CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=32
 CONFIG_ESP_WIFI_TX_BA_WIN=12
+
+# Web requests up to 2 KB long: a USB folder path in Cyrillic takes 6
+# characters a letter in the address (the player's paths take 512 bytes).
+CONFIG_HTTPD_MAX_URI_LEN=2048

@@ -116,7 +116,8 @@ const css = `
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 const fetchJ = async (u, o) => { const r = await fetch(u, Object.assign({ cache: 'no-store' }, o)); if (!r.ok) throw new Error(await r.text() || r.status); return r.json(); };
-const post = b => fetchJ('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+/* qgen: the queue this page has; the answer leaves it out unless it changed */
+const post = b => fetchJ('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ qgen: qGen }, b)) });
 
 /* ---- the header button, the bar, the panel (the radio's look) ---- */
 const pill = el('button', 'r-pill', 'Music'); pill.type = 'button'; pill.style.display = 'none';

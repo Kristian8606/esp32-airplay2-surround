@@ -117,8 +117,14 @@ static const char *state_name(player_state_t s) {
   }
 }
 
+/* A track's address (usb:/... or http://...), whole: long names, in
+ * Cyrillic two bytes a letter, fit. */
+#define PL_URL_MAX 512
+/* A query string as the web server takes it (percent-encoded paths). */
+#define PL_QUERY_MAX (CONFIG_HTTPD_MAX_URI_LEN + 1)
+
 typedef struct {
-  char url[256], mime[24];
+  char url[PL_URL_MAX], mime[24];
   strm_cover_thumb_t thumb;
   int64_t offset;
   time_t modified;
@@ -128,7 +134,7 @@ typedef struct {
 typedef struct {
   player_state_t state;
   char message[96];
-  char url[256];
+  char url[PL_URL_MAX];
   char format[64];  /* "WAV 48000 Hz / 24 bit / 5.1" */
   char warning[96]; /* a file heavier than the USB port reads */
   /* tags and the cover */
@@ -162,7 +168,6 @@ static int64_t s_owns_since_us;
 static uint16_t s_epoch = 0x5000;
 /* the queue: URLs in PSRAM under s_qlock */
 #define PL_QUEUE_MAX 500 /* also the longest playlist */
-#define PL_URL_MAX 256
 static char (*s_queue)[PL_URL_MAX];
 static int s_queue_n;
 static int s_queue_start;
@@ -2382,8 +2387,8 @@ static esp_err_t cover_handler(httpd_req_t *req) {
 #if CONFIG_STREAMER_USB_PLAYER_USB
   if (httpd_req_get_url_query_len(req) > 0) { /* ?folder=/Artist/Album */
     char fq[16];
-    char *q = heap_caps_malloc(PL_URL_MAX * 3 + 16, MALLOC_CAP_SPIRAM);
-    const bool folder = q && httpd_req_get_url_query_str(req, q, PL_URL_MAX * 3 + 16) == ESP_OK &&
+    char *q = heap_caps_malloc(PL_QUERY_MAX, MALLOC_CAP_SPIRAM);
+    const bool folder = q && httpd_req_get_url_query_str(req, q, PL_QUERY_MAX) == ESP_OK &&
                         httpd_query_key_value(q, "folder", fq, sizeof(fq)) != ESP_ERR_NOT_FOUND;
     free(q);
     if (folder) return folder_cover_get(req);
@@ -3125,15 +3130,23 @@ static int m3u_parse(const char *url, char (*list)[PL_URL_MAX], bool *missing, i
     return -1;
   }
   buf[len] = '\0';
-  /* where relative entries start, and the root of absolute ones */
-  char base[PL_URL_MAX], root[PL_URL_MAX];
-  strlcpy(base, url, sizeof(base));
+  /* where relative entries start, and the root of absolute ones; the
+   * buffers in PSRAM, as the web server's task calls this (8 KB stack) */
+  struct {
+    char base[PL_URL_MAX], root[PL_URL_MAX], e[PL_URL_MAX], path[PL_URL_MAX], fp[PL_URL_MAX + 8];
+  } *w = heap_caps_malloc(sizeof(*w), MALLOC_CAP_SPIRAM);
+  if (!w) {
+    free(buf);
+    return -1;
+  }
+  char *base = w->base, *root = w->root, *e = w->e, *path = w->path;
+  strlcpy(base, url, PL_URL_MAX);
   char *slash = strrchr(base, '/');
   if (slash) slash[1] = '\0';
   if (strncmp(url, "usb:", 4) == 0) {
-    strlcpy(root, "usb:", sizeof(root));
+    strlcpy(root, "usb:", PL_URL_MAX);
   } else {
-    strlcpy(root, url, sizeof(root));
+    strlcpy(root, url, PL_URL_MAX);
     char *h = strchr(root + 7, '/'); /* http://host[:port] */
     if (h) *h = '\0';
   }
@@ -3153,27 +3166,24 @@ static int m3u_parse(const char *url, char (*list)[PL_URL_MAX], bool *missing, i
       for (char *c = line; *c; ++c)
         if (*c == '\\') *c = '/';
       if (strncmp(line, "file://", 7) == 0) line += 7;
-      char e[PL_URL_MAX];
       bool ok = true, here = true;
       if (strncmp(line, "http://", 7) == 0) {
-        ok = strlen(line) < sizeof(e);
-        if (ok) strlcpy(e, line, sizeof(e));
+        ok = strlen(line) < PL_URL_MAX;
+        if (ok) strlcpy(e, line, PL_URL_MAX);
       } else {
         const char *pre = line[0] == '/' ? root : base;
         const size_t pl = strncmp(pre, "usb:", 4) == 0 ? 4 : strlen(pre);
-        char path[PL_URL_MAX];
-        ok = snprintf(path, sizeof(path), "%s%s", pre + pl, line) < (int)sizeof(path);
+        ok = snprintf(path, PL_URL_MAX, "%s%s", pre + pl, line) < PL_URL_MAX;
         if (ok) {
           path_tidy(path);
-          ok = snprintf(e, sizeof(e), "%.*s%s", (int)pl, pre, path) < (int)sizeof(e);
+          ok = snprintf(e, PL_URL_MAX, "%.*s%s", (int)pl, pre, path) < PL_URL_MAX;
         }
       }
 #if CONFIG_STREAMER_USB_PLAYER_USB
       if (ok && strncmp(e, "usb:", 4) == 0) { /* is it on the drive? */
-        char fp[PL_URL_MAX + 8];
         struct stat st;
-        snprintf(fp, sizeof(fp), "%s%s", STRM_USB_MOUNT, e + 4);
-        here = stat(fp, &st) == 0 && !S_ISDIR(st.st_mode);
+        snprintf(w->fp, sizeof(w->fp), "%s%s", STRM_USB_MOUNT, e + 4);
+        here = stat(w->fp, &st) == 0 && !S_ISDIR(st.st_mode);
         if (!here) ESP_LOGW(TAG, "playlist: %s is not on the drive", e + 4);
       }
 #endif
@@ -3185,6 +3195,7 @@ static int m3u_parse(const char *url, char (*list)[PL_URL_MAX], bool *missing, i
     }
     line = next;
   }
+  free(w);
   free(buf);
   return n;
 }
@@ -3317,6 +3328,11 @@ esp_err_t strm_player_seek(double position_s) {
 
 /* ---- web ---- */
 
+/* The queue generation a command's page has (POST /api/player, "qgen"):
+ * its answer leaves the queue out unless it changed, as a GET does. The web
+ * server runs one handler at a time. */
+static long s_reply_qgen = -1;
+
 static esp_err_t status_handler(httpd_req_t *req) {
   player_status_t st;
   taskENTER_CRITICAL(&s_mux);
@@ -3398,6 +3414,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
     if (req->method == HTTP_GET && httpd_req_get_url_query_str(req, qs, sizeof(qs)) == ESP_OK &&
         httpd_query_key_value(qs, "qgen", v, sizeof(v)) == ESP_OK)
       have = strtol(v, NULL, 10);
+    else if (req->method == HTTP_POST)
+      have = s_reply_qgen;
     if (s_qlock && s_queue) {
       xSemaphoreTake(s_qlock, portMAX_DELAY);
       cJSON_AddNumberToObject(root, "queue_gen", s_queue_gen);
@@ -3457,6 +3475,8 @@ static esp_err_t control_handler(httpd_req_t *req) {
   const cJSON *cmd = cJSON_GetObjectItem(j, "cmd");
   const cJSON *url = cJSON_GetObjectItem(j, "url");
   const cJSON *vol = cJSON_GetObjectItem(j, "vol");
+  const cJSON *qgen = cJSON_GetObjectItem(j, "qgen");
+  s_reply_qgen = cJSON_IsNumber(qgen) ? (long)qgen->valuedouble : -1;
   esp_err_t err = ESP_ERR_INVALID_ARG;
   const cJSON *urls = cJSON_GetObjectItem(j, "urls");
   const cJSON *index = cJSON_GetObjectItem(j, "index");
@@ -3545,10 +3565,22 @@ static esp_err_t control_handler(httpd_req_t *req) {
 #define PL_LIST_MAX 400
 
 typedef struct {
-  char name[128];
+  char *name; /* whole, in PSRAM (a FAT name takes up to 765 bytes in UTF-8) */
   bool dir;
   int64_t size;
 } list_entry_t;
+
+static char *ps_strdup(const char *s) {
+  const size_t n = strlen(s) + 1;
+  char *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+  if (p) memcpy(p, s, n);
+  return p;
+}
+
+static void ents_free(list_entry_t *e, int n) {
+  for (int i = 0; e && i < n; ++i) free(e[i].name);
+  free(e);
+}
 
 static int url_unhex(int c) {
   return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
@@ -3614,7 +3646,7 @@ static void deep_walk(const char *full, const char *rel, int level, deep_t *d) {
       if (de->d_name[0] == '.') continue;
       const bool isdir = de->d_type == DT_DIR;
       if (!isdir && !song_type(de->d_name)) continue;
-      strlcpy(ents[n].name, de->d_name, sizeof(ents[n].name));
+      if (!(ents[n].name = ps_strdup(de->d_name))) break;
       ents[n].dir = isdir;
       n++;
     }
@@ -3654,7 +3686,7 @@ static void deep_walk(const char *full, const char *rel, int level, deep_t *d) {
     free(f2);
     free(r2);
   }
-  free(ents);
+  ents_free(ents, n);
 }
 
 /* ---- a folder's cover, for the All songs groups ----
@@ -3665,23 +3697,33 @@ static void deep_walk(const char *full, const char *rel, int level, deep_t *d) {
 static void folder_embedded_cover(const char *full, cover_ref_t *c) {
   DIR *dir = opendir(full);
   if (!dir) return;
-  char best[128] = "";
+  char *best = NULL;
   struct dirent *de;
   while ((de = readdir(dir)) != NULL) {
     if (de->d_name[0] == '.' || de->d_type == DT_DIR) continue;
     const char *t = file_type(de->d_name);
     if (!t || (strcmp(t, "flac") != 0 && strcmp(t, "mp3") != 0)) continue;
-    if ((!best[0] || strcasecmp(de->d_name, best) < 0) && strlen(de->d_name) < sizeof(best))
-      strlcpy(best, de->d_name, sizeof(best));
+    if (!best || strcasecmp(de->d_name, best) < 0) {
+      free(best);
+      best = ps_strdup(de->d_name);
+    }
   }
   closedir(dir);
-  if (!best[0]) return;
-  char fp[PL_URL_MAX + 8 + 130];
-  if (snprintf(fp, sizeof(fp), "%s%s%s", full, full[strlen(full) - 1] == '/' ? "" : "/", best) >= (int)sizeof(fp)) return;
+  if (!best) return;
+  enum { FP_LEN = PL_URL_MAX + 8 };
+  char *fp = heap_caps_malloc(FP_LEN, MALLOC_CAP_SPIRAM);
+  const bool fits = fp && snprintf(fp, FP_LEN, "%s%s%s", full, full[strlen(full) - 1] == '/' ? "" : "/", best) < FP_LEN;
+  free(best);
   struct stat st;
-  if (stat(fp, &st) != 0) return;
+  if (!fits || stat(fp, &st) != 0) {
+    free(fp);
+    return;
+  }
   player_source_t src;
-  if (player_source_metadata_open(&src, "", fp, (int64_t)st.st_size) != ESP_OK) return;
+  if (player_source_metadata_open(&src, "", fp, (int64_t)st.st_size) != ESP_OK) {
+    free(fp);
+    return;
+  }
   player_tags_t *t = heap_caps_calloc(1, sizeof(*t), MALLOC_CAP_SPIRAM);
   uint8_t h[10];
   int64_t id3 = 0;
@@ -3708,6 +3750,7 @@ static void folder_embedded_cover(const char *full, cover_ref_t *c) {
     strlcpy(c->mime, t->cover_mime[0] ? t->cover_mime : "image/jpeg", sizeof(c->mime));
   }
   free(t);
+  free(fp);
 }
 
 #if CONFIG_IDF_TARGET_ESP32P4
@@ -3715,10 +3758,10 @@ static bool folder_cover_cancelled(void *arg) { return strm_usb_media_id() != *(
 #endif
 
 static esp_err_t folder_cover_get(httpd_req_t *req) {
-  char *q = heap_caps_malloc(PL_URL_MAX * 3 + 16, MALLOC_CAP_SPIRAM);
+  char *q = heap_caps_malloc(PL_QUERY_MAX, MALLOC_CAP_SPIRAM);
   char *folder = heap_caps_calloc(1, PL_URL_MAX, MALLOC_CAP_SPIRAM);
   cover_ref_t *c = heap_caps_calloc(1, sizeof(*c), MALLOC_CAP_SPIRAM);
-  bool ok = q && folder && c && httpd_req_get_url_query_str(req, q, PL_URL_MAX * 3 + 16) == ESP_OK &&
+  bool ok = q && folder && c && httpd_req_get_url_query_str(req, q, PL_QUERY_MAX) == ESP_OK &&
             httpd_query_key_value(q, "folder", folder, PL_URL_MAX) == ESP_OK;
   free(q);
   if (ok) {
@@ -3800,21 +3843,42 @@ static esp_err_t folder_cover_get(httpd_req_t *req) {
   return httpd_resp_send_chunk(req, NULL, 0);
 }
 
+static esp_err_t files_reply(httpd_req_t *req, const char *path, bool deep_list);
+
 static esp_err_t files_handler(httpd_req_t *req) {
-  char path[PL_URL_MAX] = "/";
-  char q[PL_URL_MAX + 16], deep[4] = "";
-  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
-    if (httpd_query_key_value(q, "path", path, sizeof(path)) == ESP_OK) url_decode(path);
+  /* in PSRAM: the web server's task has an 8 KB stack */
+  char *q = heap_caps_malloc(PL_QUERY_MAX, MALLOC_CAP_SPIRAM);
+  char *path = heap_caps_malloc(PL_URL_MAX, MALLOC_CAP_SPIRAM);
+  char deep[4] = "";
+  if (!q || !path) {
+    free(q);
+    free(path);
+    return httpd_resp_send_500(req);
+  }
+  strcpy(path, "/");
+  if (httpd_req_get_url_query_str(req, q, PL_QUERY_MAX) == ESP_OK) {
+    if (httpd_query_key_value(q, "path", path, PL_URL_MAX) == ESP_OK) url_decode(path);
+    else strcpy(path, "/");
     (void)httpd_query_key_value(q, "deep", deep, sizeof(deep));
   }
-  if (path[0] != '/' || strstr(path, "..")) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "path");
+  free(q);
+  if (path[0] != '/' || strstr(path, "..")) {
+    free(path);
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "path");
+  }
+  const esp_err_t r = files_reply(req, path, deep[0] == '1');
+  free(path);
+  return r;
+}
+
+static esp_err_t files_reply(httpd_req_t *req, const char *path, bool deep_list) {
   strm_usb_status_t u;
   strm_usb_status(&u);
   cJSON *root = cJSON_CreateObject();
   if (!root) return httpd_resp_send_500(req);
   cJSON_AddStringToObject(root, "path", path);
   cJSON_AddStringToObject(root, "usb", u.state);
-  if (deep[0] == '1') {
+  if (deep_list) {
     deep_t d = {.groups = cJSON_AddArrayToObject(root, "groups")};
     if (strm_usb_ready() && d.groups) {
       char full[PL_URL_MAX + 8];
@@ -3837,6 +3901,8 @@ static esp_err_t files_handler(httpd_req_t *req) {
     snprintf(full, sizeof(full), "%s%s", STRM_USB_MOUNT, path);
     DIR *dir = opendir(full);
     list_entry_t *ents = heap_caps_calloc(PL_LIST_MAX, sizeof(list_entry_t), MALLOC_CAP_SPIRAM);
+    enum { FP_LEN = PL_URL_MAX + 8 + 768 }; /* the folder and a whole FAT name */
+    char *fp = heap_caps_malloc(FP_LEN, MALLOC_CAP_SPIRAM);
     int n = 0;
     bool more = false;
     if (dir && ents) {
@@ -3847,16 +3913,16 @@ static esp_err_t files_handler(httpd_req_t *req) {
           more = true;
           break;
         }
-        list_entry_t *e = &ents[n++];
-        strlcpy(e->name, de->d_name, sizeof(e->name));
+        list_entry_t *e = &ents[n];
+        if (!(e->name = ps_strdup(de->d_name))) break;
+        n++;
         e->dir = de->d_type == DT_DIR;
         e->size = -1;
-        if (!e->dir) {
-          char fp[PL_URL_MAX + 8 + 260];
+        if (!e->dir && fp) {
           const bool slash = full[strlen(full) - 1] == '/';
-          const int w = snprintf(fp, sizeof(fp), "%s%s%s", full, slash ? "" : "/", de->d_name);
+          const int w = snprintf(fp, FP_LEN, "%s%s%s", full, slash ? "" : "/", de->d_name);
           struct stat st;
-          if (w > 0 && (size_t)w < sizeof(fp) && stat(fp, &st) == 0) e->size = (int64_t)st.st_size;
+          if (w > 0 && w < FP_LEN && stat(fp, &st) == 0) e->size = (int64_t)st.st_size;
         }
       }
       qsort(ents, (size_t)n, sizeof(ents[0]), entry_cmp);
@@ -3878,7 +3944,8 @@ static esp_err_t files_handler(httpd_req_t *req) {
       cJSON_AddStringToObject(root, "error", dir ? "Out of memory" : "No such folder");
     }
     if (dir) closedir(dir);
-    free(ents);
+    ents_free(ents, n);
+    free(fp);
   }
   char *s = cJSON_PrintUnformatted(root);
   cJSON_Delete(root);
@@ -3901,7 +3968,7 @@ static esp_err_t files_handler(httpd_req_t *req) {
 
 static bool pl_file_ok(const char *f) {
   const size_t n = f ? strlen(f) : 0;
-  if (n < 1 || n > 120 || f[0] == '.' || f[0] == ' ') return false;
+  if (n < 1 || n > 240 || f[0] == '.' || f[0] == ' ') return false; /* bytes: 100 Cyrillic letters fit */
   for (const char *c = f; *c; ++c)
     if ((unsigned char)*c < 0x20 || strchr("/\\:*?\"<>|", *c)) return false;
   const char *dot = strrchr(f, '.');
@@ -3980,10 +4047,12 @@ static esp_err_t pl_send(httpd_req_t *req, cJSON *root) {
 }
 
 static esp_err_t playlists_get_handler(httpd_req_t *req) {
-  char file[160] = "", q[PL_URL_MAX + 16];
-  if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
+  char file[256] = "";
+  char *q = heap_caps_malloc(PL_QUERY_MAX, MALLOC_CAP_SPIRAM);
+  if (q && httpd_req_get_url_query_str(req, q, PL_QUERY_MAX) == ESP_OK &&
       httpd_query_key_value(q, "file", file, sizeof(file)) == ESP_OK)
     url_decode(file);
+  free(q);
   strm_usb_status_t u;
   strm_usb_status(&u);
   cJSON *root = cJSON_CreateObject();
@@ -4019,17 +4088,17 @@ static esp_err_t playlists_get_handler(httpd_req_t *req) {
   }
   /* the list of playlists, by name */
   cJSON *arr = cJSON_AddArrayToObject(root, "playlists");
-  char (*names)[128] = heap_caps_calloc(PL_LISTS_MAX, 128, MALLOC_CAP_SPIRAM);
+  char (*names)[256] = heap_caps_calloc(PL_LISTS_MAX, 256, MALLOC_CAP_SPIRAM);
   char *buf = heap_caps_malloc(PL_M3U_MAX, MALLOC_CAP_SPIRAM);
   DIR *dir = names && buf ? opendir(STRM_USB_MOUNT PL_DIR) : NULL;
   int n = 0;
   if (dir) {
     struct dirent *de;
     while ((de = readdir(dir)) != NULL && n < PL_LISTS_MAX)
-      if (de->d_type != DT_DIR && pl_file_ok(de->d_name) && strlen(de->d_name) < 128)
-        strlcpy(names[n++], de->d_name, 128);
+      if (de->d_type != DT_DIR && pl_file_ok(de->d_name))
+        strlcpy(names[n++], de->d_name, 256);
     closedir(dir);
-    qsort(names, (size_t)n, 128, pl_cmp);
+    qsort(names, (size_t)n, 256, pl_cmp);
   }
   for (int i = 0; arr && i < n; ++i) {
     char fp[PL_URL_MAX + 32];
