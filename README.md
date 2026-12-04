@@ -138,6 +138,7 @@ system.
 - [What you need](#what-you-need)
 - [Quick start](#quick-start)
 - [First start](#first-start)
+- [Wi-Fi signal](#wi-fi-signal): what the speaker tiles' signal means
 - [Licenses and credits](#licenses-and-credits)
 
 ## Guides
@@ -574,6 +575,26 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 > effects of films), **not** the bass of the other speakers. There is no bass
 > management, so the front speakers should reproduce reasonable bass on their
 > own. With music the LFE channel is often silent; with films it is busy.
+
+### Wi-Fi signal
+
+Every speaker tile on the speakers page shows the access point's signal as
+that speaker hears it: bars beside its state and a **Wi-Fi** row with the
+value in dBm (closer to 0 is stronger). It is refreshed every few seconds.
+
+| Signal | Shown as | What it means |
+|---|---|---|
+| −55 dBm and stronger | **strong**, 4 green bars | plenty of room |
+| −55 to −65 dBm | **good**, 3 green bars | fine for every stream |
+| −65 to −72 dBm | **fair**, 2 yellow bars | plays, but short pauses are more likely; move it a little closer if you can |
+| below −72 dBm | **weak**, 1 red bar | gaps are likely; move the speaker or the access point |
+
+The speakers play from a buffer (the USB player keeps about 20 s ahead), so
+a short pause on Wi-Fi is usually not heard. If the
+Streamer's log shows *its connection took no audio for … ms* again and again
+for one speaker while its signal is good, the Wi-Fi channel is likely
+crowded by nearby networks: setting the access point's channel to **Auto**,
+or to a free one of 1, 6 or 11, usually helps.
 
 ## Licenses and credits
 
