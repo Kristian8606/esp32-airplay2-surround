@@ -4,6 +4,10 @@ Copyright 2026 Kristian Dimitrov
 This repository is licensed under the Apache License, Version 2.0 (see
 LICENSE). Earlier versions are under the license files they contain.
 
+The project began as a fork of airplay-esp32 by Remi Bouteiller
+(https://github.com/rbouteiller/airplay-esp32) and has since been rewritten
+in full. Its early versions carry that project's Non-Commercial License.
+
 Not covered by the Apache License:
 - speaker/components/fdk_aac: the Fraunhofer FDK AAC library under its own
   license; see speaker/components/fdk_aac/fdk-aac/NOTICE.

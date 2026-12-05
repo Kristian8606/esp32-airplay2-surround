@@ -598,6 +598,13 @@ or to a free one of 1, 6 or 11, usually helps.
 
 ## Licenses and credits
 
+- **Where it started.** This project began as a fork of
+  [airplay-esp32](https://github.com/rbouteiller/airplay-esp32) by Rémi
+  Bouteiller, a stereo AirPlay 2 receiver for the ESP32. The code has since
+  been rewritten in full, but his project was the starting point and the
+  inspiration for this one. Thank you, Rémi! The early versions in this
+  repository's history carry his license (the Non-Commercial License of
+  that time) and are under it.
 - **This repository** is under the **Apache License 2.0**, Copyright 2026
   Kristian Dimitrov: [`LICENSE`](LICENSE), [`NOTICE`](NOTICE). The project
   has been rewritten in full; the components in `components/` carry their
