@@ -26,6 +26,9 @@ cJSON *web_rules_system_info_json(const web_rules_system_info_t *in) {
   ok = ok && cJSON_AddStringToObject(info, "ip", STR(in->ip));
   ok = ok && cJSON_AddStringToObject(info, "mac", STR(in->mac));
   ok = ok && cJSON_AddStringToObject(info, "device_name", STR(in->device_name));
+  if (in->local_name && in->local_name[0]) {
+    ok = ok && cJSON_AddStringToObject(info, "local_name", in->local_name);
+  }
   ok = ok && cJSON_AddBoolToObject(info, "wifi_connected", in->wifi_connected);
   ok = ok && cJSON_AddStringToObject(info, "role", STR(in->role));
   ok = ok && cJSON_AddNumberToObject(info, "free_heap", in->free_heap);

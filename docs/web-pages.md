@@ -19,7 +19,7 @@ is on Wi-Fi (the set-up access point), this page is also at `/`.
 | **WiFi Network** | scan and change the network |
 | **Device Settings** | the AirPlay name the Apple TV shows |
 | **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Streamer and its speakers are updated |
-| **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart |
+| **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart. **Address by name**: the Streamer's `.local` address, a link to this page by name instead of IP |
 | **System Logs / WiFi Speedtest** | links to the pages below |
 
 The Streamer has no audio output, so it has no EQ or latency cards.

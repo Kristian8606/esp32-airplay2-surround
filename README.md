@@ -557,6 +557,20 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
    stereo.
 
 > [!TIP]
+> **Open the Streamer by name.** It answers on mDNS to `http://<name>.local/`,
+> so you need no IP, and the address stays when the router gives it another
+> IP. **⚙ Settings → System → Address by name** shows it as a link.
+> - The name is the Streamer's AirPlay name: Latin letters and digits stay,
+>   every run of anything else becomes one `-`, and case does not matter
+>   (*ESP32 Streamer-5B4E* → `http://ESP32-Streamer-5B4E.local/`). A name
+>   with no Latin letter or digit falls back to `esp32-airplay-xxxxxx`.
+> - A new name takes effect after a restart.
+> - Works on a Mac, iPhone, iPad, Windows 10/11 and Linux (with Avahi); some
+>   Android phones only find the IP.
+> - Speakers have no such name (they only look for the Streamer): open them
+>   by IP.
+
+> [!TIP]
 > A speaker that joins or restarts during a film stays silent until the next
 > **skip or seek** (the Apple TV then restarts the stream at a point every
 > speaker can start from). During screen mirroring it joins at once.

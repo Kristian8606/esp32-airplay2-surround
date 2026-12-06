@@ -115,6 +115,9 @@ static esp_err_t system_info_get(httpd_req_t *req) {
   }
   name[sizeof(name) - 1] = '\0';
 
+  char local[72] = "";
+  if (!web_role_local_name(local, sizeof(local))) local[0] = '\0';
+
   char build[64] = "";
   firmware_id(build, sizeof(build));
   build[sizeof(build) - 1] = '\0';
@@ -128,6 +131,7 @@ static esp_err_t system_info_get(httpd_req_t *req) {
       .ip = ip,
       .mac = mac,
       .device_name = name,
+      .local_name = local,
       .wifi_connected = wifi_is_connected(),
       .role = web_role_name(),
       .free_heap = esp_get_free_heap_size(),

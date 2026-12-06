@@ -14,6 +14,7 @@
 #include "cJSON.h"
 #include "esp_http_client.h"
 #include "esp_http_server.h"
+#include "mdns.h"
 #include "cal_chirp.h"
 #if CONFIG_STREAMER_AIRPLAY_ARTWORK
 #include "strm_airplay_artwork.h"
@@ -794,6 +795,13 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
 }
 
 const char *web_role_name(void) { return "streamer"; }
+
+/* The host name mDNS answers to now (set from the name at start). */
+bool web_role_local_name(char *out, size_t len) {
+  char host[MDNS_NAME_BUF_LEN] = "";
+  if (!out || len == 0 || mdns_hostname_get(host) != ESP_OK || !host[0]) return false;
+  return snprintf(out, len, "%s.local", host) < (int)len;
+}
 
 esp_err_t web_role_source_stop(void) {
   rtsp_server_stop();

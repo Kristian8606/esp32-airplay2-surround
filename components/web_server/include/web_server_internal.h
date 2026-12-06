@@ -45,6 +45,9 @@ esp_err_t web_audio_resume(httpd_req_t *req, const char *what);
 
 /* "streamer" or "speaker", for the page (/api/system/info). */
 const char *web_role_name(void);
+/* The name it answers to on mDNS ("name.local"), for the page; false when
+ * it has none (a speaker only looks for the Streamer on mDNS). */
+bool web_role_local_name(char *out, size_t len);
 /* Its own pages and APIs. */
 void web_role_register(httpd_handle_t server);
 /* The page at "/" while the device is on Wi-Fi (before that, "/" is the

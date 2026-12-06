@@ -536,6 +536,13 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
 
 const char *web_role_name(void) { return "speaker"; }
 
+/* A speaker only looks for the Streamer on mDNS: no name of its own. */
+bool web_role_local_name(char *out, size_t len) {
+  (void)out;
+  (void)len;
+  return false;
+}
+
 /* A speaker's home page is its settings page. */
 esp_err_t web_role_home(httpd_req_t *req) { return web_serve_settings(req); }
 

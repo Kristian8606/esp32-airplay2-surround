@@ -21,6 +21,7 @@ typedef struct {
   const char *ip;
   const char *mac;
   const char *device_name;
+  const char *local_name; /* "name.local"; NULL or "" when it has none */
   bool wifi_connected;
   const char *role;
   uint32_t free_heap;
