@@ -58,6 +58,10 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
   cJSON_AddBoolToObject(r, "success", true);
   /* the subwoofer's Front speakers setting (strm_speakers.h) */
   cJSON_AddBoolToObject(r, "front_hp", strm_speakers_front_hp());
+  /* the subwoofer's alignment from Room EQ, kept by Calibrate */
+  int32_t align_us = 0;
+  if (strm_speakers_sub_align(&align_us))
+    cJSON_AddNumberToObject(r, "sub_align_ms", align_us / 1000.0);
   cJSON *arr = cJSON_AddArrayToObject(r, "speakers");
   for (size_t i = 0; arr && i < n; ++i) {
     const strm_speaker_info_t *sp = &list[i];
@@ -156,6 +160,7 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   cJSON *lfe_gain = j ? cJSON_GetObjectItem(j, "lfe_gain_db") : NULL;
   cJSON *invert = j ? cJSON_GetObjectItem(j, "invert") : NULL;
   cJSON *front_hp = j ? cJSON_GetObjectItem(j, "front_hp") : NULL;
+  cJSON *sub_align = j ? cJSON_GetObjectItem(j, "sub_align_ms") : NULL;
   surround_set_config_t cfg = {0};
   uint8_t mac[6];
   const char *error = NULL;
@@ -222,8 +227,22 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
     }
   }
   if (!error && front_hp && !cJSON_IsBool(front_hp)) error = "front_hp: true or false";
-  if (!error && cfg.fields == 0U && !front_hp) error = "nothing to set";
+  /* Room EQ's subwoofer alignment: its offset to the fronts, or false. */
+  long align_us = 0;
+  if (!error && sub_align) {
+    const double d = cJSON_IsNumber(sub_align) ? sub_align->valuedouble : 1e9;
+    if (cJSON_IsFalse(sub_align)) {
+      align_us = 0;
+    } else if (d >= -50.0 && d <= 50.0) {
+      align_us = lround(d * 1000.0);
+    } else {
+      error = "sub_align_ms: -50 .. 50, or false";
+    }
+  }
+  if (!error && cfg.fields == 0U && !front_hp && !sub_align) error = "nothing to set";
   esp_err_t e = ESP_ERR_INVALID_ARG;
+  int32_t sub_was_us = 0;
+  const bool sub = !error && strm_speakers_sub_delay(mac, &sub_was_us);
   if (!error && cfg.fields != 0U) {
     e = strm_speakers_set_config(mac, &cfg);
     if (e == ESP_ERR_NOT_FOUND) error = "speaker not connected";
@@ -234,6 +253,15 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   if (!error && front_hp) {
     e = strm_speakers_set_front_hp(cJSON_IsTrue(front_hp));
     if (e != ESP_OK) error = esp_err_to_name(e);
+  }
+  /* Saved with the delay Room EQ sets. A subwoofer delay changed by hand
+   * ends the alignment: Calibrate then measures it as before. */
+  if (!error && sub_align) {
+    e = strm_speakers_set_sub_align(!cJSON_IsFalse(sub_align), (int32_t)align_us);
+    if (e != ESP_OK) error = esp_err_to_name(e);
+  } else if (!error && sub && (cfg.fields & SURROUND_SET_DELAY) &&
+             cfg.delay_us != sub_was_us && strm_speakers_sub_align(NULL)) {
+    (void)strm_speakers_set_sub_align(false, 0);
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();

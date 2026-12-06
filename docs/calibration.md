@@ -61,6 +61,8 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 | *Only … of 4 chirps placed in the recording* | the speaker's chirp times could not be placed on the recording (TSF or microphone timing); louder would not help, so it is not tried |
 | *Hint: the chirp came back inverted* | + and − may be swapped (or a 2-way speaker's tweeter is wired so); only a hint, nothing is changed |
 | *Subwoofer: level and delay by ear* | its low chirp gives a delay, but no level |
+| *Subwoofer: kept aligned with the fronts* | it was aligned in Room EQ ([Subwoofer and front speakers](#subwoofer-and-front-speakers)): its delay follows the fronts' new ones instead of its chirp |
+| *Subwoofer: aligned, kept (no front measured)* | the same, but no front was measured this time: its delay stays |
 
 Two runs in a quiet room should agree within a few centimetres and about
 0.5 dB; if they do not, measure again before applying.
@@ -198,7 +200,9 @@ speaker's own sound up there instead.
   restart. They replace the EQ bands and levels of the outputs; the high-
   and low-pass bands, crossover, polarity and delay stay.
 
-### 5. Alignment (bi-amp)
+### 5. Alignment
+
+#### Driver alignment (bi-amp)
 
 **Measure for alignment** measures the woofer, the tweeter and both
 together in one run, as the speaker plays now. Both drivers are placed on
@@ -214,6 +218,66 @@ When the best polarity is not the usual one for the slope (LR2 inverted,
 LR4 and LR8 not), a driver is probably wired the other way round. Nothing
 changes until **Apply** or **Apply & Save**, which set only the delays and
 the polarity.
+
+#### Subwoofer and front speakers
+
+For stereo with a subwoofer: the subwoofer's **delay** and **polarity** that
+make it add up in phase with the front speakers around the crossover, as
+the delay of an AV receiver's subwoofer is set.
+
+1. Do it last: after the speakers' Room EQ and after **Calibrate**, with
+   the microphone at position 1, your seat.
+2. **Measure for alignment** sweeps Front Left, the subwoofer and Front
+   Right (and a Mono mix) one after another, as they play now: their EQ,
+   the fronts' high-pass, the subwoofer's low-pass and its polarity. Like
+   the drivers of a bi-amp speaker, all are on one time base: each sweep
+   from the moment its speaker played it, on the access point's TSF.
+3. A sweep plays without the speakers' **Delay** and **Level**, so the page
+   adds them. Bass in music is mostly in the middle, so the fronts count as
+   they play together.
+4. It tries every delay of the subwoofer in 0.01 ms steps, up to one and a
+   half periods of the crossover frequency either way, and both
+   polarities. It keeps the sum closest to fronts and subwoofer in phase
+   from half to twice the crossover frequency (40–160 Hz at 80 Hz); of
+   nearly equal ones, the one nearest the difference of their group
+   delays, so not one a whole period later. Not 0.1 dB better on average
+   and not 0.5 dB at the worst frequency is *nothing to change*. With the
+   crossover **Off** (the subwoofer's
+   amplifier has its own low-pass) it works around the subwoofer's own
+   corner, where it has fallen 6 dB below its level from 30 to 60 Hz.
+5. The graph shows the fronts together, the subwoofer, the sum now and the
+   sum with the proposal; the text, how much the sum loses on average and
+   at its worst frequency; the table, every delay that changes. The sum is
+   calculated from the separate measurements, not measured together. A
+   loss of more than 3 dB at one frequency that even the best timing leaves
+   is the room's: a reflection or a room mode turns the phase between
+   fronts and subwoofer there. Moving the subwoofer or the seat changes it;
+   timing does not.
+6. The subwoofer cannot play before 0 ms. Often it is late even then: an
+   LR4 low-pass at 80 Hz alone delays its bass by about 5.6 ms, and its
+   amplifier may add a few more. Then every other speaker gets the
+   difference, so their timing among them stays.
+7. **Apply** sets the delays and the subwoofer's polarity, kept on the
+   speakers as if set on their tiles.
+
+Afterwards **Calibrate** keeps the subwoofer's timing to the fronts: it
+sets the fronts by distance, then the subwoofer at the same offset from
+their average (when that is below 0 ms, the other speakers get the
+difference again). A subwoofer delay changed by hand on the speakers page
+ends this, and Calibrate measures it by its chirp again. Align again after
+moving the subwoofer or changing its crossover.
+
+The delay found holds for films too: in 5.1 and 7.1 the LFE skips the
+low-pass and the fronts skip the high-pass, and the two filters delay
+alike (an LR4 low-pass and high-pass have the same phase at every
+frequency), so the timing between them stays. With the fronts on **Full
+range** only the subwoofer has a filter in stereo, so in films it plays
+about that filter's delay early.
+
+`node tools/test_sub_align.js` checks the search on simulated speakers
+(LR4 filters, a sealed box, distances, an amplifier's delay, a wall
+reflection, the polarity, the crossover Off) against the same search on
+their exact responses: within 0.01 ms.
 
 ### 6. Check
 
@@ -310,7 +374,7 @@ A 5.1 or 7.1 stream plays each speaker's own channel, not L+R: play stereo
 from REW. Calibration and Room EQ do not start while the mode is on.
 
 A good order for a bi-amp speaker: the EQ of each driver (Woofer, then
-Tweeter), then their delay and polarity (Room EQ's [Alignment](#5-alignment-bi-amp)
+Tweeter), then their delay and polarity (Room EQ's [Alignment](#driver-alignment-bi-amp)
 step, or by ear with **Invert the tweeter** and REW's RTA), then **Calibrate** on the speakers
 page for level and delay against the other speakers.
 

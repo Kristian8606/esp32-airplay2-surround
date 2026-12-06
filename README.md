@@ -78,7 +78,8 @@ system.
 - 📈 **Room EQ** with the same microphone, as REW works: its sweep, graph,
   smoothing, target types and filters, each speaker corrected from your seat
   and checked by measuring it again; a bi-amp speaker gets its woofer and
-  tweeter aligned.
+  tweeter aligned, and the subwoofer its delay and polarity against the
+  fronts.
 - 📐 **Set up with REW**: REW measures through AirPlay from a Mac, or
   through the Streamer's USB sound card, while only the speaker or driver you
   click plays, and its filters go straight to that speaker
@@ -657,6 +658,13 @@ To choose, sit in your usual place with music that has a steady bass line,
 switch between 0° and 180° (Save after each), and keep the one where the
 bass around the crossover sounds fuller. Polarity applies to everything the
 subwoofer plays, films too.
+
+With the microphone, Room EQ finds both for you: **Alignment → Subwoofer
+and front speakers** measures the fronts and the subwoofer and proposes the
+subwoofer's delay and polarity that make them add up in phase around the
+crossover; when the subwoofer is late even at 0 ms, the other speakers get
+more delay instead. Calibrate keeps that timing afterwards, and it holds for
+films too ([Subwoofer and front speakers](docs/calibration.md#subwoofer-and-front-speakers)).
 
 **Room EQ** measures each front with its high-pass, and its target rolls off
 with it, so it never boosts the bass the subwoofer now plays; the subwoofer

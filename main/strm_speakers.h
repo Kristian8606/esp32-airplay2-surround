@@ -71,6 +71,15 @@ esp_err_t strm_speakers_set_config(const uint8_t mac[6],
 bool strm_speakers_front_hp(void);
 esp_err_t strm_speakers_set_front_hp(bool on);
 
+/* The subwoofer's alignment from Room EQ: its delay minus the mean delay of
+ * the fronts (L, R, mono mix), in us, -50..50 ms. Saved in NVS; Calibrate
+ * sets the subwoofer from it after the fronts. false when not aligned. */
+bool strm_speakers_sub_align(int32_t *offset_us);
+esp_err_t strm_speakers_set_sub_align(bool on, int32_t offset_us);
+/* The connected speaker with this MAC plays the subwoofer: true, and its
+ * delay now. */
+bool strm_speakers_sub_delay(const uint8_t mac[6], int32_t *delay_us);
+
 /* Room calibration: ask the speaker with this MAC to play test chirps; its
  * CAL_RESULT goes to strm_calib_on_result(). The link waits play_ms longer for
  * it than for chirps (it plays instead of answering). ESP_ERR_NOT_FOUND when

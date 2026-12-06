@@ -886,6 +886,82 @@ esp_err_t strm_speakers_set_front_hp(bool on) {
   return ESP_OK;
 }
 
+/* The subwoofer's alignment from Room EQ: its delay minus the mean delay of
+ * the fronts (L, R, mono mix), in us. Calibrate sets the fronts by distance
+ * and then the subwoofer from this, so the alignment survives it. Kept in
+ * NVS; no key means not aligned. */
+#define SUB_ALIGN_NVS_KEY "sub_align"
+#define SUB_ALIGN_MAX_US 50000
+static bool s_sub_aligned;
+static int32_t s_sub_align_us;
+
+static void sub_align_load(void) {
+  nvs_handle_t h;
+  if (nvs_open(FRONT_HP_NVS_NS, NVS_READONLY, &h) != ESP_OK) return;
+  int32_t v = 0;
+  if (nvs_get_i32(h, SUB_ALIGN_NVS_KEY, &v) == ESP_OK && v >= -SUB_ALIGN_MAX_US &&
+      v <= SUB_ALIGN_MAX_US) {
+    s_sub_aligned = true;
+    s_sub_align_us = v;
+  }
+  nvs_close(h);
+}
+
+bool strm_speakers_sub_align(int32_t *offset_us) {
+  if (!s_lock) return false;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  const bool on = s_sub_aligned;
+  if (on && offset_us) *offset_us = s_sub_align_us;
+  xSemaphoreGive(s_lock);
+  return on;
+}
+
+esp_err_t strm_speakers_set_sub_align(bool on, int32_t offset_us) {
+  if (!s_lock) return ESP_ERR_INVALID_STATE;
+  if (on && (offset_us < -SUB_ALIGN_MAX_US || offset_us > SUB_ALIGN_MAX_US))
+    return ESP_ERR_INVALID_ARG;
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(FRONT_HP_NVS_NS, NVS_READWRITE, &h);
+  if (err != ESP_OK) return err;
+  if (on) {
+    err = nvs_set_i32(h, SUB_ALIGN_NVS_KEY, offset_us);
+  } else {
+    err = nvs_erase_key(h, SUB_ALIGN_NVS_KEY);
+    if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
+  }
+  if (err == ESP_OK) err = nvs_commit(h);
+  nvs_close(h);
+  if (err != ESP_OK) return err;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  if (s_sub_aligned != on || (on && s_sub_align_us != offset_us)) {
+    if (on) {
+      AP_LOGI(TAG, "subwoofer aligned: %.2f ms from the fronts", offset_us / 1000.0);
+    } else {
+      AP_LOGI(TAG, "subwoofer alignment cleared");
+    }
+  }
+  s_sub_aligned = on;
+  s_sub_align_us = on ? offset_us : 0;
+  xSemaphoreGive(s_lock);
+  return ESP_OK;
+}
+
+bool strm_speakers_sub_delay(const uint8_t mac[6], int32_t *delay_us) {
+  if (!s_lock || !mac) return false;
+  bool sub = false;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    const strm_speaker_t *sp = &s_spk[i];
+    if (spk_joined(sp) && memcmp(sp->hello.mac, mac, 6) == 0) {
+      sub = sp->config.channel == SURROUND_ROLE_LFE;
+      if (sub && delay_us) *delay_us = sp->config.delay_us;
+      break;
+    }
+  }
+  xSemaphoreGive(s_lock);
+  return sub;
+}
+
 static void speakers_task(void *arg) {
   (void)arg;
   int64_t last_ping_us = 0;
@@ -1168,6 +1244,7 @@ esp_err_t strm_speakers_start(void) {
   s_lock = xSemaphoreCreateMutex();
   if (!s_lock) return ESP_ERR_NO_MEM;
   front_hp_load();
+  sub_align_load();
 
   uint16_t bound = SURROUND_CONTROL_PORT;
   s_listen = socket_utils_bind_tcp_listener(SURROUND_CONTROL_PORT,
