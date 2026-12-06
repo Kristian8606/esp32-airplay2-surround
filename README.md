@@ -138,6 +138,7 @@ system.
 - [What you need](#what-you-need)
 - [Quick start](#quick-start)
 - [First start](#first-start)
+- [Subwoofer and bass](#subwoofer-and-bass): the crossover, the fronts' high-pass, the LFE and the polarity
 - [Wi-Fi signal](#wi-fi-signal): what the speaker tiles' signal means
 - [Licenses and credits](#licenses-and-credits)
 
@@ -299,10 +300,10 @@ network.
 | **5.1** (films, series) | own channel | own channel | LFE channel | Side L/R; Rear silent | all except LFE |
 | **Stereo** (music, YouTube) | left / right | silent | mix of L and R | silent | mix of L and R |
 
-The subwoofer plays below its **Crossover** set on the speakers page (80,
-100, 120 or 150 Hz, 120 Hz by default, or Off when its amplifier has its own),
-the stereo mix and the LFE channel alike. Do not add a low-pass on its own EQ
-page as well, or the bass is cut twice.
+With stereo the subwoofer plays the bass below its crossover and the front
+pair hands that bass over to it; with 5.1 and 7.1 every channel plays full
+range and the subwoofer plays the LFE channel direct. How and why:
+[Subwoofer and bass](#subwoofer-and-bass).
 
 ## What you need
 
@@ -575,6 +576,104 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 > effects of films), **not** the bass of the other speakers. There is no bass
 > management, so the front speakers should reproduce reasonable bass on their
 > own. With music the LFE channel is often silent; with films it is busy.
+> With stereo the subwoofer does take the fronts' deepest bass
+> ([Subwoofer and bass](#subwoofer-and-bass)).
+
+### Subwoofer and bass
+
+The subwoofer has four bass settings of its own: **Bass** at the bottom of
+its tile on the speakers page opens them in a window, with a short note
+under each, and its **Save** applies them at once. The **Bass** row of the
+tiles shows what is in use. The Streamer passes them on to the other
+speakers where needed, so nothing has to be set on the fronts.
+
+<a href="images/bass-routes.svg"><img src="images/bass-routes.svg" alt="Who plays the bass: with stereo the fronts play L and R above 80 Hz and the subwoofer plays (L+R)/2 below it; with 5.1 every channel plays full range and the subwoofer plays the LFE direct" width="100%"></a>
+
+#### Crossover (stereo)
+
+With a stereo source (AirPlay music, the radio, the USB player) the
+subwoofer plays the mix of left and right, **(L+R)/2**, below this
+frequency: **80, 100, 120** (the default) or **150 Hz**, or **Off** when the
+subwoofer's own amplifier has a low-pass. The filter is a Linkwitz-Riley of
+24 dB/octave (LR4), the same kind an AV receiver uses.
+
+Pick about **1.5 times the lowest frequency your fronts play well**: 80 Hz
+(the THX choice) for fronts that reach down to about 50 Hz, 100–120 Hz for
+small bookshelf speakers, 150 Hz only for very small ones, since above about
+100 Hz you start to hear where the subwoofer is. Do not also add a low-pass
+on the subwoofer's own EQ page, or the bass is cut twice.
+
+#### Front speakers (stereo)
+
+What the front pair (and a **Mono mix** speaker) does with the bass below
+the crossover.
+
+**High-pass at crossover** (the default) gives them the matching LR4
+high-pass at the same frequency, as an AV receiver does for speakers set to
+"small". Below the crossover the bass now comes from the subwoofer alone.
+At the crossover both filters are −6 dB, and because they are the same kind
+they add up **flat and in phase**: the sum is 0 dB at every frequency. A
+bonus: the fronts' woofers no longer move for the deepest bass, so they
+play cleaner and can go louder.
+
+<a href="images/bass-highpass.svg"><img src="images/bass-highpass.svg" alt="High-pass at crossover: the fronts' high-pass and the subwoofer's low-pass at 80 Hz add up to a flat 0 dB" width="100%"></a>
+
+**Full range** keeps all the fronts' bass and the subwoofer adds to it. This
+is for large fronts where the subwoofer should only help, but the two
+overlap: below the crossover the bass is doubled (up to +6 dB, boomy), and
+near the crossover the subwoofer's filter has turned its phase so far that
+the two partly cancel (a hole of about −7 dB). The graphs are the ideal
+case, with both at the same distance; a real room adds its own peaks and
+dips, which [Room EQ](docs/calibration.md) shows.
+
+<a href="images/bass-fullrange.svg"><img src="images/bass-fullrange.svg" alt="Full range: the fronts plus the subwoofer give up to +5 dB below 30 Hz and a dip of about -7 dB near 80 Hz" width="100%"></a>
+
+The fronts go back to **full range by themselves** when there is nothing to
+hand the bass to: while no subwoofer is connected (or it has been silent for
+about 4 s, for example switched off), while its crossover is **Off**, and
+while a 5.1 / 7.1 source plays. The **Bass** row of every front tile says
+what it does now and why (*High-pass 80 Hz*, *Full range · no subwoofer*,
+*Full range (5.1/7.1)*).
+
+With the high-pass the deepest bass comes from one speaker instead of three.
+If the bass now seems weaker, turn up the subwoofer's amplifier, or turn the
+fronts' **Level** down a little.
+
+#### 5.1 and 7.1: the LFE plays direct
+
+With a film every speaker plays its own channel full range, and the
+subwoofer plays the **LFE** channel (low-frequency effects: explosions,
+rumble) **without the crossover**. The film's mix already limits the LFE to
+120 Hz, so a crossover would add nothing but delay, and at 80 Hz it would cut
+the top of the effects away. The subwoofer's tile shows *LFE direct, no
+crossover* while it plays.
+
+<a href="images/bass-lfe.svg"><img src="images/bass-lfe.svg" alt="The film's LFE channel, up to 120 Hz, plays direct; an 80 Hz crossover would cut it by 11 dB at 100 Hz" width="100%"></a>
+
+**LFE gain (5.1/7.1)**: 5.1 and 7.1 mix their LFE channel 10 dB lower than
+the other channels, and a receiver adds those 10 dB back. **+10 dB** is the
+standard; 0 or +5 dB for less rumble. Stereo is never boosted, and a limiter
+keeps boosted peaks from clipping.
+
+#### Polarity
+
+**0°** or **180°**. The subwoofer often stands farther from you than the
+fronts, or its amplifier adds a few milliseconds of its own. Then, around
+the crossover, its bass arrives up to half a wave late and cancels the
+fronts' instead of adding to them: the bass around the crossover sounds thin.
+**180°** turns that cancelling into adding.
+
+<a href="images/bass-polarity.svg"><img src="images/bass-polarity.svg" alt="With the subwoofer 5 ms late, 0 degrees leaves a 12 dB dip near the crossover and 180 degrees fills it" width="100%"></a>
+
+To choose, sit in your usual place with music that has a steady bass line,
+switch between 0° and 180° (Save after each), and keep the one where the
+bass around the crossover sounds fuller. Polarity applies to everything the
+subwoofer plays, films too.
+
+**Room EQ** measures each front with its high-pass, and its target rolls off
+with it, so it never boosts the bass the subwoofer now plays; the subwoofer
+is measured through its crossover the same way
+([Room calibration](docs/calibration.md)).
 
 ### Wi-Fi signal
 

@@ -76,6 +76,13 @@ static int32_t s_lowpass_hz = SURROUND_LOWPASS_DEFAULT_HZ;
 /* Subwoofer LFE gain for 5.1/7.1 (settings_get_lfe_gain), subwoofer role
  * only. */
 static int32_t s_lfe_gain_db = SURROUND_LFE_GAIN_DEFAULT_DB;
+/* Output polarity (settings_get_invert), any role; the page shows it on the
+ * subwoofer. */
+static bool s_invert;
+/* The front speakers' high-pass from the Streamer (the subwoofer's
+ * crossover while there is one), used in the L, R and mono mix roles. RAM
+ * only: the Streamer sends it on every link. */
+static int32_t s_highpass_hz;
 #if defined(SURROUND_PROTO_MEASURE)
 /* REW measuring mode from the Streamer (SET_MEASURE). RAM only: a lost link
  * or a restart ends it. */
@@ -194,6 +201,14 @@ static void send_hello(int fd) {
   (void)send_msg(fd, SURROUND_MSG_HELLO, &h, sizeof(h));
 }
 
+/* The front high-pass this speaker uses now: its role's, 0 for the others. */
+static uint32_t front_highpass_hz(void) {
+  const int role = aac_decoder_get_speaker();
+  return role == AAC_SPEAKER_L || role == AAC_SPEAKER_R || role == AAC_SPEAKER_MIX
+             ? (uint32_t)s_highpass_hz
+             : 0U;
+}
+
 /* Which part of a stereo source this speaker plays, as an AV receiver does
  * it: the front pair plays left and right, the subwoofer the mix of both
  * (its own crossover keeps the bass), centre and surrounds are silent. A
@@ -225,14 +240,16 @@ static void apply_stereo_route(void) {
   const bool measure = measure_active();
   if (measure) route = SOUND_STEREO_ROUTE_SUM;
   sound_engine_set_stereo_route(route);
-  /* The subwoofer plays below its crossover only, stereo mix and LFE
-   * channel alike; every other role plays its full range. */
+  /* The subwoofer plays a stereo source's mix below its crossover; a
+   * 5.1/7.1 LFE plays direct (sound_engine skips the crossover for it).
+   * Every other role plays its full range. */
   const uint32_t lowpass =
       role == AAC_SPEAKER_LFE ? (uint32_t)s_lowpass_hz : 0U;
   sound_engine_set_lfe_lowpass_hz(lowpass);
   const uint32_t lfe_gain =
       role == AAC_SPEAKER_LFE && !measure ? (uint32_t)s_lfe_gain_db : 0U;
   sound_engine_set_lfe_gain_db(lfe_gain);
+  sound_engine_set_front_highpass_hz(front_highpass_hz());
   static const char *const names[] = {"stereo", "left", "right", "mono mix",
                                       "silent", "L+R (REW mode)"};
   if (role == AAC_SPEAKER_LFE) {
@@ -241,6 +258,9 @@ static void apply_stereo_route(void) {
                  " dB (5.1/7.1)",
             names[route], aac_speaker_name(role),
             lowpass_text(lowpass, hz, sizeof(hz)), lfe_gain);
+  } else if (front_highpass_hz() != 0U) {
+    AP_LOGI(TAG, "stereo sources: %s (role %s), high-pass %" PRIu32 " Hz",
+            names[route], aac_speaker_name(role), front_highpass_hz());
   } else {
     AP_LOGI(TAG, "stereo sources: %s (role %s)", names[route],
             aac_speaker_name(role));
@@ -299,6 +319,8 @@ static void send_config(int fd) {
 #endif
       .lowpass_hz = (uint16_t)s_lowpass_hz,
       .lfe_gain_db = (uint8_t)s_lfe_gain_db,
+      .invert = s_invert ? 1U : 0U,
+      .highpass_hz = (uint16_t)front_highpass_hz(),
   };
   (void)send_msg(fd, SURROUND_MSG_CONFIG, &c, sizeof(c));
 }
@@ -334,6 +356,29 @@ static void set_config(int fd, const surround_set_config_t *m) {
       AP_LOGW(TAG, "CMD set_config: LFE gain %u dB out of range",
               (unsigned)m->lfe_gain_db);
     }
+  }
+  if (m->fields & SURROUND_SET_HIGHPASS) {
+    if (lowpass_valid(m->highpass_hz)) {
+      if (m->highpass_hz != s_highpass_hz) {
+        s_highpass_hz = m->highpass_hz;
+        route = true;
+      }
+      char hz[16];
+      AP_LOGI(TAG, "CMD set_config front high-pass %s",
+              lowpass_text((uint32_t)s_highpass_hz, hz, sizeof(hz)));
+    } else {
+      AP_LOGW(TAG, "CMD set_config: high-pass %u Hz out of range",
+              (unsigned)m->highpass_hz);
+    }
+  }
+  if (m->fields & SURROUND_SET_INVERT) {
+    const bool invert = m->invert != 0U;
+    if (invert != s_invert) {
+      s_invert = invert;
+      (void)settings_set_invert(s_invert);
+      sound_engine_set_invert(s_invert);
+    }
+    AP_LOGI(TAG, "CMD set_config polarity %s", s_invert ? "180" : "0");
   }
   if (m->fields & SURROUND_SET_CHANNEL) {
     if (m->channel >= AAC_SPEAKER_MIX && m->channel < AAC_SPEAKER_COUNT) {
@@ -929,6 +974,8 @@ esp_err_t spk_link_start(void) {
   (void)settings_get_lfe_gain(&lfe_gain, SURROUND_LFE_GAIN_DEFAULT_DB);
   if (lfe_gain >= 0 && lfe_gain <= SURROUND_LFE_GAIN_MAX_DB)
     s_lfe_gain_db = lfe_gain;
+  (void)settings_get_invert(&s_invert);
+  sound_engine_set_invert(s_invert);
   apply_volume();
   apply_stereo_route();
   ESP_LOGI(TAG, "Surround tuning: trim %.1f dB, delay %" PRId32 " us",

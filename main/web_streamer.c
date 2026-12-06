@@ -56,6 +56,8 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
   const size_t n = strm_speakers_list(list);
   cJSON *r = cJSON_CreateObject();
   cJSON_AddBoolToObject(r, "success", true);
+  /* the subwoofer's Front speakers setting (strm_speakers.h) */
+  cJSON_AddBoolToObject(r, "front_hp", strm_speakers_front_hp());
   cJSON *arr = cJSON_AddArrayToObject(r, "speakers");
   for (size_t i = 0; arr && i < n; ++i) {
     const strm_speaker_info_t *sp = &list[i];
@@ -77,6 +79,8 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
       cJSON_AddBoolToObject(o, "multichannel", sp->config.multichannel != 0U);
       cJSON_AddNumberToObject(o, "lowpass_hz", sp->config.lowpass_hz);
       cJSON_AddNumberToObject(o, "lfe_gain_db", sp->config.lfe_gain_db);
+      cJSON_AddBoolToObject(o, "invert", sp->config.invert != 0U);
+      cJSON_AddNumberToObject(o, "highpass_hz", sp->config.highpass_hz);
     }
     if (sp->status_valid) {
       const surround_status_t *st = &sp->status;
@@ -138,7 +142,7 @@ static bool parse_mac(const char *s, uint8_t mac[6]) {
 }
 static esp_err_t speakers_post_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
-  char b[192];
+  char b[256];
   if (web_recv_json(req, b, sizeof(b)) != ESP_OK) {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid body");
     return ESP_FAIL;
@@ -150,6 +154,8 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   cJSON *delay = j ? cJSON_GetObjectItem(j, "delay_ms") : NULL;
   cJSON *lowpass = j ? cJSON_GetObjectItem(j, "lowpass_hz") : NULL;
   cJSON *lfe_gain = j ? cJSON_GetObjectItem(j, "lfe_gain_db") : NULL;
+  cJSON *invert = j ? cJSON_GetObjectItem(j, "invert") : NULL;
+  cJSON *front_hp = j ? cJSON_GetObjectItem(j, "front_hp") : NULL;
   surround_set_config_t cfg = {0};
   uint8_t mac[6];
   const char *error = NULL;
@@ -207,12 +213,27 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
       error = "lfe_gain_db: 0 .. 10";
     }
   }
-  if (!error && cfg.fields == 0U) error = "nothing to set";
+  if (!error && invert) {
+    if (cJSON_IsBool(invert)) {
+      cfg.fields |= SURROUND_SET_INVERT;
+      cfg.invert = cJSON_IsTrue(invert) ? 1U : 0U;
+    } else {
+      error = "invert: true or false";
+    }
+  }
+  if (!error && front_hp && !cJSON_IsBool(front_hp)) error = "front_hp: true or false";
+  if (!error && cfg.fields == 0U && !front_hp) error = "nothing to set";
   esp_err_t e = ESP_ERR_INVALID_ARG;
-  if (!error) {
+  if (!error && cfg.fields != 0U) {
     e = strm_speakers_set_config(mac, &cfg);
     if (e == ESP_ERR_NOT_FOUND) error = "speaker not connected";
     else if (e != ESP_OK) error = esp_err_to_name(e);
+  }
+  /* The Front speakers setting belongs to the Streamer: saved here, sent to
+   * the fronts by strm_speakers.c. */
+  if (!error && front_hp) {
+    e = strm_speakers_set_front_hp(cJSON_IsTrue(front_hp));
+    if (e != ESP_OK) error = esp_err_to_name(e);
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();

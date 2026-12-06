@@ -23,8 +23,10 @@
 #include "freertos/task.h"
 #include "mdns.h"
 #include "apple_clock.h"
+#include "nvs.h"
 #include "settings.h"
 #include "socket_utils.h"
+#include "surround_route.h"
 #include "tsf_fit.h"
 
 static const char *TAG = "strm_speakers";
@@ -99,6 +101,9 @@ typedef struct {
   size_t tx_len;
   uint8_t start_tries;       /* STRM_START_TRIES */
   int64_t start_retry_us;    /* 0 = none */
+  /* Front high-pass last sent (front_hp_tick), and when; 0 = never. */
+  uint16_t hp_sent;
+  int64_t hp_sent_us;
 } strm_speaker_t;
 
 /* The session state the active speakers already have, replayed to a waiting
@@ -588,6 +593,9 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
               sp->config.trim_db10 / 10.0, sp->config.delay_us,
               (unsigned)sp->config.lowpass_hz,
               (unsigned)sp->config.lfe_gain_db);
+      if (sp->config.highpass_hz || sp->config.invert)
+        AP_LOGI(TAG, "speaker %s: high-pass %u Hz, polarity %s", spk_label(sp),
+                (unsigned)sp->config.highpass_hz, sp->config.invert ? "180" : "0");
       break;
     }
     case SURROUND_MSG_CAL_RESULT: {
@@ -791,6 +799,93 @@ static void forward_posted_volume(void) {
   strm_speakers_send(SURROUND_MSG_SET_VOLUME, &m, sizeof(m));
 }
 
+/* The subwoofer's "Front speakers" setting: with it on (the default), the
+ * L, R and mono mix speakers get the LR4 high-pass that matches the
+ * subwoofer's crossover, for stereo sources, while a subwoofer with a
+ * crossover is connected; otherwise they play full range. Kept in NVS. */
+#define FRONT_HP_NVS_NS  "strm_spk"
+#define FRONT_HP_NVS_KEY "front_hp"
+#define FRONT_HP_RESEND_US (2LL * 1000000LL)
+/* A live speaker sends STATUS and PONG every 2 s. A subwoofer silent this
+ * long counts as gone for the fronts' high-pass at once, long before its link
+ * times out (up to 20 s while streaming): the fronts take the bass back. */
+#define FRONT_HP_SUB_SILENT_US (4LL * 1000000LL)
+static bool s_front_hp = true;
+
+static void front_hp_load(void) {
+  nvs_handle_t h;
+  if (nvs_open(FRONT_HP_NVS_NS, NVS_READONLY, &h) != ESP_OK) return;
+  uint8_t v = 1;
+  if (nvs_get_u8(h, FRONT_HP_NVS_KEY, &v) == ESP_OK) s_front_hp = v != 0;
+  nvs_close(h);
+}
+
+static bool spk_joined(const strm_speaker_t *sp) {
+  return sp->fd >= 0 && !sp->dead && sp->state != SPK_CONNECTED &&
+         !sp->fw_only && sp->config_valid;
+}
+
+/* Caller holds s_lock. The high-pass the fronts should use now: the first
+ * connected subwoofer's crossover, 0 when none (or it went silent) or when
+ * the setting is off. */
+static uint16_t front_hp_wanted(int64_t now_us) {
+  if (!s_front_hp) return 0;
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    const strm_speaker_t *sp = &s_spk[i];
+    if (spk_joined(sp) && sp->config.channel == SURROUND_ROLE_LFE &&
+        sp->config.lowpass_hz != 0 &&
+        now_us - sp->last_rx_us < FRONT_HP_SUB_SILENT_US)
+      return sp->config.lowpass_hz;
+  }
+  return 0;
+}
+
+/* Caller holds s_lock. Every joined speaker whose CONFIG shows another
+ * high-pass than it should use gets SET_CONFIG; it answers CONFIG. A front
+ * that has not answered is asked again after FRONT_HP_RESEND_US. */
+static void front_hp_tick(int64_t now_us) {
+  const uint16_t hz = front_hp_wanted(now_us);
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    strm_speaker_t *sp = &s_spk[i];
+    if (!spk_joined(sp)) continue;
+    const int8_t ch = sp->config.channel;
+    const bool front = ch == 0 || ch == 1 || ch == SURROUND_ROLE_MIX;
+    const uint16_t want = front ? hz : 0;
+    if (sp->config.highpass_hz == want) continue;
+    if (sp->hp_sent_us != 0 && sp->hp_sent == want &&
+        now_us - sp->hp_sent_us < FRONT_HP_RESEND_US)
+      continue;
+    const surround_set_config_t cfg = {.fields = SURROUND_SET_HIGHPASS,
+                                       .highpass_hz = want};
+    AP_LOGI(TAG, "speaker %s: front high-pass %u Hz", spk_label(sp),
+            (unsigned)want);
+    send_frame(sp, SURROUND_MSG_SET_CONFIG, &cfg, sizeof(cfg));
+    sp->hp_sent = want;
+    sp->hp_sent_us = now_us;
+  }
+}
+
+bool strm_speakers_front_hp(void) { return s_front_hp; }
+
+esp_err_t strm_speakers_set_front_hp(bool on) {
+  if (!s_lock) return ESP_ERR_INVALID_STATE;
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(FRONT_HP_NVS_NS, NVS_READWRITE, &h);
+  if (err != ESP_OK) return err;
+  err = nvs_set_u8(h, FRONT_HP_NVS_KEY, on ? 1U : 0U);
+  if (err == ESP_OK) err = nvs_commit(h);
+  nvs_close(h);
+  if (err != ESP_OK) return err;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  if (s_front_hp != on) {
+    s_front_hp = on;
+    AP_LOGI(TAG, "front speakers: %s", on ? "high-pass at the crossover" : "full range");
+    front_hp_tick(esp_timer_get_time());
+  }
+  xSemaphoreGive(s_lock);
+  return ESP_OK;
+}
+
 static void speakers_task(void *arg) {
   (void)arg;
   int64_t last_ping_us = 0;
@@ -867,6 +962,7 @@ static void speakers_task(void *arg) {
                       (int64_t)SURROUND_PING_INTERVAL_MS * 1000LL;
     if (ping) last_ping_us = now_us;
     xSemaphoreTake(s_lock, portMAX_DELAY);
+    front_hp_tick(now_us);
     for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
       strm_speaker_t *sp = &s_spk[i];
       if (sp->fd < 0) continue;
@@ -1071,6 +1167,7 @@ esp_err_t strm_speakers_start(void) {
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) s_spk[i].fd = -1;
   s_lock = xSemaphoreCreateMutex();
   if (!s_lock) return ESP_ERR_NO_MEM;
+  front_hp_load();
 
   uint16_t bound = SURROUND_CONTROL_PORT;
   s_listen = socket_utils_bind_tcp_listener(SURROUND_CONTROL_PORT,

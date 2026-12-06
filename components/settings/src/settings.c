@@ -35,6 +35,7 @@
 #define KEY_SURROUND_DELAY "sur_delay"
 #define KEY_LFE_LOWPASS "lfe_lp_hz"
 #define KEY_LFE_GAIN "lfe_gain_db"
+#define KEY_INVERT "spk_invert"
 #define KEY_AMP "amp"
 #define KEY_AMP_PBTL "amp_pbtl"
 #define KEY_AMP_LEVEL "amp_level"
@@ -554,6 +555,25 @@ esp_err_t settings_get_lfe_gain(int32_t *db, int32_t fallback) {
 esp_err_t settings_set_lfe_gain(int32_t db) {
   static const char *const keys[] = {KEY_LFE_GAIN};
   return write_i32("Subwoofer LFE gain", 1, keys, &db);
+}
+
+esp_err_t settings_get_invert(bool *invert) {
+  if (invert == NULL) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  nvs_handle_t handle = 0;
+  bool opened = open_read(&handle) == ESP_OK;
+  *invert = read_i32(handle, opened, KEY_INVERT, 0) != 0;
+  if (opened) {
+    nvs_close(handle);
+  }
+  return ESP_OK;
+}
+
+esp_err_t settings_set_invert(bool invert) {
+  static const char *const keys[] = {KEY_INVERT};
+  const int32_t v = invert ? 1 : 0;
+  return write_i32("Polarity", 1, keys, &v);
 }
 
 esp_err_t settings_get_amp(int32_t *kind, int32_t *pbtl, int32_t *level_pct,

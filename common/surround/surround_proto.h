@@ -30,8 +30,10 @@
  * 14: Room EQ's sweeps as REW's (docs/room-eq-design.md): CAL_PLAY carries the
  * sweep's length, range and RMS level, and pink noise for Check levels.
  * 15: REW measuring mode (docs/calibration.md, Set up with REW): SET_MEASURE and
- * STATUS.measure_*. Built on 13, so with the same option. */
-#define SURROUND_PROTO_VERSION   15
+ * STATUS.measure_*. Built on 13, so with the same option.
+ * 16: the front speakers' high-pass matching the subwoofer's crossover and
+ * the output polarity (CONFIG, SET_CONFIG). */
+#define SURROUND_PROTO_VERSION   16
 #define SURROUND_PROTO_ROOMEQ    1
 #define SURROUND_PROTO_MEASURE   1
 #else
@@ -264,6 +266,8 @@ typedef struct __attribute__((packed)) {
   uint8_t multichannel; /* built with CONFIG_AIRPLAY_MULTICHANNEL */
   uint16_t lowpass_hz;  /* subwoofer crossover, SURROUND_LOWPASS_* */
   uint8_t lfe_gain_db;  /* subwoofer LFE gain, 0 .. SURROUND_LFE_GAIN_MAX_DB */
+  uint8_t invert;       /* output polarity flipped (saved on the speaker) */
+  uint16_t highpass_hz; /* front high-pass in use, 0 = full range */
 } surround_config_t;
 
 #define SURROUND_SET_CHANNEL 0x01U
@@ -271,6 +275,11 @@ typedef struct __attribute__((packed)) {
 #define SURROUND_SET_DELAY   0x04U
 #define SURROUND_SET_LOWPASS 0x08U
 #define SURROUND_SET_LFE_GAIN 0x10U
+#define SURROUND_SET_INVERT   0x20U
+/* The front speakers' high-pass (L, R, mono mix; other roles ignore it), set
+ * by the Streamer to the subwoofer's crossover while a subwoofer is there.
+ * Stereo sources only; not saved, the Streamer sends it on every link. */
+#define SURROUND_SET_HIGHPASS 0x40U
 
 typedef struct __attribute__((packed)) {
   uint8_t fields; /* SURROUND_SET_*: which of the values below to apply */
@@ -279,6 +288,8 @@ typedef struct __attribute__((packed)) {
   int32_t delay_us;
   uint16_t lowpass_hz;
   uint8_t lfe_gain_db;
+  uint8_t invert;
+  uint16_t highpass_hz; /* 0 or SURROUND_LOWPASS_MIN_HZ .. _MAX_HZ */
 } surround_set_config_t;
 
 #define SURROUND_STATUS_ACTIVE    0x01U /* a stream is started */

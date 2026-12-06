@@ -176,7 +176,10 @@ speaker's own sound up there instead.
   flat), **Bass limited** (the bass management high-pass, 80 Hz at
   12 dB/octave) or **Subwoofer** (20 Hz at 24 dB/octave, chosen by itself
   for the subwoofer), with REW's room curve on top (**HF fall**, **LF
-  rise**). A bi-amp driver's target goes through its own crossover.
+  rise**). A bi-amp driver's target goes through its own crossover. A
+  front speaker with the subwoofer's matching high-pass is measured with it
+  and its target rolls off with it, so nothing is boosted below the
+  crossover; the subwoofer's goes through its low-pass the same way.
 - **Target level**: by default the speaker's own level, as REW sets it;
   drag the dashed target line up or down on the graph, or type a level.
 - **Filters**, as REW's filter tasks: individual and overall max boost,

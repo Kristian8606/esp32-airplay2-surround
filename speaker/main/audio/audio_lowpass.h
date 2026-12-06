@@ -1,11 +1,12 @@
 #pragma once
 
-/* Subwoofer crossover (pure C, no IDF calls, host-tested).
+/* Subwoofer crossover (pure C, no IDF calls).
  *
  * A Linkwitz-Riley low-pass of 4th order (24 dB/octave), as AV receivers and
  * active crossovers use: two identical 2nd-order Butterworth sections
- * (Q = 1/sqrt(2)) in a row, -6 dB at the crossover frequency, so a main
- * speaker's matching high-pass would sum flat with it. Float PCM, stereo
+ * (Q = 1/sqrt(2)) in a row, -6 dB at the crossover frequency. The front
+ * speakers' matching LR4 high-pass (high = true) sums flat and in phase
+ * with it. Float PCM, stereo
  * interleaved, in place; each channel has its own state.
  *
  * The coefficients are designed in double once per frequency/rate change.
@@ -22,6 +23,7 @@ typedef struct {
 } audio_lowpass_coeff_t;
 
 typedef struct {
+  bool high;     /* high-pass (the front speakers' match), set before use */
   uint32_t hz;   /* the coefficients are for this frequency; 0 = off */
   uint32_t rate; /* ... and this sample rate */
   audio_lowpass_coeff_t c;
@@ -45,6 +47,23 @@ static inline bool audio_lowpass_design(audio_lowpass_coeff_t *c, double hz,
   return true;
 }
 
+/* 2nd-order Butterworth high-pass, the low-pass's mirror: an LR4 high-pass
+ * and LR4 low-pass at one frequency sum flat and in phase. */
+static inline bool audio_highpass_design(audio_lowpass_coeff_t *c, double hz,
+                                         double rate) {
+  if (!c || hz <= 0.0 || rate <= 0.0 || hz >= rate * 0.5) return false;
+  const double w0 = 2.0 * M_PI * hz / rate;
+  const double cw = cos(w0);
+  const double alpha = sin(w0) / (2.0 * M_SQRT1_2);
+  const double a0 = 1.0 + alpha;
+  c->b0 = (float)((1.0 + cw) * 0.5 / a0);
+  c->b1 = (float)(-(1.0 + cw) / a0);
+  c->b2 = c->b0;
+  c->a1 = (float)(-2.0 * cw / a0);
+  c->a2 = (float)((1.0 - alpha) / a0);
+  return true;
+}
+
 static inline void audio_lowpass_reset(audio_lowpass_t *lp) {
   for (int ch = 0; ch < 2; ++ch)
     for (int s = 0; s < 2; ++s) lp->z[ch][s][0] = lp->z[ch][s][1] = 0.0f;
@@ -62,7 +81,10 @@ static inline bool audio_lowpass_prepare(audio_lowpass_t *lp, uint32_t hz,
   }
   if (hz != lp->hz || rate != lp->rate) {
     audio_lowpass_coeff_t c;
-    if (!audio_lowpass_design(&c, (double)hz, (double)rate)) {
+    const bool ok = lp->high
+                        ? audio_highpass_design(&c, (double)hz, (double)rate)
+                        : audio_lowpass_design(&c, (double)hz, (double)rate);
+    if (!ok) {
       if (lp->hz != 0U) audio_lowpass_reset(lp);
       lp->hz = 0U;
       return false;

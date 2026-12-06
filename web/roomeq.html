@@ -1050,6 +1050,9 @@ async function calculate(){
   * the room curve (HF fall, LF rise) and the level. */
  const hpN=o.lfs/6,tgt=(L,f)=>L+o.tilt*Math.log2(f/1000)+o.bass/(1+Math.pow(f/100,2))+(o.lfc>0?-10*Math.log10(1+Math.pow(o.lfc/f,2*hpN)):0);
  const lowpass=spk&&spk.lowpass_hz?spk.lowpass_hz:0,lowHz=lowpass||300;
+ /* A front speaker's high-pass matching the subwoofer (stereo), in its
+  * sweep too: the target rolls off with it, no boost below it. */
+ const highpass=spk&&spk.highpass_hz?spk.highpass_hz:0;
  const micHi=use.every(m=>m.mic==='flat')?20000:16000;
  /* The curve corrected: the room (500 ms) below 350 Hz, above 700 Hz the
   * speaker's own sound (frequency-dependent window) at the room's level
@@ -1090,11 +1093,13 @@ async function calculate(){
   /* The subwoofer through the Streamer's crossover: LR4, two Butterworth
    * sections (audio_lowpass.h). */
   if(w.role==='sub'&&lowpass){const k=bq('LP',lowpass,0,Math.SQRT1_2);for(let g=0;g<GCOUNT;g++)xo[g]+=2*magDb(k,g);}
+  const hpOn=highpass&&(w.role==='full'||w.role==='woofer');
+  if(hpOn){const k=bq('HP',highpass,0,Math.SQRT1_2);for(let g=0;g<GCOUNT;g++)xo[g]+=2*magDb(k,g);}
   w.xo=xo;w.T=new Float64Array(GCOUNT);for(let g=0;g<GCOUNT;g++)w.T[g]=tgt(L,gridF(g))+xo[g];
   /* Where the crossover leaves the driver within 10 dB of full level. */
   let x10lo=0,x10hi=GCOUNT-1;
   if(w.role==='woofer'||w.role==='sub')while(x10hi>0&&xo[x10hi]<-10)x10hi--;
-  if(w.role==='tweeter')while(x10lo<GCOUNT-1&&xo[x10lo]<-10)x10lo++;
+  if(w.role==='tweeter'||hpOn)while(x10lo<GCOUNT-1&&xo[x10lo]<-10)x10lo++;
   /* The tweeter's level: what it needs to meet the target (its preamp),
    * raised by at most the overall max boost, which then leaves the less
    * for its filters. */
@@ -1102,7 +1107,7 @@ async function calculate(){
   const Tl=w.T.map(v=>v-w.level);
   let lo=w.lo,hi=w.hi;
   if(w.role==='woofer'||w.role==='sub')hi=Math.min(hi,gridF(x10hi));
-  if(w.role==='tweeter')lo=Math.max(lo,gridF(x10lo));
+  if(w.role==='tweeter'||hpOn)lo=Math.max(lo,gridF(x10lo));
   if(w.role==='sub')hi=Math.min(hi,300);
   lo=Math.max(lo,o.from);hi=Math.min(hi,o.to);
   [lo,hi]=matchRange(w.S,Tl,lo,hi);

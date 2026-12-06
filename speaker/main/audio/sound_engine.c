@@ -169,6 +169,7 @@ static const char *STATUS_TAG = "audio_status";
 
 static void apply_stereo_route(float *block, uint32_t frames,
                                bool multichannel);
+static void mc_mark(uint32_t rtp, bool multichannel);
 
 /* The payload format of a buffered block by its SSRC: Apple's table first,
  * then (CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) the Streamer player's lane
@@ -1854,8 +1855,9 @@ static void buffered_drain_limiter(aac_decoder_t *decoder, uint32_t pcm_generati
   const int frames = aac_decoder_drain(decoder, s.pcm_f32,
                                         AP2_PCM_CAPACITY_FRAMES, &tail);
   if (frames > 0) {
-    apply_stereo_route(s.pcm_f32, (uint32_t)frames,
-                       aac_decoder_get_mc_status(NULL, NULL, NULL, 0));
+    const bool mc = aac_decoder_get_mc_status(NULL, NULL, NULL, 0);
+    apply_stereo_route(s.pcm_f32, (uint32_t)frames, mc);
+    mc_mark(tail.output_rtp, mc);
     (void)pcm_store_with_backpressure(tail.output_rtp, s.pcm_f32, (size_t)frames,
                                       tail.channels, pcm_generation, seq, stream_epoch);
   } else if (frames < 0) ESP_LOGW(TAG, "AAC limiter tail drain failed");
@@ -2398,6 +2400,7 @@ static void ap2_buffered_processor_task(void *arg) {
       multichannel_block = surround_player_format_multichannel(payload_format);
 #endif
     apply_stereo_route(s.pcm_f32, (uint32_t)frames, multichannel_block);
+    mc_mark(pcm_rtp, multichannel_block);
     const pcm_store_result_t stored = pcm_store_with_backpressure(
         pcm_rtp, s.pcm_f32, (size_t)frames, channels,
         snap.pcm_generation, packet.seq, packet.stream_epoch);
@@ -2661,6 +2664,7 @@ static void realtime_stage_task(void *arg) {
       alac_in_silence = false;
     }
     apply_stereo_route(pcm, frames, false); /* realtime ALAC: always stereo */
+    mc_mark(cursor, false);
 
     bool published = false;
     while (__atomic_load_n(&s.engine_running, __ATOMIC_ACQUIRE)) {
@@ -2832,11 +2836,110 @@ void sound_engine_set_lfe_lowpass_hz(uint32_t hz) {
   __atomic_store_n(&s_lfe_lowpass_hz, hz, __ATOMIC_RELEASE);
 }
 
-static void lfe_lowpass_apply(float *block, uint32_t frames, int sample_rate) {
-  const uint32_t hz = __atomic_load_n(&s_lfe_lowpass_hz, __ATOMIC_ACQUIRE);
+/* The crossover is for stereo sources only: a 5.1/7.1 LFE plays direct
+ * (Dolby already limits it to 120 Hz), so multichannel blocks skip it. */
+static void lfe_lowpass_apply(float *block, uint32_t frames, int sample_rate,
+                              bool multichannel) {
+  const uint32_t hz =
+      multichannel ? 0U : __atomic_load_n(&s_lfe_lowpass_hz, __ATOMIC_ACQUIRE);
   if (audio_lowpass_prepare(&s_lfe_lowpass, hz,
                             sample_rate > 0 ? (uint32_t)sample_rate : 44100U))
     audio_lowpass_process(&s_lfe_lowpass, block, frames);
+}
+
+/* Front speakers' high-pass matching the subwoofer's crossover (stereo
+ * only), and the output polarity; both on the I2S side like the crossover. */
+static uint32_t s_front_highpass_hz;
+static audio_lowpass_t s_front_highpass = {.high = true};
+static uint32_t s_invert;
+static float s_polarity_now = 1.0f;
+
+void sound_engine_set_front_highpass_hz(uint32_t hz) {
+  __atomic_store_n(&s_front_highpass_hz, hz, __ATOMIC_RELEASE);
+}
+
+void sound_engine_set_invert(bool invert) {
+  __atomic_store_n(&s_invert, invert ? 1U : 0U, __ATOMIC_RELEASE);
+}
+
+static void front_highpass_apply(float *block, uint32_t frames, int sample_rate,
+                                 bool multichannel) {
+  const uint32_t hz = multichannel
+                          ? 0U
+                          : __atomic_load_n(&s_front_highpass_hz, __ATOMIC_ACQUIRE);
+  if (audio_lowpass_prepare(&s_front_highpass, hz,
+                            sample_rate > 0 ? (uint32_t)sample_rate : 44100U))
+    audio_lowpass_process(&s_front_highpass, block, frames);
+}
+
+/* A change of polarity ramps through zero in about 20 ms: no click. */
+static void polarity_apply(float *block, uint32_t frames, int sample_rate) {
+  const float target =
+      __atomic_load_n(&s_invert, __ATOMIC_ACQUIRE) ? -1.0f : 1.0f;
+  if (s_polarity_now == 1.0f && target == 1.0f) return;
+  const float step =
+      2.0f / (0.020f * (float)(sample_rate > 0 ? sample_rate : 44100));
+  float g = s_polarity_now;
+  for (uint32_t f = 0; f < frames; ++f) {
+    if (g < target) g = fminf(g + step, target);
+    else if (g > target) g = fmaxf(g - step, target);
+    block[2U * f] *= g;
+    block[2U * f + 1U] *= g;
+  }
+  s_polarity_now = g;
+}
+
+/* Which blocks are 5.1/7.1, for the I2S side. A block's format is known
+ * where it is decoded, up to the PCM window ahead of the I2S side, so the
+ * producer marks the RTP of the first block in a new format and the I2S
+ * side switches when it plays that block. A mark not reached yet is
+ * replaced by a newer one (two format changes within the window: the
+ * blocks between play as the older format). */
+static portMUX_TYPE s_mc_mux = portMUX_INITIALIZER_UNLOCKED;
+static bool s_mc_marked;    /* producer: format of the last block it marked */
+static bool s_mc_pending;   /* a mark the I2S side has not reached */
+static uint32_t s_mc_pending_rtp;
+static bool s_mc_playing;   /* I2S side: format of the block it plays */
+
+/* A mark farther ahead of the played block than this belongs to an earlier
+ * timeline (FLUSH, seek): it applies at once. */
+#define MC_MARK_STALE_FRAMES (4 * 48000)
+
+static void mc_mark(uint32_t rtp, bool multichannel) {
+  taskENTER_CRITICAL(&s_mc_mux);
+  if (multichannel != s_mc_marked) {
+    s_mc_marked = multichannel;
+    s_mc_pending = true;
+    s_mc_pending_rtp = rtp;
+  }
+  taskEXIT_CRITICAL(&s_mc_mux);
+}
+
+static bool mc_block_playing(uint32_t rtp, uint32_t frames) {
+  bool changed = false;
+  taskENTER_CRITICAL(&s_mc_mux);
+  if (s_mc_pending) {
+    const int32_t d = (int32_t)(rtp + frames - s_mc_pending_rtp);
+    if (d > 0 || d < -MC_MARK_STALE_FRAMES) {
+      changed = s_mc_playing != s_mc_marked;
+      s_mc_playing = s_mc_marked;
+      s_mc_pending = false;
+    }
+  }
+  const bool mc = s_mc_playing;
+  taskEXIT_CRITICAL(&s_mc_mux);
+  if (changed) {
+    const uint32_t lp = __atomic_load_n(&s_lfe_lowpass_hz, __ATOMIC_ACQUIRE);
+    const uint32_t hp = __atomic_load_n(&s_front_highpass_hz, __ATOMIC_ACQUIRE);
+    if (lp != 0U) {
+      if (mc) ESP_LOGI(TAG, "subwoofer: 5.1/7.1 LFE plays direct, crossover off");
+      else ESP_LOGI(TAG, "subwoofer: stereo, crossover %" PRIu32 " Hz", lp);
+    } else if (hp != 0U) {
+      if (mc) ESP_LOGI(TAG, "front: 5.1/7.1 plays full range");
+      else ESP_LOGI(TAG, "front: stereo, high-pass %" PRIu32 " Hz", hp);
+    }
+  }
+  return mc;
 }
 
 /* Subwoofer LFE gain for 5.1/7.1 (audio_lfe.h), set by the link task.
@@ -2920,9 +3023,12 @@ static void measure_count_clips(const float *block, uint32_t frames) {
  * EQ changes are heard within the DMA queue (~87 ms) instead of the whole
  * PCM window. */
 static const audio_out_sample_t *output_stage(float *block, uint32_t frames,
-                                              int sample_rate,
+                                              uint32_t rtp, int sample_rate,
                                               int32_t current_q15[2]) {
-  lfe_lowpass_apply(block, frames, sample_rate);
+  const bool mc = mc_block_playing(rtp, frames);
+  lfe_lowpass_apply(block, frames, sample_rate, mc);
+  front_highpass_apply(block, frames, sample_rate, mc);
+  polarity_apply(block, frames, sample_rate);
   audio_eq_process(block, frames, 2, sample_rate > 0 ? sample_rate : 44100);
   apply_output_volume_f32(block, frames, current_q15);
   /* REW mode measures the speaker itself: no loudness, and a peak above
@@ -2969,6 +3075,7 @@ static bool playout_flush_checked(const char *reason) {
     /* I2S is stopped. Only now forget the EQ and loudness filters' memory of
      * the audio before the stop, so whatever plays next starts from silence. */
     audio_lowpass_reset(&s_lfe_lowpass);
+    audio_lowpass_reset(&s_front_highpass);
     audio_lfe_limiter_reset(&s_lfe_limiter);
     audio_eq_reset_state();
     audio_loudness_reset();
@@ -3000,6 +3107,7 @@ static bool playout_keep_running_stop(const char *reason, bool *idle_zeros) {
   }
   /* What plays next starts from silence, as after a real stop. */
   audio_lowpass_reset(&s_lfe_lowpass);
+  audio_lowpass_reset(&s_front_highpass);
   audio_lfe_limiter_reset(&s_lfe_limiter);
   audio_eq_reset_state();
   audio_loudness_reset();
@@ -3220,7 +3328,9 @@ static esp_err_t roomcal_play(cal_chirp_kind_t kind, float gain, int bursts,
     }
     /* Silence too, so the filters ring out naturally after each chirp. The
      * subwoofer's crossover is in the path, so its delay is measured. */
-    lfe_lowpass_apply(block, frames, (int)rate);
+    lfe_lowpass_apply(block, frames, (int)rate, false);
+    front_highpass_apply(block, frames, (int)rate, false);
+    polarity_apply(block, frames, (int)rate);
     if (raw) {
       audio_eq_process_raw(block, frames, 2, (int)rate);
     } else {
@@ -3777,8 +3887,8 @@ static void ap2_playout_task(void *arg) {
       }
 
       const audio_out_sample_t *out_block =
-          output_stage(block, AUDIO_PLAYOUT_FRAMES, snap.format.sample_rate,
-                     volume_current_q15);
+          output_stage(block, AUDIO_PLAYOUT_FRAMES, real_start_rtp,
+                       snap.format.sample_rate, volume_current_q15);
       if (playout_write(out_block, AUDIO_PLAYOUT_FRAMES,
                                      real_start_rtp, snap.generation) != ESP_OK) {
           (void)playout_flush_checked("warm-write-fail");
@@ -3982,8 +4092,8 @@ static void ap2_playout_task(void *arg) {
         continue;
       }
       const audio_out_sample_t *out_block =
-          output_stage(block, AUDIO_PLAYOUT_FRAMES, snap.format.sample_rate,
-                     volume_current_q15);
+          output_stage(block, AUDIO_PLAYOUT_FRAMES, real_start_rtp,
+                       snap.format.sample_rate, volume_current_q15);
       const esp_err_t first_err = playout_write(out_block, AUDIO_PLAYOUT_FRAMES,
                                                 real_start_rtp, snap.generation);
       if (first_err != ESP_OK) {
@@ -4091,8 +4201,8 @@ static void ap2_playout_task(void *arg) {
     if (current.generation != snap.generation ||
         current.format_generation != snap.format_generation) continue;
     const audio_out_sample_t *out_block =
-        output_stage(block, AUDIO_PLAYOUT_FRAMES, snap.format.sample_rate,
-                     volume_current_q15);
+        output_stage(block, AUDIO_PLAYOUT_FRAMES, cursor_rtp,
+                     snap.format.sample_rate, volume_current_q15);
 #if defined(CONFIG_AIRPLAY_DIAG_PLAYOUT) && CONFIG_AIRPLAY_DIAG_PLAYOUT
     PD_MAX(max_work_us, esp_timer_get_time() - pd_work_start_us);
 #endif

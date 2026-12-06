@@ -65,6 +65,28 @@ a{color:var(--accent);text-decoration:none}
 .c-bad{background:rgba(255,69,58,.16);color:#ff8a80}
 .ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .ctl .full{grid-column:1/-1}
+.fg .fgh{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.bass-b{font-size:12px;color:var(--text);border:1px solid var(--accent);border-radius:999px;padding:6px 12px;background:none;font-family:inherit;cursor:pointer}
+.bass-b:hover{background:var(--accent-soft)}
+/* The subwoofer's Bass window. */
+.bd-ov{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto}
+.bd-ov[hidden]{display:none}
+.bd-dlg{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line2);border-radius:24px;padding:20px 22px;color:var(--text)}
+.bd-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bd-h h2{margin:0;font-size:20px}
+.bd-x{background:none;border:none;color:var(--muted);font-size:26px;line-height:1;cursor:pointer;padding:0 4px}
+.bd-sub{color:var(--muted);font-size:13px;margin:4px 0 18px;line-height:1.5}
+.bd-row{margin-bottom:16px}
+.bd-row label,.bd-lab{display:block;font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:1.2px}
+.bd-seg{display:flex;gap:6px}
+.bd-seg button{flex:1;padding:9px 10px;background:none;border:1px solid var(--line2);border-radius:10px;color:var(--text);font-family:inherit;font-size:13px;cursor:pointer}
+.bd-seg button.on{background:var(--accent-soft);border-color:var(--accent)}
+.bd-seg button:disabled{opacity:.45;cursor:default}
+.bd-hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.bd-act{display:flex;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+.bd-act .msg{margin-right:auto}
+.bd-act button{padding:8px 18px;border-radius:999px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid var(--line2);background:transparent;color:var(--text)}
+.bd-act .bd-save{background:var(--text);color:var(--bg);border-color:transparent}
 .fg label{display:block;font-size:10px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:1.2px}
 select,input{width:100%;padding:10px 12px;background:#0a0a0b;border:1px solid var(--line2);border-radius:10px;color:var(--text);font-size:14px;font-family:inherit}
 select:focus,input:focus{outline:none;border-color:var(--accent)}
@@ -299,7 +321,7 @@ select:disabled,input:disabled{opacity:.45}
  </div></div></div>
 </div>
 <div class='grid' id='list'><div class='panel empty'>Loading...</div></div>
-<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 7.1 play each channel on its own speaker only: with 5.1 the rear pair is silent, and with 7.1 the rear channels are not heard if there is no rear speaker. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> the subwoofer plays only below it, the stereo mix and the LFE channel alike (24 dB/octave; 120 Hz suits both); the other speakers play their full range. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/7.1 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Streamer.</div>
+<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 7.1 play each channel on its own speaker only: with 5.1 the rear pair is silent, and with 7.1 the rear channels are not heard if there is no rear speaker. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> with a stereo source the subwoofer plays the mix below it (24 dB/octave), and with <b>Front speakers</b> on High-pass at crossover (the default) the front pair gets the matching high-pass, so the bass below it comes from the subwoofer alone and the two add up flat; Full range keeps the fronts' bass. 5.1/7.1 play every channel full range and the LFE direct. <b>Polarity:</b> 180° when the subwoofer and the fronts cancel around the crossover. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/7.1 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Streamer.</div>
 </div><script>
 function updatePlaybackRange(range){
  const min=Number(range.min), span=Number(range.max)-min;
@@ -330,33 +352,90 @@ function makeCard(s){
  const k=key(s.mac),d=document.createElement('div');d.className='tile';d.id='c'+k;
  d.innerHTML="<div class='t-head'><div class='rb'></div><span class='t-right'><span class='wifi' style='display:none'><i></i><i></i><i></i><i></i></span><span class='badge'></span></span></div><div class='t-name'><h2></h2><div class='meta'></div></div>"+
   "<div class='play'><div class='pl-what'></div><div class='pl-fmt'></div></div>"+
-  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd></dl>"+
+  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd><dt class='bass-t' style='display:none'>Bass</dt><dd class='s-bass' style='display:none'></dd></dl>"+
   "<div class='t-dev'><div class='t-dev-h'>Device details</div><div class='ctl'><div class='fg full'><label>Role</label><select>"+ROLES.map(r=>"<option value='"+r[0]+"'>"+r[1]+"</option>").join('')+"</select></div>"+
   "<div class='fg'><label>Level (dB)</label><input type='number' class='trim' min='-30' max='0' step='0.5'></div>"+
-  "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div>"+
-  "<div class='fg lpf' style='display:none'><label>Crossover (low-pass)</label><select class='lp'>"+LOWPASS.map(v=>"<option value='"+v+"'>"+lpName(v)+"</option>").join('')+"</select></div>"+
-  "<div class='fg lpf' style='display:none'><label>LFE gain (5.1/7.1)</label><select class='lg'>"+LFEGAIN.map(v=>"<option value='"+v+"'>"+(v?'+'+v+' dB':'0 dB')+"</option>").join('')+"</select></div></div>"+
-  "<div class='fw'></div><div class='actions'><span class='links'></span><span class='msg'></span><button class='btn'>Save</button></div><div class='note' style='display:none'></div></div>";
- const c={el:d,dirty:false,mac:s.mac,sel:d.querySelector('select'),trim:d.querySelector('.trim'),delay:d.querySelector('.delay'),lp:d.querySelector('.lp'),lg:d.querySelector('.lg'),lpf:d.querySelectorAll('.lpf'),btn:d.querySelector('.btn'),msg:d.querySelector('.msg'),note:d.querySelector('.note')};
- [c.sel,c.trim,c.delay,c.lp,c.lg].forEach(x=>x.addEventListener('input',()=>{c.dirty=true;c.msg.textContent='';showLp(c);}));
+  "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div></div>"+
+  "<div class='fw'></div><div class='actions'><span class='links'></span><button type='button' class='bass-b' style='display:none'>Bass</button><span class='msg'></span><button class='btn'>Save</button></div><div class='note' style='display:none'></div></div>";
+ const c={el:d,dirty:false,mac:s.mac,sel:d.querySelector('select'),trim:d.querySelector('.trim'),delay:d.querySelector('.delay'),bassB:d.querySelector('.bass-b'),btn:d.querySelector('.btn'),msg:d.querySelector('.msg'),note:d.querySelector('.note')};
+ [c.sel,c.trim,c.delay].forEach(x=>x.addEventListener('input',()=>{c.dirty=true;c.msg.textContent='';}));
  c.btn.onclick=()=>save(c);
+ c.bassB.onclick=()=>bassOpen(c);
  cards[k]=c;return c;
 }
 /* Subwoofer crossover (spk_link.c): only the subwoofer role uses it. */
 function lpName(v){return v?v+' Hz':'Off';}
-function setLp(c,hz){
- if(hz===undefined)return;
- const v=String(hz);
- if(![...c.lp.options].some(o=>o.value===v))c.lp.add(new Option(lpName(hz),v));
- c.lp.value=v;
+/* The subwoofer's Front speakers setting and crossover (from the list), for
+ * the fronts' Bass row. */
+let bassCtx={frontHp:true,subHz:null};
+/* The Bass row: the subwoofer's crossover and polarity, a front's
+ * high-pass; null for the other roles. */
+function bassInfo(s){
+ const p=s.playback,mc=!!(p&&p.active&&p.channels>2);
+ if(s.channel===3){
+  if(s.lowpass_hz===undefined)return null;
+  return (mc?'LFE direct, no crossover':s.lowpass_hz?'Low-pass '+s.lowpass_hz+' Hz':'No crossover')+(s.invert?' · 180°':'');
+ }
+ if(s.channel!==0&&s.channel!==1&&s.channel!==-1||s.highpass_hz===undefined)return null;
+ if(mc)return 'Full range (5.1/7.1)';
+ if(s.highpass_hz)return 'High-pass '+s.highpass_hz+' Hz';
+ return 'Full range'+(bassCtx.subHz===null?' · no subwoofer':bassCtx.subHz===0?' · crossover off':!bassCtx.frontHp?' · set on the subwoofer':'');
 }
-function showLp(c){c.lpf.forEach(e=>e.style.display=c.sel.value==='3'&&c.lpOk?'':'none');}
-function setLg(c,db){
- if(db===undefined)return;
- const v=String(db);
- if(![...c.lg.options].some(o=>o.value===v))c.lg.add(new Option('+'+db+' dB',v));
- c.lg.value=v;
+/* ---- The subwoofer's Bass window: crossover, the fronts' high-pass,
+ * polarity and LFE gain, saved on their own (the tile's Save keeps role,
+ * level and delay). ---- */
+let bd=null,bdCard=null,bdSt=null;
+function bdQ(x){return bd.querySelector(x);}
+function bdOpt(sel,v,name){if(![...sel.options].some(o=>o.value===String(v)))sel.add(new Option(name,String(v)));sel.value=String(v);}
+function bassBuild(){
+ bd=document.createElement('div');bd.className='bd-ov';bd.hidden=true;
+ bd.innerHTML="<div class='bd-dlg' role='dialog' aria-modal='true' aria-labelledby='bd-t'>"+
+  "<div class='bd-h'><h2 id='bd-t'>Subwoofer bass</h2><button type='button' class='bd-x' aria-label='Close'>&times;</button></div>"+
+  "<p class='bd-sub'>How the subwoofer and the front speakers share the bass. Save applies it at once, also while music plays.</p>"+
+  "<div class='bd-row'><label for='bd-lp'>Crossover (stereo)</label><select id='bd-lp'>"+LOWPASS.map(v=>"<option value='"+v+"'>"+lpName(v)+"</option>").join('')+"</select><div class='bd-hint' id='bd-lp-h'></div></div>"+
+  "<div class='bd-row'><span class='bd-lab'>Front speakers (stereo)</span><div class='bd-seg' role='group' aria-label='Front speakers'><button type='button' data-fh='1'>High-pass at crossover</button><button type='button' data-fh='0'>Full range</button></div><div class='bd-hint' id='bd-fh-h'></div></div>"+
+  "<div class='bd-row'><span class='bd-lab'>Polarity</span><div class='bd-seg' role='group' aria-label='Polarity'><button type='button' data-inv='0'>0°</button><button type='button' data-inv='1'>180°</button></div><div class='bd-hint'>180° when the bass around the crossover sounds thin: the subwoofer stands farther away than the fronts, or its amplifier is late. Keep the one that sounds fuller from your seat.</div></div>"+
+  "<div class='bd-row'><label for='bd-lg'>LFE gain (5.1/7.1)</label><select id='bd-lg'>"+LFEGAIN.map(v=>"<option value='"+v+"'>"+(v?'+'+v+' dB':'0 dB')+"</option>").join('')+"</select><div class='bd-hint'>With films the LFE channel plays direct, with no crossover. +10 dB is the standard.</div></div>"+
+  "<div class='bd-act'><span class='msg' id='bd-msg'></span><button type='button' class='bd-c'>Close</button><button type='button' class='bd-save'>Save</button></div></div>";
+ document.body.appendChild(bd);
+ bdQ('.bd-x').onclick=bdQ('.bd-c').onclick=bassClose;
+ bd.addEventListener('click',e=>{if(e.target===bd)bassClose();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bd&&!bd.hidden)bassClose();});
+ bdQ('#bd-lp').onchange=()=>{bdSt.lp=parseInt(bdQ('#bd-lp').value,10);bassDraw();};
+ bdQ('#bd-lg').onchange=()=>{bdSt.lg=parseInt(bdQ('#bd-lg').value,10);bassDraw();};
+ bd.querySelectorAll('[data-fh]').forEach(b=>b.onclick=()=>{bdSt.fh=b.dataset.fh==='1';bassDraw();});
+ bd.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>{bdSt.inv=b.dataset.inv==='1';bassDraw();});
+ bdQ('.bd-save').onclick=bassSave;
 }
+function bassOpen(c){
+ if(!bd)bassBuild();
+ const s=c.s;if(!s)return;
+ bdCard=c;bdSt={lp:s.lowpass_hz,lg:s.lfe_gain_db,inv:!!s.invert,fh:bassCtx.frontHp};
+ bdOpt(bdQ('#bd-lp'),bdSt.lp,lpName(bdSt.lp));bdOpt(bdQ('#bd-lg'),bdSt.lg,'+'+bdSt.lg+' dB');
+ bdQ('#bd-t').textContent='Subwoofer bass';bdQ('#bd-msg').textContent='';
+ bd.hidden=false;bassDraw();bdQ('#bd-lp').focus();
+}
+function bassDraw(){
+ const st=bdSt,off=!st.lp;
+ bdQ('#bd-lp-h').textContent=off?'Off: the subwoofer plays the whole mix. For a subwoofer whose own amplifier has a low-pass.':
+  'With stereo the subwoofer plays the mix of L and R below '+st.lp+' Hz (24 dB/octave). Pick about 1.5 times the lowest frequency your fronts play well.';
+ bd.querySelectorAll('[data-fh]').forEach(b=>{b.classList.toggle('on',!off&&(b.dataset.fh==='1')===st.fh);b.disabled=off;});
+ bdQ('#bd-fh-h').textContent=off?'Crossover Off: the front speakers play full range.':
+  st.fh?'The front speakers get a matching '+st.lp+' Hz high-pass and add up flat with the subwoofer. They play full range again while the subwoofer is offline, and with 5.1/7.1.':
+  'The front speakers keep their bass and the subwoofer adds to it.';
+ bd.querySelectorAll('[data-inv]').forEach(b=>b.classList.toggle('on',(b.dataset.inv==='1')===st.inv));
+}
+async function bassSave(){
+ const m=bdQ('#bd-msg'),b=bdQ('.bd-save');
+ const body={mac:bdCard.mac,lowpass_hz:bdSt.lp,lfe_gain_db:bdSt.lg,invert:bdSt.inv,front_hp:bdSt.fh};
+ b.disabled=true;m.className='msg';m.textContent='Saving...';
+ try{const r=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
+  if(d.success){m.className='msg ok';m.textContent='Saved';setTimeout(load,400);}
+  else{m.className='msg err';m.textContent=d.error||'Error';}
+ }catch(e){m.className='msg err';m.textContent='Error';}
+ b.disabled=false;
+}
+function bassClose(){bd.hidden=true;const c=bdCard;bdCard=null;if(c)c.bassB.focus();}
 function rate(hz){return hz%1000?(hz/1000).toFixed(1)+' kHz':(hz/1000)+' kHz';}
 function layout(n){return n==8?['7.1','c-71']:n==6?['5.1','c-51']:n==2?['Stereo','c-st']:n==1?['Mono','c-mono']:[n+' ch','c-mono'];}
 /* What a role plays from a stereo source (same table as spk_link.c):
@@ -426,14 +505,17 @@ function update(c,s,dup,common){
  q('.s-wifi').textContent=wi.t;q('.s-wifi').className='s-wifi '+wi.c;
  wb.style.display=wi.n?'':'none';wb.className='wifi '+wi.c;wb.title=wi.n?'Wi-Fi '+wi.t:'';
  wb.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',i<wi.n));
+ const bi=bassInfo(s);q('.bass-t').style.display=q('.s-bass').style.display=bi?'':'none';q('.s-bass').textContent=bi||'';
  c.el.classList.toggle('live',live);
  const have=s.channel!==undefined;
- [c.sel,c.trim,c.delay,c.lp,c.lg,c.btn].forEach(x=>x.disabled=!have);
+ [c.sel,c.trim,c.delay,c.btn].forEach(x=>x.disabled=!have);
+ c.s=s;
  c.lpOk=s.lowpass_hz!==undefined&&s.lfe_gain_db!==undefined; /* an older speaker has neither */
  /* Never touch a field that is being edited or is open. */
  const editing=c.el.contains(document.activeElement)&&document.activeElement.tagName!=='BUTTON';
- if(have&&!c.dirty&&!editing){c.sel.value=String(s.channel);c.trim.value=s.trim_db;c.delay.value=s.delay_ms;setLp(c,s.lowpass_hz);setLg(c,s.lfe_gain_db);}
- showLp(c);
+ if(have&&!c.dirty&&!editing){c.sel.value=String(s.channel);c.trim.value=s.trim_db;c.delay.value=s.delay_ms;}
+ /* The subwoofer's Bass window, once it is saved in that role. */
+ c.bassB.style.display=s.channel===3&&c.lpOk?'':'none';
  const notes=[];
  if(have&&!s.multichannel)notes.push('This speaker was built without multichannel support: it ignores the role and plays the stereo mix.');
  if(dup)notes.push('Another speaker has the same role.');
@@ -527,6 +609,8 @@ async function load(){
  const builds={};d.speakers.forEach(s=>{builds[s.firmware]=(builds[s.firmware]||0)+1;});
  const ranked=Object.keys(builds).sort((a,b)=>builds[b]-builds[a]);
  const common=ranked.length>1&&builds[ranked[0]]>builds[ranked[1]]?ranked[0]:null;
+ const sub=d.speakers.find(s=>s.channel===3&&s.lowpass_hz!==undefined);
+ bassCtx={frontHp:d.front_hp!==false,subHz:sub?sub.lowpass_hz:null};
  updateRoom(d.speakers);updateNow(d.speakers);
  if(!d.speakers.length){list.innerHTML="<div class='panel empty'>No speaker connected.<br>Speakers find the Streamer by themselves on the same Wi-Fi.</div>";for(const k in cards)delete cards[k];return;}
  const empty=list.querySelector('.empty');if(empty)empty.remove();
@@ -542,8 +626,7 @@ async function load(){
 }
 async function save(c){
  const body={mac:c.mac,channel:parseInt(c.sel.value,10),trim_db:parseFloat(c.trim.value),delay_ms:parseFloat(c.delay.value)};
- if(body.channel===3&&c.lpOk){body.lowpass_hz=parseInt(c.lp.value,10);body.lfe_gain_db=parseInt(c.lg.value,10);}
- if(isNaN(body.trim_db)||isNaN(body.delay_ms)){c.msg.className='msg err';c.msg.textContent='Enter numbers';return;}
+  if(isNaN(body.trim_db)||isNaN(body.delay_ms)){c.msg.className='msg err';c.msg.textContent='Enter numbers';return;}
  c.btn.disabled=true;c.msg.className='msg';c.msg.textContent='Saving...';
  try{const r=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
   if(d.success){c.dirty=false;c.msg.className='msg ok';c.msg.textContent='Saved';setTimeout(load,400);}

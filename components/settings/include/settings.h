@@ -85,6 +85,11 @@ esp_err_t settings_set_lfe_lowpass(int32_t hz);
 esp_err_t settings_get_lfe_gain(int32_t *db, int32_t fallback);
 esp_err_t settings_set_lfe_gain(int32_t db);
 
+/* Surround speaker output polarity flipped, set from the Streamer web page
+ * (the subwoofer's Polarity). false when nothing saved. */
+esp_err_t settings_get_invert(bool *invert);
+esp_err_t settings_set_invert(bool invert);
+
 /* Speaker amplifier, in builds with the TAS5805M. kind: 0 TAS5805M,
  * 1 I2S DAC + amplifier. pbtl: 0 BTL, 1 PBTL. level_pct: the level "pot",
  * 1-100. modulation: 0 BD, 1 1SPW. 0, 0, 70 and 0 when nothing saved. */

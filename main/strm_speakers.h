@@ -64,6 +64,13 @@ void strm_speakers_fw_busy(strm_fw_busy_t *out);
 esp_err_t strm_speakers_set_config(const uint8_t mac[6],
                                  const surround_set_config_t *cfg);
 
+/* The subwoofer's "Front speakers" setting: true (the default) gives the L,
+ * R and mono mix speakers a high-pass at the subwoofer's crossover for
+ * stereo sources, while a subwoofer with a crossover is connected; false
+ * keeps them full range. Saved in NVS and sent to the speakers at once. */
+bool strm_speakers_front_hp(void);
+esp_err_t strm_speakers_set_front_hp(bool on);
+
 /* Room calibration: ask the speaker with this MAC to play test chirps; its
  * CAL_RESULT goes to strm_calib_on_result(). The link waits play_ms longer for
  * it than for chirps (it plays instead of answering). ESP_ERR_NOT_FOUND when

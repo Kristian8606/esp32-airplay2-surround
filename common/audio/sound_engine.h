@@ -174,11 +174,20 @@ void sound_engine_set_measure(bool active, uint32_t mute_mask);
 /* Samples above full scale (both outputs) since the last call, and their
  * highest peak (1.0 = full scale; 0 when none). */
 uint32_t sound_engine_take_measure_clips(float *peak);
-/* Surround subwoofer: crossover low-pass on everything it plays (a stereo
- * source's mix and the LFE channel alike), Linkwitz-Riley 24 dB/octave,
- * before the EQ. 0 = off, the default; spk_link.c sets it from the role.
- * Heard within the DMA queue (~87 ms). Runtime only, no NVS. */
+/* Surround subwoofer: crossover low-pass on a stereo source's mix,
+ * Linkwitz-Riley 24 dB/octave, before the EQ; a 5.1/7.1 LFE plays direct.
+ * 0 = off, the default; spk_link.c sets it from the role. Heard within the
+ * DMA queue (~87 ms). Runtime only, no NVS. */
 void sound_engine_set_lfe_lowpass_hz(uint32_t hz);
+/* Surround front speakers (and mono mix) with a subwoofer: the matching
+ * Linkwitz-Riley 24 dB/octave high-pass at the subwoofer's crossover, on
+ * stereo sources only (5.1/7.1 play full range), before the EQ. 0 = off,
+ * the default; the Streamer sets it. Runtime only, no NVS. */
+void sound_engine_set_front_highpass_hz(uint32_t hz);
+/* Output polarity flipped (180 degrees), e.g. a subwoofer that adds better
+ * to the fronts that way; a short ramp avoids a click. spk_link.c sets it
+ * from the speaker's saved setting. */
+void sound_engine_set_invert(bool invert);
 /* Surround subwoofer: the LFE gain of 5.1/7.1 in dB (0 = none), the level
  * the LFE channel is mixed below the others. Stereo blocks keep unity
  * gain. While it is set, a limiter at the end of the chain keeps the
