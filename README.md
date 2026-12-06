@@ -587,8 +587,6 @@ under each, and its **Save** applies them at once. The **Bass** row of the
 tiles shows what is in use. The Streamer passes them on to the other
 speakers where needed, so nothing has to be set on the fronts.
 
-<a href="images/bass-routes.svg"><img src="images/bass-routes.svg" alt="Who plays the bass: with stereo the fronts play L and R above 80 Hz and the subwoofer plays (L+R)/2 below it; with 5.1 every channel plays full range and the subwoofer plays the LFE direct" width="100%"></a>
-
 #### Crossover (stereo)
 
 With a stereo source (AirPlay music, the radio, the USB player) the
@@ -616,17 +614,11 @@ they add up **flat and in phase**: the sum is 0 dB at every frequency. A
 bonus: the fronts' woofers no longer move for the deepest bass, so they
 play cleaner and can go louder.
 
-<a href="images/bass-highpass.svg"><img src="images/bass-highpass.svg" alt="High-pass at crossover: the fronts' high-pass and the subwoofer's low-pass at 80 Hz add up to a flat 0 dB" width="100%"></a>
-
 **Full range** keeps all the fronts' bass and the subwoofer adds to it. This
 is for large fronts where the subwoofer should only help, but the two
 overlap: below the crossover the bass is doubled (up to +6 dB, boomy), and
 near the crossover the subwoofer's filter has turned its phase so far that
-the two partly cancel (a hole of about −7 dB). The graphs are the ideal
-case, with both at the same distance; a real room adds its own peaks and
-dips, which [Room EQ](docs/calibration.md) shows.
-
-<a href="images/bass-fullrange.svg"><img src="images/bass-fullrange.svg" alt="Full range: the fronts plus the subwoofer give up to +5 dB below 30 Hz and a dip of about -7 dB near 80 Hz" width="100%"></a>
+the two partly cancel (a hole of about −7 dB).
 
 The fronts go back to **full range by themselves** when there is nothing to
 hand the bass to: while no subwoofer is connected (or it has been silent for
@@ -648,8 +640,6 @@ rumble) **without the crossover**. The film's mix already limits the LFE to
 the top of the effects away. The subwoofer's tile shows *LFE direct, no
 crossover* while it plays.
 
-<a href="images/bass-lfe.svg"><img src="images/bass-lfe.svg" alt="The film's LFE channel, up to 120 Hz, plays direct; an 80 Hz crossover would cut it by 11 dB at 100 Hz" width="100%"></a>
-
 **LFE gain (5.1/7.1)**: 5.1 and 7.1 mix their LFE channel 10 dB lower than
 the other channels, and a receiver adds those 10 dB back. **+10 dB** is the
 standard; 0 or +5 dB for less rumble. Stereo is never boosted, and a limiter
@@ -662,8 +652,6 @@ fronts, or its amplifier adds a few milliseconds of its own. Then, around
 the crossover, its bass arrives up to half a wave late and cancels the
 fronts' instead of adding to them: the bass around the crossover sounds thin.
 **180°** turns that cancelling into adding.
-
-<a href="images/bass-polarity.svg"><img src="images/bass-polarity.svg" alt="With the subwoofer 5 ms late, 0 degrees leaves a 12 dB dip near the crossover and 180 degrees fills it" width="100%"></a>
 
 To choose, sit in your usual place with music that has a steady bass line,
 switch between 0° and 180° (Save after each), and keep the one where the
