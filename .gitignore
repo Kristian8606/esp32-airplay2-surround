@@ -18,3 +18,7 @@ docs/datasheets/
 # Roadmaps are working notes, kept locally (docs/ holds what readers need)
 ROADMAP_*.md
 .local-notes/
+
+# Tests stay local
+tools/test_sub_align.js
+tools/test_fit_filters.js

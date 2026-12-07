@@ -227,10 +227,7 @@ speaker's own sound up there instead.
   flatness target is dropped. Two peaking filters within 1/12 octave, both
   cuts or both boosts, become one while that leaves the curve within 0.6 dB
   of the flatness target (or of the fit before); a narrow deep one beside a
-  wide shallow one stays two. `node tools/test_fit_filters.js` checks the
-  rule (a peak cut to the line; a dip within the limit raised to it, a
-  deeper one left; the limit in all caps the rest; nothing raised at 0 dB)
-  and the merging.
+  wide shallow one stays two.
 - **The subwoofer's target is a straight line**: no room curve, no low cut,
   not bent by its crossover. Move it up or down (▲ ▼, or drag it) to choose
   what is cut: every peak above it is cut down to it, a dip below it is
@@ -415,12 +412,6 @@ alike (an LR4 low-pass and high-pass have the same phase at every
 frequency), so the timing between them stays. With the fronts on **Full
 range** only the subwoofer has a filter in stereo, so in films it plays
 about that filter's delay early.
-
-`node tools/test_sub_align.js` checks the search on simulated speakers
-(LR4 filters, a sealed box, distances, an amplifier's delay, a wall
-reflection, the polarity, the crossover Off) against the same search on
-their exact responses: within 0.01 ms; and the level against the same bands
-of the exact responses, twice as loud reading 6.02 dB more.
 
 <a href="../images/roomeq-page.png"><img src="../images/roomeq-page.png" alt="Room EQ page: measured response of a 2-way speaker, its target and the expected result, with the filters for the woofer and the tweeter" width="100%"></a>
 
