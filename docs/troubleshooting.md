@@ -72,7 +72,7 @@
 | The USB stick is not seen | The Library says *no drive*: the native USB port gets no 5 V (on many DevKitC boards a solder bridge, see [the USB stick](usb-player.md#usb-player-experimental)). *Not FAT32*: format it FAT32 with a Master Boot Record. |
 | A song from the stick stops every few seconds | `buffering: The file comes too slowly` in the Streamer log: on an ESP32-S3 a WAV 5.1 / 7.1 or a 7.1 at 24-bit is too heavy; convert it to FLAC (16-bit for 7.1), or use an ESP32-P4 Streamer. |
 | A TAS5805M speaker is silent, its tile red | Its Amplifier card says why; the log lines and fixes are in [TAS5805M amplifier → Troubleshooting](tas5805m-amplifier.md#troubleshooting). A speaker with a DAC in a TAS5805M build: choose **I2S DAC + amplifier** on its card. |
-| A test from the Streamer is too loud or too quiet | Its **Test level** next to Calibrate ([Room calibration](calibration.md#room-calibration)); on a TAS5805M speaker also its level on the Amplifier card |
+| A test from the Streamer is too loud or too quiet | Its **Test level** in the Setup of Calibration & Room EQ ([Test level](calibration.md#test-level)); on a TAS5805M speaker also its level on the Amplifier card |
 | No log or no flashing over the Streamer's USB port | An ESP32-S3 Streamer's console is on its **UART** port; the native USB port is the USB player's. The ESP32-P4's console is on its USB-C. |
 
 Every board streams its log to `http://<board-ip>/logs`. Useful lines:

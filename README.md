@@ -75,12 +75,13 @@ system.
 - 🎤 **Room calibration** with an INMP441 microphone on the Streamer (or the
   ESP32-P4 board's own): distance, delay and level of every speaker measured
   from your seat, applied with one click.
-- 📈 **Room EQ** with the same microphone, as REW works, in four steps
-  (measure, correct, levels and delays, align): its sweep, graph,
-  smoothing, target types and filters, each speaker corrected from your seat
-  and checked by measuring it again; a bi-amp speaker gets its woofer and
-  tweeter aligned, and the subwoofer its delay, polarity and level against
-  the fronts.
+- 📈 **Calibration & Room EQ** with the same microphone, as REW works, on
+  one page: a card for each speaker with its measurements, graph, target
+  and filters, corrected from your seat and checked by measuring it again;
+  then levels and delays, then the subwoofer's delay, polarity and level
+  against the fronts. A bi-amp speaker gets its woofer and tweeter aligned.
+  On an ESP32-P4 (or an S3 with 16 MB) the measurements stay on the
+  Streamer, so every browser shows them.
 - 📐 **Set up with REW**: REW measures through AirPlay from a Mac, or
   through the Streamer's USB sound card, while only the speaker or driver you
   click plays, and its filters go straight to that speaker
@@ -674,8 +675,8 @@ switch between 0° and 180° (Save after each), and keep the one where the
 bass around the crossover sounds fuller. Polarity applies to everything the
 subwoofer plays, films too.
 
-With the microphone, Room EQ finds both for you: **Align → Subwoofer and
-front speakers** measures the fronts and the subwoofer and proposes the
+With the microphone, Calibration & Room EQ finds both for you: **Step 3,
+Subwoofer and front speakers** measures the fronts and the subwoofer and proposes the
 subwoofer's delay and polarity that make them add up in phase around the
 crossover. It proposes a change only when it is sure; otherwise it says
 the seat is unclear and changes nothing. When the subwoofer is late even

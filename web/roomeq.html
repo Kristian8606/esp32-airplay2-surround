@@ -999,7 +999,7 @@ $id('clear').onclick=()=>{
   lsKeys('roomeq.card.').concat(lsKeys('roomeq.draft.')).concat(OLD_KEYS).forEach(lsDel);
   meas=[];$id('st-move').hidden=true;await storeLoad();renderCards();msgTo=null;setMsg('Deleted.','ok');});};
 /* ==== Driver alignment (bi-amp) ====
- * docs/calibration.md, 5. Alignment (bi-amp): from a sweep with each driver
+ * docs/calibration.md, Bi-amp drivers: from a sweep with each driver
  * on its own and the speaker's EQ on (the check after Apply & Save, or
  * Measure for alignment), both impulse responses on the emission time
  * axis: each burst from its own FRACTIONAL start (the Streamer's emit time;
@@ -1160,7 +1160,7 @@ function alignGo(cd){if(busy||!cd.on)return;msgTo=cd.mac;alignWanted=cd.mac;alMs
 function alignBothGo(cd){if(busy||!cd.on||!cd.align)return;msgTo=cd.mac;alignBothWanted=cd.mac;startSweep(cd.mac,false,false);}
 
 /* ==== Subwoofer and front speakers ====
- * docs/calibration.md, Alignment, Subwoofer and front speakers. For stereo:
+ * docs/calibration.md, Subwoofer and front speakers. For stereo:
  * the fronts (L, R, mono mix) and the subwoofer swept one after another as
  * they play now (EQ, high-pass, low-pass and polarity on), microphone at
  * position 1. Each sweep is on the emission time axis of its own speaker
