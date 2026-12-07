@@ -1,4 +1,5 @@
 #include "strm_fw.h"
+#include "strm_roomeq_store.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -37,6 +38,7 @@ typedef struct {
 } strm_fw_record_t;
 
 static const esp_partition_t *s_part;
+static size_t s_cap; /* how much of s_part an image may use */
 static SemaphoreHandle_t s_lock;
 static strm_fw_image_t s_img;
 
@@ -88,12 +90,14 @@ esp_err_t strm_fw_init(void) {
              STRM_FW_PARTITION);
     return ESP_ERR_NOT_FOUND;
   }
+  /* The speaker cards may keep the end of the partition (strm_roomeq_store.h). */
+  s_cap = strm_roomeq_store_start_in(s_part);
   nvs_handle_t h;
   strm_fw_record_t r = {0};
   size_t len = sizeof(r);
   if (nvs_open(STRM_FW_NVS_NS, NVS_READONLY, &h) == ESP_OK) {
     if (nvs_get_blob(h, STRM_FW_NVS_KEY, &r, &len) == ESP_OK && len == sizeof(r) &&
-        r.magic == STRM_FW_NVS_MAGIC && r.size > 0 && r.size <= s_part->size) {
+        r.magic == STRM_FW_NVS_MAGIC && r.size > 0 && r.size <= s_cap) {
       s_img.valid = true;
       s_img.size = r.size;
       memcpy(s_img.sha256, r.sha256, sizeof(s_img.sha256));
@@ -115,7 +119,7 @@ esp_err_t strm_fw_init(void) {
             (unsigned)s_img.size);
   } else {
     AP_LOGI(TAG, "no speaker firmware stored (%u KiB available)",
-            (unsigned)(s_part->size / 1024U));
+            (unsigned)(s_cap / 1024U));
   }
   return ESP_OK;
 }
@@ -128,7 +132,7 @@ void strm_fw_get(strm_fw_image_t *out) {
   xSemaphoreGive(s_lock);
 }
 
-size_t strm_fw_capacity(void) { return s_part ? s_part->size : 0U; }
+size_t strm_fw_capacity(void) { return s_part ? s_cap : 0U; }
 
 /* Receive up to `want` bytes; false on an error or a stalled sender. */
 static bool recv_some(httpd_req_t *req, uint8_t *buf, size_t want, size_t *got) {
@@ -182,7 +186,7 @@ esp_err_t strm_fw_receive(httpd_req_t *req, const char **why) {
     return ESP_ERR_NOT_FOUND;
   }
   const size_t total = req->content_len;
-  if (total == 0 || total > s_part->size) {
+  if (total == 0 || total > s_cap) {
     *why = total ? "Firmware larger than the Streamer's storage partition"
                  : "No firmware uploaded";
     return ESP_ERR_INVALID_SIZE;
@@ -221,7 +225,7 @@ esp_err_t strm_fw_receive(httpd_req_t *req, const char **why) {
   for (;;) {
     while (erased < written + have) {
       size_t n = STRM_FW_ERASE_BLOCK;
-      if (erased + n > s_part->size) n = s_part->size - erased;
+      if (erased + n > s_cap) n = s_cap - erased;
       err = esp_partition_erase_range(s_part, erased, n);
       if (err != ESP_OK) break;
       erased += n;

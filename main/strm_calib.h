@@ -188,8 +188,22 @@ void strm_calib_sweep_done(void);
 void strm_calib_release_recording(void);
 void strm_calib_get(strm_cal_status_t *out);
 /* Send the suggestions to the speakers (they save them like a manual edit).
- * Returns how many speakers took them through *applied. */
-esp_err_t strm_calib_apply(int *applied);
+ * Returns how many speakers took them through *applied. t: the page's time
+ * (ms since 1970, 0 unknown), kept as when it was applied. */
+esp_err_t strm_calib_apply(int *applied, int64_t t);
+/* When Calibrate was last applied (ms since 1970, from the page; 0 never). */
+int64_t strm_calib_applied_t(void);
+/* What the last applied Calibrate measured of mac: its distance (m), and
+ * whether its EQ was saved since (eq_after: its level may be out of date).
+ * false: never calibrated. */
+bool strm_calib_speaker_cal(const uint8_t mac[6], float *distance_m, bool *eq_after);
+/* A speaker's EQ was saved (Room EQ's Apply & Save, a REW import). */
+void strm_calib_note_eq_saved(const uint8_t mac[6]);
+/* Test tone (Room EQ, Step 2): CAL_NOISE_S of Check levels' pink noise from
+ * mac through its EQ and with its Level, nothing recorded. level_db10: RMS,
+ * INT16_MIN for the loudest Check levels allows (also the most). The sender's
+ * session ends for it, as for Calibrate. */
+esp_err_t strm_calib_tone_start(const uint8_t mac[6], int16_t level_db10);
 void strm_calib_discard(void);
 /* A run (test or measurement) is under way: speakers must not be disturbed. */
 bool strm_calib_running(void);

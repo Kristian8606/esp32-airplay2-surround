@@ -116,7 +116,14 @@ static bool s_waiting;
 static surround_cal_result_t s_result;
 static uint8_t s_seq;
 
-typedef enum { CAL_MODE_TEST, CAL_MODE_FULL, CAL_MODE_SWEEP, CAL_MODE_LEVELS, CAL_MODE_TOGETHER } cal_mode_t;
+typedef enum {
+  CAL_MODE_TEST,
+  CAL_MODE_FULL,
+  CAL_MODE_SWEEP,
+  CAL_MODE_LEVELS,
+  CAL_MODE_TOGETHER,
+  CAL_MODE_TONE,
+} cal_mode_t;
 static struct {
   uint8_t mac[6];
   bool raw, per_way;
@@ -1335,17 +1342,50 @@ static void run_levels(bool mic_ok, const char *mic_why, float noise_dbfs) {
               lv.clipped ? "; clipped: turn the level down" : "");
 }
 
+/* Test tone (Room EQ, Step 2): the pink noise of Check levels from one
+ * speaker through its EQ, as it plays, for CAL_NOISE_S; nothing recorded.
+ * The level asked (strm_calib_tone_start keeps it within Check levels'
+ * limits) plus the speaker's own Level, so speakers compare by ear as they
+ * play. */
+static void run_tone(void) {
+  strm_cal_speaker_t o;
+  if (!find_request_speaker(&o)) {
+    set_message(STRM_CAL_FAILED, "The speaker is not connected");
+    return;
+  }
+  surround_config_t cfg;
+  const int16_t trim = strm_speakers_config_of(o.mac, &cfg) ? cfg.trim_db10 : 0;
+  int32_t lvl = (int32_t)s_sweep_req.opts.level_db10 + trim;
+  if (lvl < STRM_CAL_LEVEL_MIN_DB10) lvl = STRM_CAL_LEVEL_MIN_DB10;
+  strm_cal_sweep_opts_t opts = {.level_db10 = (int16_t)lvl, .repeats = 1};
+  set_message(STRM_CAL_BUSY, "Test tone: pink noise from %s for %.0f s at %.1f dBFS RMS "
+              "(its Level %+.1f dB)", o.name, CAL_NOISE_S, lvl / 10.0, trim / 10.0);
+  const uint32_t play_ms = (uint32_t)(CAL_NOISE_S * 1000.0) + 1000U;
+  /* No SURROUND_CAL_RAW: through the speaker's EQ. */
+  const bool played = request_play(&o, CAL_NOISE_PINK, 0, 1U, 0U, &opts, play_ms);
+  if (played) {
+    set_message(STRM_CAL_DONE, "Test tone from %s: %.0f s at %.1f dBFS RMS", o.name, CAL_NOISE_S,
+                lvl / 10.0);
+  } else {
+    set_message(STRM_CAL_FAILED, "%s did not play the test tone", o.name);
+  }
+}
+
 static void calib_task(void *arg) {
   const cal_mode_t mode = (cal_mode_t)(uintptr_t)arg;
   const bool mic_test = mode == CAL_MODE_TEST;
+  const bool tone = mode == CAL_MODE_TONE; /* plays, records nothing */
   bool stopped_airplay = false;
   float rms = 0.0f, peak = 0.0f;
   cal_noise_t noise = {0};
   const char *why = NULL;
   /* 1. Is there a microphone at all? This works while music plays, so the
    *    result is known before the sender is disconnected. */
-  set_message(STRM_CAL_BUSY, "Checking the microphone");
-  bool mic_ok = measure_noise(&rms, &peak, &noise, &why);
+  bool mic_ok = false;
+  if (!tone) {
+    set_message(STRM_CAL_BUSY, "Checking the microphone");
+    mic_ok = measure_noise(&rms, &peak, &noise, &why);
+  }
   if (mic_test) {
     store_noise(mic_ok, rms, peak);
     if (mic_ok) {
@@ -1361,6 +1401,8 @@ static void calib_task(void *arg) {
     stopped_airplay = had_sender;
     if (!quiet) {
       set_message(STRM_CAL_FAILED, "The AirPlay sender did not let go; try again");
+    } else if (tone) {
+      run_tone();
     } else {
       /* 3. The noise of the quiet room, then the speakers. Without a
        *    microphone they still play, so the procedure can be heard. */
@@ -1503,6 +1545,106 @@ esp_err_t strm_calib_cap_set(const uint8_t mac[6], int16_t cap_db10) {
   return err;
 }
 
+/* ---- When Calibrate was last applied, and what changed since ----
+ * In the same namespace: cal_t (ms since 1970, from the page: the Streamer
+ * may have no clock), and per speaker d<mac> (its distance, cm) and e<mac>
+ * (1: its EQ was saved since). */
+#define CAL_T_KEY "cal_t"
+
+static void spk_key(char prefix, const uint8_t mac[6], char key[16]) {
+  snprintf(key, 16, "%c%02x%02x%02x%02x%02x%02x", prefix, mac[0], mac[1], mac[2], mac[3], mac[4],
+           mac[5]);
+}
+
+int64_t strm_calib_applied_t(void) {
+  int64_t t = 0;
+  nvs_handle_t h;
+  if (nvs_open(CAL_CAP_NS, NVS_READONLY, &h) == ESP_OK) {
+    (void)nvs_get_i64(h, CAL_T_KEY, &t);
+    nvs_close(h);
+  }
+  return t;
+}
+
+/* The speakers page reads these every second: kept in RAM after the first
+ * read, forgotten when they change. HTTP task only. */
+#define CAL_REC_MAX 16
+typedef struct {
+  uint8_t mac[6];
+  bool found;
+  uint8_t e;
+  uint16_t cm;
+} cal_rec_t;
+static cal_rec_t s_rec[CAL_REC_MAX];
+static int s_nrec, s_rec_next;
+
+static void rec_forget(void) {
+  s_nrec = 0;
+  s_rec_next = 0;
+}
+
+bool strm_calib_speaker_cal(const uint8_t mac[6], float *distance_m, bool *eq_after) {
+  if (!mac) return false;
+  const cal_rec_t *c = NULL;
+  for (int i = 0; i < s_nrec && !c; ++i) {
+    if (memcmp(s_rec[i].mac, mac, 6) == 0) c = &s_rec[i];
+  }
+  if (!c) {
+    cal_rec_t r = {.found = false};
+    memcpy(r.mac, mac, 6);
+    nvs_handle_t h;
+    if (nvs_open(CAL_CAP_NS, NVS_READONLY, &h) == ESP_OK) {
+      char key[16];
+      spk_key('d', mac, key);
+      r.found = nvs_get_u16(h, key, &r.cm) == ESP_OK;
+      spk_key('e', mac, key);
+      (void)nvs_get_u8(h, key, &r.e);
+      nvs_close(h);
+    }
+    const int k = s_nrec < CAL_REC_MAX ? s_nrec++ : (s_rec_next++ % CAL_REC_MAX);
+    s_rec[k] = r;
+    c = &s_rec[k];
+  }
+  if (distance_m) *distance_m = c->cm / 100.0f;
+  if (eq_after) *eq_after = c->found && c->e != 0;
+  return c->found;
+}
+
+void strm_calib_note_eq_saved(const uint8_t mac[6]) {
+  nvs_handle_t h;
+  if (!mac || nvs_open(CAL_CAP_NS, NVS_READWRITE, &h) != ESP_OK) return;
+  char key[16];
+  uint8_t e = 0;
+  spk_key('e', mac, key);
+  if (nvs_get_u8(h, key, &e) != ESP_OK || e != 1) {
+    if (nvs_set_u8(h, key, 1) == ESP_OK) (void)nvs_commit(h);
+  }
+  nvs_close(h);
+  rec_forget();
+}
+
+/* After Apply: the time, and each speaker that took it (its distance, EQ not
+ * changed since). */
+static void note_applied(const strm_cal_status_t *st, const bool *took, int64_t t) {
+  nvs_handle_t h;
+  if (nvs_open(CAL_CAP_NS, NVS_READWRITE, &h) != ESP_OK) return;
+  if (t > 0) (void)nvs_set_i64(h, CAL_T_KEY, t);
+  for (int i = 0; i < st->count; ++i) {
+    const strm_cal_speaker_t *o = &st->spk[i];
+    if (!took[i]) continue;
+    char key[16];
+    if (o->measured && o->distance_m > 0.0f && o->distance_m < 600.0f) {
+      spk_key('d', o->mac, key);
+      (void)nvs_set_u16(h, key, (uint16_t)lroundf(o->distance_m * 100.0f));
+    }
+    spk_key('e', o->mac, key);
+    (void)nvs_set_u8(h, key, 0);
+  }
+  (void)nvs_commit(h);
+  nvs_close(h);
+  rec_forget();
+}
+
 #define CAL_TEST_KEY "test_db10"
 
 int16_t strm_calib_test_get(void) {
@@ -1604,6 +1746,26 @@ esp_err_t strm_calib_together_start(const strm_cal_sweep_opts_t *opts) {
 #endif
 }
 
+esp_err_t strm_calib_tone_start(const uint8_t mac[6], int16_t level_db10) {
+  if (!mac) return ESP_ERR_INVALID_ARG;
+  if (!connected_role(mac, NULL)) return ESP_ERR_NOT_FOUND;
+  /* Check levels' limits: its noise's peaks (4x RMS) at full scale at most
+   * and under the Test level, and the speaker's limit. */
+  int16_t lim = STRM_CAL_NOISE_MAX_DB10;
+  const int16_t test_rms = (int16_t)(strm_calib_test_get() - 121);
+  if (test_rms < lim) lim = test_rms;
+  const int16_t cap = strm_calib_cap_get(mac);
+  if (cap < lim) lim = cap;
+  int16_t lvl = level_db10 == INT16_MIN ? lim : level_db10;
+  if (lvl > lim) lvl = lim;
+  if (lvl < STRM_CAL_LEVEL_MIN_DB10) return ESP_ERR_INVALID_ARG;
+  if (strm_calib_running()) return ESP_ERR_INVALID_STATE;
+  memcpy(s_sweep_req.mac, mac, sizeof(s_sweep_req.mac));
+  memset(&s_sweep_req.opts, 0, sizeof(s_sweep_req.opts));
+  s_sweep_req.opts.level_db10 = lvl;
+  return start_mode(CAL_MODE_TONE);
+}
+
 esp_err_t strm_calib_levels_start(const uint8_t mac[6], int16_t level_db10) {
   if (!mac) return ESP_ERR_INVALID_ARG;
   if (!connected_role(mac, NULL)) return ESP_ERR_NOT_FOUND;
@@ -1668,7 +1830,7 @@ void strm_calib_get(strm_cal_status_t *out) {
 #endif
 }
 
-esp_err_t strm_calib_apply(int *applied) {
+esp_err_t strm_calib_apply(int *applied, int64_t t) {
   if (applied) *applied = 0;
   if (!init_once()) return ESP_ERR_NO_MEM;
   xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -1680,6 +1842,7 @@ esp_err_t strm_calib_apply(int *applied) {
   strm_cal_status_t st = s_status;
   xSemaphoreGive(s_lock);
   int n = 0;
+  bool took[SURROUND_MAX_SPEAKERS] = {false};
   for (int i = 0; i < st.count; ++i) {
     const strm_cal_speaker_t *o = &st.spk[i];
     if (!o->has_suggestion) continue;
@@ -1691,8 +1854,12 @@ esp_err_t strm_calib_apply(int *applied) {
       cfg.fields |= SURROUND_SET_TRIM;
       cfg.trim_db10 = (int16_t)lroundf(o->trim_db * 10.0f);
     }
-    if (strm_speakers_set_config(o->mac, &cfg) == ESP_OK) n++;
+    if (strm_speakers_set_config(o->mac, &cfg) == ESP_OK) {
+      took[i] = true;
+      n++;
+    }
   }
+  if (n > 0) note_applied(&st, took, t);
   AP_LOGI(TAG, "calibration applied to %d speakers", n);
   if (applied) *applied = n;
   strm_calib_discard();

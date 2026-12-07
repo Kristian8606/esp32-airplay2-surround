@@ -24,6 +24,7 @@
 #include "strm_fw.h"
 #include "strm_radio.h"
 #include "strm_rew.h"
+#include "strm_roomeq_store.h"
 #if CONFIG_STREAMER_USB_PLAYER
 #include "strm_player.h"
 #endif
@@ -87,6 +88,14 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
       cJSON_AddNumberToObject(o, "lfe_gain_db", sp->config.lfe_gain_db);
       cJSON_AddBoolToObject(o, "invert", sp->config.invert != 0U);
       cJSON_AddNumberToObject(o, "highpass_hz", sp->config.highpass_hz);
+    }
+    /* What the last applied Calibrate measured, and whether its EQ was saved
+     * since (Room EQ's Step 2). */
+    float dist = 0.0f;
+    bool eq_after = false;
+    if (strm_calib_speaker_cal(sp->mac, &dist, &eq_after)) {
+      cJSON_AddNumberToObject(o, "distance_m", roundf(dist * 100.0f) / 100.0f);
+      cJSON_AddBoolToObject(o, "eq_after_cal", eq_after);
     }
     if (sp->status_valid) {
       const surround_status_t *st = &sp->status;
@@ -512,6 +521,8 @@ static esp_err_t calibration_get_handler(httpd_req_t *req) {
   cJSON_AddNumberToObject(r, "steps", st.steps);
   cJSON_AddBoolToObject(r, "stream_active", !sound_engine_is_idle());
   cJSON_AddBoolToObject(r, "sender_stopped", st.sender_stopped);
+  const int64_t applied_t = strm_calib_applied_t();
+  if (applied_t > 0) cJSON_AddNumberToObject(r, "applied_t", (double)applied_t);
   if (st.noise_valid) {
     cJSON_AddNumberToObject(r, "noise_dbfs", roundf(st.noise_dbfs * 10.0f) / 10.0f);
     cJSON_AddNumberToObject(r, "peak_dbfs", roundf(st.peak_dbfs * 10.0f) / 10.0f);
@@ -607,7 +618,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   const char *error = NULL;
   const bool measuring = strcmp(action, "test") == 0 || strcmp(action, "start") == 0 ||
                          strcmp(action, "sweep") == 0 || strcmp(action, "levels") == 0 ||
-                         strcmp(action, "together") == 0;
+                         strcmp(action, "together") == 0 || strcmp(action, "tone") == 0;
   if (measuring && strm_rew_active()) {
     e = ESP_ERR_INVALID_STATE;
     error = "the REW mode is on: end it first";
@@ -671,6 +682,24 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit";
       else if (e == ESP_ERR_INVALID_ARG) error = "level -40 to -3 dBFS RMS";
     }
+  } else if (strcmp(action, "tone") == 0) {
+    /* Test tone: Check levels' pink noise through the speaker's EQ and with
+     * its Level; level_db (RMS) is optional */
+    const cJSON *m = cJSON_GetObjectItem(j, "mac");
+    const cJSON *lv = cJSON_GetObjectItem(j, "level_db");
+    uint8_t mac[6];
+    long n = INT16_MIN;
+    if (!cJSON_IsString(m) || !parse_mac(m->valuestring, mac)) {
+      error = "mac: the speaker's MAC";
+    } else if (lv && !web_json_int(lv, 10.0, INT16_MIN + 1, INT16_MAX, &n)) {
+      error = "level_db: RMS, -40 to -12 dBFS";
+    } else {
+      e = strm_calib_tone_start(mac, (int16_t)n);
+      if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
+      else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
+      else if (e == ESP_ERR_NOT_FOUND) error = "the speaker is not connected";
+      else if (e == ESP_ERR_INVALID_ARG) error = "level_db: RMS, -40 to -12 dBFS";
+    }
   } else if (strcmp(action, "cap") == 0) {
     const cJSON *m = cJSON_GetObjectItem(j, "mac");
     const cJSON *cp = cJSON_GetObjectItem(j, "cap_db");
@@ -690,14 +719,18 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
             ? strm_calib_test_set((int16_t)n) : ESP_ERR_INVALID_ARG;
     if (e == ESP_ERR_INVALID_ARG) error = "level_db: the Test level, -40 to -6 dBFS peak";
   } else if (strcmp(action, "apply") == 0) {
-    e = strm_calib_apply(&applied);
+    /* t: the page's clock (ms since 1970), kept as when it was applied */
+    const cJSON *tj = cJSON_GetObjectItem(j, "t");
+    const double t = cJSON_IsNumber(tj) && tj->valuedouble > 0.0 && tj->valuedouble < 1e15
+                         ? tj->valuedouble : 0.0;
+    e = strm_calib_apply(&applied, (int64_t)t);
     if (e == ESP_ERR_INVALID_STATE) error = "no results to apply";
     else if (e == ESP_ERR_NOT_FOUND) error = "no speaker took the results";
   } else if (strcmp(action, "discard") == 0) {
     strm_calib_discard();
     e = ESP_OK;
   } else {
-    error = "action: test, start, sweep, together, levels, cap, test_level, apply or discard";
+    error = "action: test, start, sweep, together, levels, tone, cap, test_level, apply or discard";
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();
@@ -812,6 +845,8 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
     httpd_resp_set_status(req, "502 Bad Gateway");
     return httpd_resp_sendstr(req, "The speaker did not answer");
   }
+  /* Saved: the levels Calibrate set may be out of date for this speaker. */
+  if (status == 200 && strcmp(action, "both") == 0) strm_calib_note_eq_saved(mac);
   char st[40];
   snprintf(st, sizeof(st), "%d %s", status, status == 200 ? "OK" : "Speaker");
   httpd_resp_set_status(req, st);
@@ -964,6 +999,7 @@ void web_role_register(httpd_handle_t server) {
 #undef REG
   strm_radio_register_web(server);
   strm_rew_register_web(server);
+  strm_roomeq_store_register_web(server);
 #if CONFIG_STREAMER_USB_PLAYER
   strm_player_register_web(server);
 #endif

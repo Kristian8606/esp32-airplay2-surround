@@ -18,6 +18,7 @@ set(STREAMER_SRCS
     "strm_calib.c"
     "strm_radio.c"
     "strm_rew.c"
+    "strm_roomeq_store.c"
     "strm_local_volume.c"
 )
 if(CONFIG_STREAMER_AIRPLAY_ARTWORK)
