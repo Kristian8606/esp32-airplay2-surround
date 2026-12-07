@@ -62,7 +62,8 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 | *Hint: the chirp came back inverted* | + and − may be swapped (or a 2-way speaker's tweeter is wired so); only a hint, nothing is changed |
 | *Subwoofer: level and delay by ear* | its low chirp gives a delay, but no level |
 | *Subwoofer: kept aligned with the fronts* | it was aligned in Room EQ ([Subwoofer and front speakers](#subwoofer-and-front-speakers)): its delay follows the fronts' new ones instead of its chirp |
-| *Subwoofer: aligned, kept (no front measured)* | the same, but no front was measured this time: its delay stays |
+| *Subwoofer: aligned, kept (no front measured)* / *(not every front measured)* | the same, but not every front was measured this time (the offset is to all of them): its delay stays; measure again |
+| *Subwoofer: aligned, kept (needs … ms, over 50)* | keeping the alignment would take a delay over the 50 ms limit: nothing moves |
 
 Two runs in a quiet room should agree within a few centimetres and about
 0.5 dB; if they do not, measure again before applying.
@@ -258,14 +259,20 @@ the delay of an AV receiver's subwoofer is set.
    amplifier may add a few more. Then every other speaker gets the
    difference, so their timing among them stays.
 7. **Apply** sets the delays and the subwoofer's polarity, kept on the
-   speakers as if set on their tiles.
+   speakers as if set on their tiles. It is all or nothing: if one speaker
+   does not take its change (it dropped off the network, say), the ones
+   already changed are set back and the page says so.
 
 Afterwards **Calibrate** keeps the subwoofer's timing to the fronts: it
 sets the fronts by distance, then the subwoofer at the same offset from
 their average (when that is below 0 ms, the other speakers get the
-difference again). A subwoofer delay changed by hand on the speakers page
-ends this, and Calibrate measures it by its chirp again. Align again after
-moving the subwoofer or changing its crossover.
+difference again). It does this only when every front was measured in that
+run, and only within the 50 ms limit; otherwise the subwoofer keeps its
+delay and its note says why. The alignment ends, and Calibrate measures the
+subwoofer by its chirp again, when what it was measured with changes: the
+subwoofer's delay set by hand, its crossover, **Front speakers** (High-pass
+or Full range), or which speaker is the subwoofer. The **Bass** window says
+so before you save such a change. Align again after moving the subwoofer.
 
 The delay found holds for films too: in 5.1 and 7.1 the LFE skips the
 low-pass and the fronts skip the high-pass, and the two filters delay

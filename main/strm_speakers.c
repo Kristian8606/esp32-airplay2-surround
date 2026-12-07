@@ -327,6 +327,16 @@ static fw_try_t *fw_tries(const uint8_t mac[6], uint32_t generation) {
   return t;
 }
 
+/* The attempts of this speaker at this image, without making an entry: the
+ * speakers list only reads (it runs every few seconds for the page). */
+static uint8_t fw_attempts(const uint8_t mac[6], uint32_t generation) {
+  for (size_t i = 0; i < sizeof(s_fw_tries) / sizeof(s_fw_tries[0]); ++i) {
+    if (memcmp(s_fw_tries[i].mac, mac, 6) == 0)
+      return s_fw_tries[i].generation == generation ? s_fw_tries[i].attempts : 0U;
+  }
+  return 0U;
+}
+
 /* A speaker may update now: at once, even during a stream (that speaker
  * stops playing for it), only not during a room calibration. */
 static bool fw_allowed(void) { return !strm_calib_running(); }
@@ -946,20 +956,20 @@ esp_err_t strm_speakers_set_sub_align(bool on, int32_t offset_us) {
   return ESP_OK;
 }
 
-bool strm_speakers_sub_delay(const uint8_t mac[6], int32_t *delay_us) {
-  if (!s_lock || !mac) return false;
-  bool sub = false;
+bool strm_speakers_config_of(const uint8_t mac[6], surround_config_t *out) {
+  if (!s_lock || !mac || !out) return false;
+  bool found = false;
   xSemaphoreTake(s_lock, portMAX_DELAY);
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
     const strm_speaker_t *sp = &s_spk[i];
     if (spk_joined(sp) && memcmp(sp->hello.mac, mac, 6) == 0) {
-      sub = sp->config.channel == SURROUND_ROLE_LFE;
-      if (sub && delay_us) *delay_us = sp->config.delay_us;
+      *out = sp->config;
+      found = true;
       break;
     }
   }
   xSemaphoreGive(s_lock);
-  return sub;
+  return found;
 }
 
 static void speakers_task(void *arg) {
@@ -1126,7 +1136,7 @@ size_t strm_speakers_list(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]) {
           : s_fw_busy.active && memcmp(s_fw_busy.mac, h->mac, 6) == 0 ? "updating"
           : h->version < SURROUND_PROTO_FW_UPDATE ? "manual"
           : img.halted ? "halted"
-          : fw_tries(h->mac, img.generation)->attempts >= STRM_FW_ATTEMPTS ? "failed"
+          : fw_attempts(h->mac, img.generation) >= STRM_FW_ATTEMPTS ? "failed"
                                                                          : "pending";
     }
   }

@@ -28,6 +28,7 @@
 #include "strm_player.h"
 #endif
 #include "strm_speakers.h"
+#include "surround_route.h"
 #include "settings.h"
 #ifdef CONFIG_ESP_HOSTED_HOST
 #include "strm_c6_fw.h"
@@ -242,8 +243,14 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   }
   if (!error && cfg.fields == 0U && !front_hp && !sub_align) error = "nothing to set";
   esp_err_t e = ESP_ERR_INVALID_ARG;
-  int32_t sub_was_us = 0;
-  const bool sub = !error && strm_speakers_sub_delay(mac, &sub_was_us);
+  /* The speaker's settings before this request: what ends the subwoofer's
+   * alignment is a change, not a value sent again as it was. */
+  surround_config_t was = {0};
+  const bool known = !error && strm_speakers_config_of(mac, &was);
+  const bool was_sub = known && was.channel == SURROUND_ROLE_LFE;
+  const bool front_hp_was = strm_speakers_front_hp();
+  if (!error && sub_align && !cJSON_IsFalse(sub_align) && !was_sub)
+    error = "sub_align_ms: for the subwoofer only";
   if (!error && cfg.fields != 0U) {
     e = strm_speakers_set_config(mac, &cfg);
     if (e == ESP_ERR_NOT_FOUND) error = "speaker not connected";
@@ -255,14 +262,30 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
     e = strm_speakers_set_front_hp(cJSON_IsTrue(front_hp));
     if (e != ESP_OK) error = esp_err_to_name(e);
   }
-  /* Saved with the delay Room EQ sets. A subwoofer delay changed by hand
-   * ends the alignment: Calibrate then measures it as before. */
+  /* Saved with the delay Room EQ sets. What the alignment was measured
+   * with ends it when it changes, and Calibrate then measures the subwoofer
+   * by its chirp as before: its delay set by hand, its crossover, the front
+   * speakers' setting, or which speaker is the subwoofer. */
   if (!error && sub_align) {
     e = strm_speakers_set_sub_align(!cJSON_IsFalse(sub_align), (int32_t)align_us);
     if (e != ESP_OK) error = esp_err_to_name(e);
-  } else if (!error && sub && (cfg.fields & SURROUND_SET_DELAY) &&
-             cfg.delay_us != sub_was_us && strm_speakers_sub_align(NULL)) {
-    (void)strm_speakers_set_sub_align(false, 0);
+  } else if (!error && strm_speakers_sub_align(NULL)) {
+    const char *why = NULL;
+    if (was_sub && (cfg.fields & SURROUND_SET_DELAY) && cfg.delay_us != was.delay_us) {
+      why = "its delay was set by hand";
+    } else if (was_sub && (cfg.fields & SURROUND_SET_LOWPASS) &&
+               cfg.lowpass_hz != was.lowpass_hz) {
+      why = "its crossover changed";
+    } else if (front_hp && cJSON_IsTrue(front_hp) != front_hp_was) {
+      why = "the front speakers' setting changed";
+    } else if (known && (cfg.fields & SURROUND_SET_CHANNEL) &&
+               (cfg.channel == SURROUND_ROLE_LFE) != was_sub) {
+      why = "a speaker became or stopped being the subwoofer";
+    }
+    if (why) {
+      AP_LOGI("web_streamer", "subwoofer alignment ends: %s", why);
+      (void)strm_speakers_set_sub_align(false, 0);
+    }
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();

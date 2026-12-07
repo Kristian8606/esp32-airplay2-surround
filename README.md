@@ -635,8 +635,8 @@ overlap: below the crossover the bass is doubled (up to +6 dB, boomy), and
 near the crossover the subwoofer's filter has turned its phase so far that
 the two partly cancel (a hole of about −7 dB).
 
-The fronts go back to **full range by themselves** when there is nothing to
-hand the bass to: while no subwoofer is connected (or it has been silent for
+The fronts go back to **full range by themselves**, with a 20 ms crossfade
+and no click, when there is nothing to hand the bass to: while no subwoofer is connected (or it has been silent for
 about 4 s, for example switched off), while its crossover is **Off**, and
 while a 5.1 / 7.1 source plays. The **Bass** row of every front tile says
 what it does now and why (*High-pass 80 Hz*, *Full range · no subwoofer*,

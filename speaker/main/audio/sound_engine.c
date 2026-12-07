@@ -2830,7 +2830,7 @@ void sound_engine_set_stereo_route(sound_stereo_route_t route) {
  * room calibration), like the EQ: it filters exactly what is heard, and a
  * stop clears it together with the EQ's state. */
 static uint32_t s_lfe_lowpass_hz;
-static audio_lowpass_t s_lfe_lowpass;
+static audio_xover_t s_lfe_lowpass;
 
 void sound_engine_set_lfe_lowpass_hz(uint32_t hz) {
   __atomic_store_n(&s_lfe_lowpass_hz, hz, __ATOMIC_RELEASE);
@@ -2842,15 +2842,15 @@ static void lfe_lowpass_apply(float *block, uint32_t frames, int sample_rate,
                               bool multichannel) {
   const uint32_t hz =
       multichannel ? 0U : __atomic_load_n(&s_lfe_lowpass_hz, __ATOMIC_ACQUIRE);
-  if (audio_lowpass_prepare(&s_lfe_lowpass, hz,
-                            sample_rate > 0 ? (uint32_t)sample_rate : 44100U))
-    audio_lowpass_process(&s_lfe_lowpass, block, frames);
+  audio_xover_process(&s_lfe_lowpass, hz,
+                      sample_rate > 0 ? (uint32_t)sample_rate : 44100U, block,
+                      frames);
 }
 
 /* Front speakers' high-pass matching the subwoofer's crossover (stereo
  * only), and the output polarity; both on the I2S side like the crossover. */
 static uint32_t s_front_highpass_hz;
-static audio_lowpass_t s_front_highpass = {.high = true};
+static audio_xover_t s_front_highpass = {.f = {.high = true}};
 static uint32_t s_invert;
 static float s_polarity_now = 1.0f;
 
@@ -2867,9 +2867,9 @@ static void front_highpass_apply(float *block, uint32_t frames, int sample_rate,
   const uint32_t hz = multichannel
                           ? 0U
                           : __atomic_load_n(&s_front_highpass_hz, __ATOMIC_ACQUIRE);
-  if (audio_lowpass_prepare(&s_front_highpass, hz,
-                            sample_rate > 0 ? (uint32_t)sample_rate : 44100U))
-    audio_lowpass_process(&s_front_highpass, block, frames);
+  audio_xover_process(&s_front_highpass, hz,
+                      sample_rate > 0 ? (uint32_t)sample_rate : 44100U, block,
+                      frames);
 }
 
 /* A change of polarity ramps through zero in about 20 ms: no click. */
@@ -3074,8 +3074,8 @@ static bool playout_flush_checked(const char *reason) {
     }
     /* I2S is stopped. Only now forget the EQ and loudness filters' memory of
      * the audio before the stop, so whatever plays next starts from silence. */
-    audio_lowpass_reset(&s_lfe_lowpass);
-    audio_lowpass_reset(&s_front_highpass);
+    audio_xover_reset(&s_lfe_lowpass);
+    audio_xover_reset(&s_front_highpass);
     audio_lfe_limiter_reset(&s_lfe_limiter);
     audio_eq_reset_state();
     audio_loudness_reset();
@@ -3106,8 +3106,8 @@ static bool playout_keep_running_stop(const char *reason, bool *idle_zeros) {
     return false;
   }
   /* What plays next starts from silence, as after a real stop. */
-  audio_lowpass_reset(&s_lfe_lowpass);
-  audio_lowpass_reset(&s_front_highpass);
+  audio_xover_reset(&s_lfe_lowpass);
+  audio_xover_reset(&s_front_highpass);
   audio_lfe_limiter_reset(&s_lfe_limiter);
   audio_eq_reset_state();
   audio_loudness_reset();

@@ -76,9 +76,9 @@ esp_err_t strm_speakers_set_front_hp(bool on);
  * sets the subwoofer from it after the fronts. false when not aligned. */
 bool strm_speakers_sub_align(int32_t *offset_us);
 esp_err_t strm_speakers_set_sub_align(bool on, int32_t offset_us);
-/* The connected speaker with this MAC plays the subwoofer: true, and its
- * delay now. */
-bool strm_speakers_sub_delay(const uint8_t mac[6], int32_t *delay_us);
+/* The last CONFIG of the joined speaker with this MAC; false when there is
+ * none. */
+bool strm_speakers_config_of(const uint8_t mac[6], surround_config_t *out);
 
 /* Room calibration: ask the speaker with this MAC to play test chirps; its
  * CAL_RESULT goes to strm_calib_on_result(). The link waits play_ms longer for

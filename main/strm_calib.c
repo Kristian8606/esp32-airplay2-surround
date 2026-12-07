@@ -625,39 +625,63 @@ static cal_run_t measure_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
 /* A subwoofer aligned in Room EQ keeps its timing to the fronts: the mean of
  * the fronts' new delays plus its offset (off_us, read by the caller before
  * it took s_lock). When that is below 0 ms the difference goes to every
- * other speaker measured, so their timing among them stays. Without a front
- * measured the subwoofer keeps its delay. Caller holds s_lock. */
+ * other speaker measured, so their timing among them stays. It needs every
+ * front measured (the offset is to their mean; one left as it was is on its
+ * old reference) and room for that difference under the 50 ms limit; else
+ * the subwoofer keeps its delay and its note says why. Caller holds s_lock. */
 static void keep_sub_aligned(int32_t off_us) {
   strm_cal_speaker_t *sub = NULL;
   float sum = 0.0f;
   int fronts = 0;
+  bool all_fronts = true;
   for (int i = 0; i < s_status.count; ++i) {
     strm_cal_speaker_t *o = &s_status.spk[i];
     if (o->channel == CAL_AAC_SPEAKER_LFE) {
       sub = o;
-    } else if ((o->channel == 0 || o->channel == 1 || o->channel == -1) &&
-               o->has_suggestion) {
-      sum += o->delay_ms;
-      fronts++;
+    } else if (o->channel == 0 || o->channel == 1 || o->channel == -1) {
+      if (o->has_suggestion) {
+        sum += o->delay_ms;
+        fronts++;
+      } else {
+        all_fronts = false;
+      }
     }
   }
   if (!sub) return;
-  if (fronts == 0) {
+  if (fronts == 0 || !all_fronts) {
     sub->has_suggestion = false;
-    snprintf(sub->note, sizeof(sub->note), "Subwoofer: aligned, kept (no front measured)");
+    snprintf(sub->note, sizeof(sub->note), "Subwoofer: aligned, kept (%s)",
+             fronts ? "not every front measured" : "no front measured");
     return;
   }
   const float max_ms = SURROUND_DELAY_MAX_US / 1000.0f;
   float t = sum / (float)fronts + off_us / 1000.0f;
   if (t < 0.0f) {
+    float most = 0.0f;
+    for (int i = 0; i < s_status.count; ++i) {
+      const strm_cal_speaker_t *o = &s_status.spk[i];
+      if (o != sub && o->has_suggestion && o->delay_ms > most) most = o->delay_ms;
+    }
+    if (most - t > max_ms) {
+      sub->has_suggestion = false;
+      snprintf(sub->note, sizeof(sub->note),
+               "Subwoofer: aligned, kept (needs %.1f ms, over 50)", (double)(most - t));
+      return;
+    }
     for (int i = 0; i < s_status.count; ++i) {
       strm_cal_speaker_t *o = &s_status.spk[i];
       if (o == sub || !o->has_suggestion) continue;
-      o->delay_ms = fminf(max_ms, roundf((o->delay_ms - t) * 100.0f) / 100.0f);
+      o->delay_ms = roundf((o->delay_ms - t) * 100.0f) / 100.0f;
     }
     t = 0.0f;
   }
-  sub->delay_ms = fminf(max_ms, roundf(t * 100.0f) / 100.0f);
+  if (t > max_ms) {
+    sub->has_suggestion = false;
+    snprintf(sub->note, sizeof(sub->note), "Subwoofer: aligned, kept (needs %.1f ms, over 50)",
+             (double)t);
+    return;
+  }
+  sub->delay_ms = roundf(t * 100.0f) / 100.0f;
   sub->has_suggestion = true;
   snprintf(sub->note, sizeof(sub->note), "Subwoofer: kept aligned with the fronts");
   AP_LOGI(TAG, "subwoofer aligned: %.2f ms (fronts %.2f ms on average %+.2f ms)",

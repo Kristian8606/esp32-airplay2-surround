@@ -367,7 +367,7 @@ function makeCard(s){
 function lpName(v){return v?v+' Hz':'Off';}
 /* The subwoofer's Front speakers setting and crossover (from the list), for
  * the fronts' Bass row. */
-let bassCtx={frontHp:true,subHz:null};
+let bassCtx={frontHp:true,subHz:null,aligned:false};
 /* The Bass row: the subwoofer's crossover and polarity, a front's
  * high-pass; null for the other roles. */
 function bassInfo(s){
@@ -384,7 +384,7 @@ function bassInfo(s){
 /* ---- The subwoofer's Bass window: crossover, the fronts' high-pass,
  * polarity and LFE gain, saved on their own (the tile's Save keeps role,
  * level and delay). ---- */
-let bd=null,bdCard=null,bdSt=null;
+let bd=null,bdCard=null,bdSt=null,bdSt0=null;
 function bdQ(x){return bd.querySelector(x);}
 function bdOpt(sel,v,name){if(![...sel.options].some(o=>o.value===String(v)))sel.add(new Option(name,String(v)));sel.value=String(v);}
 function bassBuild(){
@@ -396,6 +396,7 @@ function bassBuild(){
   "<div class='bd-row'><span class='bd-lab'>Front speakers (stereo)</span><div class='bd-seg' role='group' aria-label='Front speakers'><button type='button' data-fh='1'>High-pass at crossover</button><button type='button' data-fh='0'>Full range</button></div><div class='bd-hint' id='bd-fh-h'></div></div>"+
   "<div class='bd-row'><span class='bd-lab'>Polarity</span><div class='bd-seg' role='group' aria-label='Polarity'><button type='button' data-inv='0'>0°</button><button type='button' data-inv='1'>180°</button></div><div class='bd-hint'>180° when the bass around the crossover sounds thin: the subwoofer stands farther away than the fronts, or its amplifier is late. Keep the one that sounds fuller from your seat.</div></div>"+
   "<div class='bd-row'><label for='bd-lg'>LFE gain (5.1/7.1)</label><select id='bd-lg'>"+LFEGAIN.map(v=>"<option value='"+v+"'>"+(v?'+'+v+' dB':'0 dB')+"</option>").join('')+"</select><div class='bd-hint'>With films the LFE channel plays direct, with no crossover. +10 dB is the standard.</div></div>"+
+  "<div class='bd-hint' id='bd-al' hidden></div>"+
   "<div class='bd-act'><span class='msg' id='bd-msg'></span><button type='button' class='bd-c'>Close</button><button type='button' class='bd-save'>Save</button></div></div>";
  document.body.appendChild(bd);
  bdQ('.bd-x').onclick=bdQ('.bd-c').onclick=bassClose;
@@ -410,7 +411,7 @@ function bassBuild(){
 function bassOpen(c){
  if(!bd)bassBuild();
  const s=c.s;if(!s)return;
- bdCard=c;bdSt={lp:s.lowpass_hz,lg:s.lfe_gain_db,inv:!!s.invert,fh:bassCtx.frontHp};
+ bdCard=c;bdSt={lp:s.lowpass_hz,lg:s.lfe_gain_db,inv:!!s.invert,fh:bassCtx.frontHp};bdSt0=Object.assign({},bdSt);
  bdOpt(bdQ('#bd-lp'),bdSt.lp,lpName(bdSt.lp));bdOpt(bdQ('#bd-lg'),bdSt.lg,'+'+bdSt.lg+' dB');
  bdQ('#bd-t').textContent='Subwoofer bass';bdQ('#bd-msg').textContent='';
  bd.hidden=false;bassDraw();bdQ('#bd-lp').focus();
@@ -424,13 +425,19 @@ function bassDraw(){
   st.fh?'The front speakers get a matching '+st.lp+' Hz high-pass and add up flat with the subwoofer. They play full range again while the subwoofer is offline, and with 5.1/7.1.':
   'The front speakers keep their bass and the subwoofer adds to it.';
  bd.querySelectorAll('[data-inv]').forEach(b=>b.classList.toggle('on',(b.dataset.inv==='1')===st.inv));
+ /* Room EQ's alignment holds for the crossover and front setting it was
+  * measured with: the Streamer ends it when either changes. */
+ const al=bdQ('#bd-al');al.hidden=!bassCtx.aligned;
+ if(bassCtx.aligned)al.textContent=st.lp!==bdSt0.lp||(!off&&st.fh!==bdSt0.fh)?'Saving this ends the subwoofer\'s alignment from Room EQ: align it again there afterwards.':'The subwoofer is aligned with the fronts in Room EQ. A new crossover or front speakers setting ends that.';
 }
 async function bassSave(){
  const m=bdQ('#bd-msg'),b=bdQ('.bd-save');
  const body={mac:bdCard.mac,lowpass_hz:bdSt.lp,lfe_gain_db:bdSt.lg,invert:bdSt.inv,front_hp:bdSt.fh};
  b.disabled=true;m.className='msg';m.textContent='Saving...';
  try{const r=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
-  if(d.success){m.className='msg ok';m.textContent='Saved';setTimeout(load,400);}
+  if(d.success){m.className='msg ok';m.textContent='Saved';bdSt0=Object.assign({},bdSt);
+   /* The alignment may have ended: the note follows once the page knows. */
+   setTimeout(async()=>{await load();if(bd&&!bd.hidden)bassDraw();},400);}
   else{m.className='msg err';m.textContent=d.error||'Error';}
  }catch(e){m.className='msg err';m.textContent='Error';}
  b.disabled=false;
@@ -610,7 +617,7 @@ async function load(){
  const ranked=Object.keys(builds).sort((a,b)=>builds[b]-builds[a]);
  const common=ranked.length>1&&builds[ranked[0]]>builds[ranked[1]]?ranked[0]:null;
  const sub=d.speakers.find(s=>s.channel===3&&s.lowpass_hz!==undefined);
- bassCtx={frontHp:d.front_hp!==false,subHz:sub?sub.lowpass_hz:null};
+ bassCtx={frontHp:d.front_hp!==false,subHz:sub?sub.lowpass_hz:null,aligned:d.sub_align_ms!==undefined};
  updateRoom(d.speakers);updateNow(d.speakers);
  if(!d.speakers.length){list.innerHTML="<div class='panel empty'>No speaker connected.<br>Speakers find the Streamer by themselves on the same Wi-Fi.</div>";for(const k in cards)delete cards[k];return;}
  const empty=list.querySelector('.empty');if(empty)empty.remove();

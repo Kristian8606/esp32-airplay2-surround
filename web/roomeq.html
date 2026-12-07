@@ -1037,15 +1037,25 @@ document.getElementById('s-apply').onclick=async()=>{
  const r=sa&&sa.res,m=document.getElementById('s-amsg');if(!r)return;
  if(r.shift>0&&!confirm('The subwoofer is '+msS(r.shift)+' late even at 0 ms: every other speaker gets '+msS(r.shift)+' more delay. Apply?'))return;
  m.className='msg';m.textContent='Sending…';
+ /* All or nothing: what was sent is sent back as it was when a later step
+  * fails, so the speakers never stay half changed. */
+ const post=async b=>{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})).json();if(!x.success)throw new Error(x.error||'not applied');};
+ const undo=[];
  try{
   const d=await (await fetch('/api/speakers',{cache:'no-store'})).json(),now={};(d.speakers||[]).forEach(s=>{now[s.mac]=s;});
   const same=mac=>now[mac]&&r.cfg[mac]&&Math.abs((now[mac].delay_ms||0)-(r.cfg[mac].delay_ms||0))<0.0015;
-  if(!same(r.subMac)||!!now[r.subMac].invert!==!!r.sub.invert||sa.order.some(x=>!same(x))||(r.shift>0&&r.others.some(o=>!same(o.mac))))throw new Error('a delay or the polarity changed since the measurement: measure again');
-  const post=async b=>{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})).json();if(!x.success)throw new Error(x.error||'not applied');};
-  if(r.shift>0)for(const o of r.others)await post({mac:o.mac,delay_ms:msR(o.d+r.shift)});
+  const need=[r.subMac,...sa.order,...(r.shift>0?r.others.map(o=>o.mac):[])];
+  if(need.some(x=>!now[x]))throw new Error('a speaker is not connected now: measure again when all are');
+  if(need.some(x=>!same(x))||!!now[r.subMac].invert!==!!r.sub.invert)throw new Error('a delay or the polarity changed since the measurement: measure again');
+  if(r.shift>0)for(const o of r.others){undo.push({mac:o.mac,delay_ms:msR(o.d)});await post({mac:o.mac,delay_ms:msR(o.d+r.shift)});}
+  undo.push({mac:r.subMac,delay_ms:msR(r.dS),invert:!!r.sub.invert});
   await post({mac:r.subMac,delay_ms:msR(r.nS),invert:r.inv,sub_align_ms:msR(r.off)});
   sa.appliedAt=Date.now();m.className='msg ok';m.textContent='Applied. From now on Calibrate keeps the subwoofer aligned with the fronts.';loadSpeakers();
- }catch(e){m.className='msg err';m.textContent='Not applied: '+e.message;}
+ }catch(e){
+  let back=true;for(const u of undo.reverse()){try{await post(u);}catch(x){back=false;}}
+  m.className='msg err';m.textContent='Not applied: '+e.message+'.'+(undo.length?(back?' Every speaker is back as it was.':' Not every speaker could be set back: check the delays on the Speakers page.'):'');
+  loadSpeakers();
+ }
 };
 
 document.getElementById('k-go').onclick=async()=>{const c=cur,m=document.getElementById('k-msg');

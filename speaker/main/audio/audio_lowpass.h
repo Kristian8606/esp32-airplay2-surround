@@ -12,7 +12,9 @@
  * The coefficients are designed in double once per frequency/rate change.
  * A changed frequency keeps the filter state (transposed direct form II
  * tolerates new coefficients: no step in the signal); only a stop clears
- * it (audio_lowpass_reset). */
+ * it (audio_lowpass_reset). Turning the filter on or off while music plays
+ * goes through audio_xover_t: a 20 ms crossfade between the filtered and
+ * the plain signal, so it does not click. */
 
 #include <math.h>
 #include <stdbool.h>
@@ -127,4 +129,88 @@ static inline void audio_lowpass_process(audio_lowpass_t *lp, float *pcm,
     lp->z[ch][1][0] = t1;
     lp->z[ch][1][1] = t2;
   }
+}
+
+/* As audio_lowpass_process, but the output is the input plus *share of the
+ * filter's change, *share moving toward target by step per frame: a
+ * crossfade between the plain and the filtered signal. */
+static inline void audio_lowpass_process_mix(audio_lowpass_t *lp, float *pcm,
+                                             uint32_t frames, float *share,
+                                             float target, float step) {
+  const audio_lowpass_coeff_t c = lp->c;
+  float g_end = *share;
+  for (int ch = 0; ch < 2; ++ch) {
+    float g = *share;
+    float s1 = lp->z[ch][0][0], s2 = lp->z[ch][0][1];
+    float t1 = lp->z[ch][1][0], t2 = lp->z[ch][1][1];
+    float *p = pcm + ch;
+    for (uint32_t f = 0; f < frames; ++f, p += 2) {
+      const float x = *p;
+      const float y = c.b0 * x + s1;
+      s1 = c.b1 * x - c.a1 * y + s2;
+      s2 = c.b2 * x - c.a2 * y;
+      const float v = c.b0 * y + t1;
+      t1 = c.b1 * y - c.a1 * v + t2;
+      t2 = c.b2 * y - c.a2 * v;
+      if (g < target) g = fminf(g + step, target);
+      else if (g > target) g = fmaxf(g - step, target);
+      *p = x + g * (v - x);
+    }
+    if (fabsf(s1) < 1e-20f) s1 = 0.0f;
+    if (fabsf(s2) < 1e-20f) s2 = 0.0f;
+    if (fabsf(t1) < 1e-20f) t1 = 0.0f;
+    if (fabsf(t2) < 1e-20f) t2 = 0.0f;
+    lp->z[ch][0][0] = s1;
+    lp->z[ch][0][1] = s2;
+    lp->z[ch][1][0] = t1;
+    lp->z[ch][1][1] = t2;
+    g_end = g;
+  }
+  *share = g_end;
+}
+
+/* A crossover that turns on and off without a click: the filtered signal's
+ * share of the output ramps over AUDIO_XOVER_FADE_S. Off keeps the old
+ * frequency running until the share reaches 0. After a stop
+ * (audio_xover_reset) or at the first block, the share starts where it
+ * belongs: nothing played before to be continuous with. */
+#define AUDIO_XOVER_FADE_S 0.020f
+
+typedef struct {
+  audio_lowpass_t f; /* f.high set before use */
+  float share;       /* of the filtered signal in the output, 0..1 */
+  bool started;      /* false: the next block takes the share it wants */
+} audio_xover_t;
+
+static inline void audio_xover_reset(audio_xover_t *x) {
+  audio_lowpass_reset(&x->f);
+  x->started = false;
+}
+
+/* hz 0 = off. In place, stereo interleaved float. */
+static inline void audio_xover_process(audio_xover_t *x, uint32_t hz,
+                                       uint32_t rate, float *pcm,
+                                       uint32_t frames) {
+  const float target = hz ? 1.0f : 0.0f;
+  if (!x->started) {
+    x->started = true;
+    x->share = target;
+  }
+  if (rate == 0U || (target == 0.0f && x->share == 0.0f) ||
+      (target == 0.0f && x->f.hz == 0U)) {
+    (void)audio_lowpass_prepare(&x->f, 0U, rate); /* off: state cleared */
+    x->share = 0.0f;
+    return;
+  }
+  /* On, or fading out at the frequency it had. */
+  if (!audio_lowpass_prepare(&x->f, hz ? hz : x->f.hz, rate)) {
+    x->share = 0.0f; /* not possible at this rate */
+    return;
+  }
+  if (x->share == target) {
+    audio_lowpass_process(&x->f, pcm, frames);
+    return;
+  }
+  audio_lowpass_process_mix(&x->f, pcm, frames, &x->share, target,
+                            1.0f / (AUDIO_XOVER_FADE_S * (float)rate));
 }

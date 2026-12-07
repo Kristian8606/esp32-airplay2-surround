@@ -21,6 +21,7 @@
 #include "firmware_id.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -48,6 +49,12 @@ static const char *TAG = "spk_link";
 /* A send to the Streamer that cannot complete in this time ends the link
  * (the Streamer stopped reading), instead of blocking the link task. */
 #define SPK_LINK_TX_TIMEOUT_MS 2000
+/* The settings the Streamer changes are saved by their own task, a moment
+ * after the last change (save_later). */
+#define SPK_SAVE_CORE        0
+#define SPK_SAVE_PRIORITY    2
+#define SPK_SAVE_STACK       3072U
+#define SPK_SAVE_DELAY_MS    1000
 
 /* The key is copied between these two structs byte for byte. */
 static_assert(sizeof(((sound_cipher_t *)0)->key) ==
@@ -325,6 +332,87 @@ static void send_config(int fd) {
   (void)send_msg(fd, SURROUND_MSG_CONFIG, &c, sizeof(c));
 }
 
+/* ---- Saving the Streamer's settings ----
+ * A flash write stalls both cores for a moment (the I2S output rides it out
+ * on its DMA queue, about 80 ms). The link task, next to the I2S side, never
+ * waits for one: it notes what changed and this task saves it about 1 s
+ * after the last change, so a burst (the Bass window's Save: crossover, LFE
+ * gain and polarity together) is one write. A restart saves what is still
+ * waiting first (esp_register_shutdown_handler). */
+enum {
+  SAVE_LOWPASS = 1U << 0,
+  SAVE_LFE_GAIN = 1U << 1,
+  SAVE_INVERT = 1U << 2,
+  SAVE_CHANNEL = 1U << 3,
+  SAVE_TUNING = 1U << 4,
+};
+typedef struct {
+  uint32_t what; /* SAVE_* still to write */
+  int32_t lowpass_hz;
+  int32_t lfe_gain_db;
+  bool invert;
+  int32_t channel;
+  int32_t trim_db10;
+  int32_t delay_us;
+} save_t;
+static save_t s_save;
+static portMUX_TYPE s_save_mux = portMUX_INITIALIZER_UNLOCKED;
+static TaskHandle_t s_save_task;
+
+/* Writes what is waiting. The save task, a restart, or the link task when
+ * the save task could not be created. */
+static void save_now(void) {
+  taskENTER_CRITICAL(&s_save_mux);
+  const save_t v = s_save;
+  s_save.what = 0U;
+  taskEXIT_CRITICAL(&s_save_mux);
+  if (!v.what) return;
+  esp_err_t err = ESP_OK, e;
+  if ((v.what & SAVE_LOWPASS) && (e = settings_set_lfe_lowpass(v.lowpass_hz)) != ESP_OK) err = e;
+  if ((v.what & SAVE_LFE_GAIN) && (e = settings_set_lfe_gain(v.lfe_gain_db)) != ESP_OK) err = e;
+  if ((v.what & SAVE_INVERT) && (e = settings_set_invert(v.invert)) != ESP_OK) err = e;
+  if ((v.what & SAVE_CHANNEL) && (e = settings_set_mc_speaker(v.channel)) != ESP_OK) err = e;
+  if ((v.what & SAVE_TUNING) &&
+      (e = settings_set_surround_tuning(v.trim_db10, v.delay_us)) != ESP_OK)
+    err = e;
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "saving the Streamer's settings (0x%02" PRIx32 "): %s", v.what,
+             esp_err_to_name(err));
+  } else {
+    ESP_LOGI(TAG, "Streamer's settings saved (0x%02" PRIx32 ")", v.what);
+  }
+}
+
+static void save_task(void *arg) {
+  (void)arg;
+  for (;;) {
+    (void)ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    /* Until nothing changed for SPK_SAVE_DELAY_MS. */
+    while (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(SPK_SAVE_DELAY_MS)) > 0) {
+    }
+    save_now();
+  }
+}
+
+/* Link task: the values now (in RAM, already in use) are saved soon. */
+static void save_later(uint32_t what) {
+  const int32_t channel = aac_decoder_get_speaker();
+  taskENTER_CRITICAL(&s_save_mux);
+  s_save.what |= what;
+  s_save.lowpass_hz = s_lowpass_hz;
+  s_save.lfe_gain_db = s_lfe_gain_db;
+  s_save.invert = s_invert;
+  s_save.channel = channel;
+  s_save.trim_db10 = s_trim_db10;
+  s_save.delay_us = s_delay_us;
+  taskEXIT_CRITICAL(&s_save_mux);
+  if (s_save_task) {
+    xTaskNotifyGive(s_save_task);
+  } else {
+    save_now();
+  }
+}
+
 static void set_config(int fd, const surround_set_config_t *m) {
   /* The role and the crossover both decide the route and the filter:
    * applied once below, after both are known. */
@@ -333,7 +421,7 @@ static void set_config(int fd, const surround_set_config_t *m) {
     if (lowpass_valid(m->lowpass_hz)) {
       if (m->lowpass_hz != s_lowpass_hz) {
         s_lowpass_hz = m->lowpass_hz;
-        (void)settings_set_lfe_lowpass(s_lowpass_hz);
+        save_later(SAVE_LOWPASS);
         route = true;
       }
       char hz[16];
@@ -348,7 +436,7 @@ static void set_config(int fd, const surround_set_config_t *m) {
     if (m->lfe_gain_db <= SURROUND_LFE_GAIN_MAX_DB) {
       if (m->lfe_gain_db != s_lfe_gain_db) {
         s_lfe_gain_db = m->lfe_gain_db;
-        (void)settings_set_lfe_gain(s_lfe_gain_db);
+        save_later(SAVE_LFE_GAIN);
         route = true;
       }
       AP_LOGI(TAG, "CMD set_config LFE gain +%d dB", (int)s_lfe_gain_db);
@@ -375,15 +463,15 @@ static void set_config(int fd, const surround_set_config_t *m) {
     const bool invert = m->invert != 0U;
     if (invert != s_invert) {
       s_invert = invert;
-      (void)settings_set_invert(s_invert);
       sound_engine_set_invert(s_invert);
+      save_later(SAVE_INVERT);
     }
     AP_LOGI(TAG, "CMD set_config polarity %s", s_invert ? "180" : "0");
   }
   if (m->fields & SURROUND_SET_CHANNEL) {
     if (m->channel >= AAC_SPEAKER_MIX && m->channel < AAC_SPEAKER_COUNT) {
       aac_decoder_set_speaker(m->channel);
-      (void)settings_set_mc_speaker(m->channel);
+      save_later(SAVE_CHANNEL);
       route = true;
       AP_LOGI(TAG, "CMD set_config channel %d (%s)", (int)m->channel,
               aac_speaker_name(m->channel));
@@ -416,7 +504,7 @@ static void set_config(int fd, const surround_set_config_t *m) {
               m->delay_us);
     }
   }
-  if (tuning) (void)settings_set_surround_tuning(s_trim_db10, s_delay_us);
+  if (tuning) save_later(SAVE_TUNING);
   if (route) apply_stereo_route();
   send_config(fd);
 }
@@ -980,6 +1068,14 @@ esp_err_t spk_link_start(void) {
   apply_stereo_route();
   ESP_LOGI(TAG, "Surround tuning: trim %.1f dB, delay %" PRId32 " us",
            s_trim_db10 / 10.0, s_delay_us);
+
+  if (xTaskCreatePinnedToCore(save_task, "spk_save", SPK_SAVE_STACK, NULL,
+                              SPK_SAVE_PRIORITY, &s_save_task,
+                              SPK_SAVE_CORE) != pdPASS) {
+    s_save_task = NULL; /* save_later() then writes at once */
+    ESP_LOGW(TAG, "settings task not created: settings are saved at once");
+  }
+  (void)esp_register_shutdown_handler(save_now);
 
   /* mDNS is only a client here: a speaker is not an AirPlay receiver and is
    * not advertised to AirPlay senders. */
