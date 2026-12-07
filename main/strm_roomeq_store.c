@@ -29,13 +29,14 @@ static const char *TAG = "roomeq_store";
 #define TASK_STACK    4096U       /* internal RAM: a flash write needs it */
 #define TASK_PRIORITY 2
 #define RECV_TRIES    20
+#define FLAG_SAVED    0x0001U     /* the page saved this speaker's EQ on it (saved=1) */
 
 typedef struct __attribute__((packed)) {
   uint32_t magic;
   uint16_t version;
   uint16_t header_bytes;
   uint8_t mac[6];
-  uint16_t reserved;
+  uint16_t flags;  /* FLAG_SAVED; 0 in a header written before it */
   uint32_t length; /* of the card after the header */
   uint32_t crc;    /* esp_rom_crc32_le(0, card, length) */
   int64_t t;       /* ms since 1970, from the page */
@@ -48,6 +49,7 @@ static_assert(STRM_ROOMEQ_SLOT_BYTES % SECTOR == 0U, "whole sectors");
 typedef struct {
   bool on, del;
   uint8_t mac[6];
+  uint16_t flags;
   int64_t t;
   uint8_t *buf; /* PSRAM */
   uint32_t len;
@@ -187,7 +189,8 @@ static esp_err_t write_slot(int k, const job_t *j) {
   }
   if (err == ESP_OK) {
     slot_hdr_t h = {.magic = MAGIC, .version = VERSION, .header_bytes = HDR_BYTES,
-                    .length = j->len, .crc = esp_rom_crc32_le(0, j->buf, j->len), .t = j->t};
+                    .flags = j->flags, .length = j->len,
+                    .crc = esp_rom_crc32_le(0, j->buf, j->len), .t = j->t};
     memcpy(h.mac, j->mac, 6);
     memcpy(b, &h, sizeof(h));
     err = esp_partition_write(s_part, at, b, sizeof(h));
@@ -223,6 +226,7 @@ static void store_task(void *arg) {
         h->version = VERSION;
         h->header_bytes = HDR_BYTES;
         memcpy(h->mac, s_writing.mac, 6);
+        h->flags = s_writing.flags;
         h->length = s_writing.len;
         h->crc = esp_rom_crc32_le(0, s_writing.buf, s_writing.len);
         h->t = s_writing.t;
@@ -250,14 +254,17 @@ static bool task_once(void) {
 /* ---- web ---- */
 
 static bool query_mac(httpd_req_t *req, uint8_t mac[6], char *action, size_t alen,
-                      int64_t *t) {
+                      int64_t *t, uint16_t *flags) {
   char q[128], v[40];
   if (action && alen) action[0] = '\0';
   if (t) *t = 0;
+  if (flags) *flags = 0;
   if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK) return false;
   if (action && httpd_query_key_value(q, "action", v, sizeof(v)) == ESP_OK)
     strlcpy(action, v, alen);
   if (t && httpd_query_key_value(q, "t", v, sizeof(v)) == ESP_OK) *t = strtoll(v, NULL, 10);
+  if (flags && httpd_query_key_value(q, "saved", v, sizeof(v)) == ESP_OK && strcmp(v, "1") == 0)
+    *flags |= FLAG_SAVED;
   if (httpd_query_key_value(q, "mac", v, sizeof(v)) != ESP_OK) return false;
   /* The query is not URL-decoded: a ':' may come as %3A. */
   char s[18];
@@ -293,7 +300,7 @@ static esp_err_t send_error(httpd_req_t *req, const char *status, const char *er
 
 static esp_err_t store_get_handler(httpd_req_t *req) {
   uint8_t mac[6];
-  const bool one = query_mac(req, mac, NULL, 0, NULL);
+  const bool one = query_mac(req, mac, NULL, 0, NULL, NULL);
   const bool on = init_once();
   if (!one) {
     cJSON *r = cJSON_CreateObject();
@@ -313,6 +320,7 @@ static esp_err_t store_get_handler(httpd_req_t *req) {
         cJSON_AddStringToObject(it, "mac", m);
         cJSON_AddNumberToObject(it, "bytes", j ? j->len : s_hdr[k].length);
         cJSON_AddNumberToObject(it, "t", (double)(j ? j->t : s_hdr[k].t));
+        if ((j ? j->flags : s_hdr[k].flags) & FLAG_SAVED) cJSON_AddBoolToObject(it, "saved", true);
         cJSON_AddItemToArray(items, it);
       }
       xSemaphoreGive(s_lock);
@@ -363,7 +371,8 @@ static esp_err_t store_post_handler(httpd_req_t *req) {
   uint8_t mac[6];
   char action[12];
   int64_t t = 0;
-  if (!query_mac(req, mac, action, sizeof(action), &t))
+  uint16_t flags = 0;
+  if (!query_mac(req, mac, action, sizeof(action), &t, &flags))
     return send_error(req, "400 Bad Request", "mac: the speaker's MAC");
   if (!init_once()) return send_error(req, "404 Not Found", "no speaker cards on this Streamer");
   const bool del = strcmp(action, "delete") == 0;
@@ -414,7 +423,7 @@ static esp_err_t store_post_handler(httpd_req_t *req) {
     return send_error(req, "503 Service Unavailable", "busy: try again");
   }
   if (s_job[k].on) heap_caps_free(s_job[k].buf); /* a newer card for the same speaker */
-  s_job[k] = (job_t){.on = true, .del = del, .t = t, .buf = buf, .len = len};
+  s_job[k] = (job_t){.on = true, .del = del, .flags = flags, .t = t, .buf = buf, .len = len};
   memcpy(s_job[k].mac, mac, 6);
   if (del) s_ok[k] = false;
   xSemaphoreGive(s_lock);

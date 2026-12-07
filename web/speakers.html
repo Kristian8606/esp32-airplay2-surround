@@ -113,26 +113,7 @@ select:disabled,input:disabled{opacity:.45}
 .cal-bar{height:4px;border-radius:2px;background:var(--panel2);overflow:hidden;margin:14px 0 8px}
 .cal-bar>div{height:100%;width:0;background:var(--glow);transition:width .4s}
 .cal-msg{font-size:12px;color:var(--muted);min-height:16px;flex:1}
-/* The Test level (docs/calibration.md), beside Calibrate. */
-.cal-tl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
-.cal-tl input{width:84px;padding:7px 9px;background:#0a0a0b;border:1px solid var(--line2);border-radius:10px;color:var(--text);font-size:13px;font-family:inherit}
-.cal-tl .btn{padding:7px 12px}
-.cal-tl-hint{flex-basis:100%;font-size:11px}
-.cal-row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.cal-toggle{background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px 0;font-family:inherit;white-space:nowrap}
-.cal-toggle:hover{color:var(--text)}
-.cal-toggle .chev{display:inline-block;transition:transform .2s;margin-left:4px}
-.cal-toggle.closed .chev{transform:rotate(-90deg)}
 .cal-msg.err{color:#ff8a80}
-.cal-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
-.cal-table th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;font-weight:500;text-align:right;padding:6px 6px}
-.cal-table th:nth-child(-n+2),.cal-table td:nth-child(-n+2){text-align:left}
-.cal-table td{border-top:1px solid var(--line);padding:8px 6px;text-align:right;white-space:nowrap}
-.cal-table .dev{color:var(--muted);font-size:11px;margin-left:6px}
-.cal-table td.note{text-align:left;white-space:normal;color:#f7c46c;font-size:12px}
-.cal-table td.hint{text-align:left;white-space:normal;color:var(--muted,#8d8d93);font-size:12px}
-.cal-table .pm{color:var(--muted,#8d8d93);font-size:11px;margin-left:4px}
-.cal-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
 .help b{color:var(--text);font-weight:500}
 /* Collapsible panels: a header row with its status, the body slides open. */
 .acc{padding:0;position:relative;overflow:hidden}
@@ -284,20 +265,11 @@ select:disabled,input:disabled{opacity:.45}
 <div class='np' id='np'><div class='panel np-idle'><div class='np-h'><h2>Now playing</h2><span id='np-src-name'></span></div><div class='p-kick' id='np-kick' style='display:none'>AirPlay</div><img class='np-air-cover' id='np-air-cover' alt='AirPlay artwork' hidden><div class='np-fmt' id='np-fmt'>Nothing plays</div><p id='np-text'>Play music from the USB stick or a web radio station, or pick the Streamer as the speaker on an Apple device.</p><div class='np-src' id='np-src'></div><div class='np-air' id='np-air' style='display:none'><div class='a-ctl'><button type='button' class='a-ib' data-c='volume_down' title='Volume down' aria-label='Volume down'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 9h4l5-4v14l-5-4H3z'/><rect x='15' y='11' width='7' height='2' rx='1'/></svg></button><div class='a-btns'><button type='button' class='a-ib' data-c='previous' title='Previous' aria-label='Previous'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4' y='5' width='2.6' height='14' rx='1'/><path d='M19 5.5v13L8.5 12z'/></svg></button><button type='button' class='a-ib main' data-c='toggle' title='Play or pause' aria-label='Play or pause'></button><button type='button' class='a-ib' data-c='next' title='Next' aria-label='Next'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='17.4' y='5' width='2.6' height='14' rx='1'/><path d='M5 5.5v13L15.5 12z'/></svg></button></div><button type='button' class='a-ib' data-c='volume_up' title='Volume up' aria-label='Volume up'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M2 9h4l5-4v14l-5-4H2z'/><path d='M14 11h3V8h2v3h3v2h-3v3h-2v-3h-3z'/></svg></button></div><div class='a-msg' id='np-air-msg'></div></div></div></div>
 <div class='panel roomp'><div class='np-h'><h2>Room</h2><span>Top view<button type='button' class='eq-btn rew-open-btn' hidden>Set up with REW</button></span></div><div class='room' id='room'><div class='floor'></div><div class='ring'></div><div class='screen'></div><div class='seat' title='You'><svg viewBox='0 0 24 24' role='img' aria-label='Your seat'><path d='M6 10V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3'/><path d='M4 13a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v4H4z'/><path d='M6 17v2M18 17v2'/></svg></div></div><div class='legend'><span><i class='l-play'></i>Playing</span><span><i class='l-conn'></i>Connected</span><span><i class='l-none'></i>Unassigned</span></div><div class='mixlist' id='mixlist'></div></div>
 </div>
-<div class='panel cal acc' id='cal' style='display:none'>
- <button class='acc-h' aria-expanded='false'><span class='chev'>&#9662;</span><span class='acc-t'>Room calibration</span><span class='chip c-dim' id='cal-chip'>Microphone not tested</span></button>
- <div class='acc-b'><div class='acc-in'><div class='acc-p'>
+<div class='panel cal' id='rq' style='display:none'>
  <div class='cal-top'>
-  <div><p>Put the Streamer with its microphone at your seat, ear height, and keep the room quiet. <a class='eq-btn' href='/roomeq'>Room EQ</a> measures each speaker's frequency response.<span class='rew-only' hidden> <button type='button' class='eq-btn rew-open-btn'>Set up with REW</button> measures them with REW on a Mac instead.</span></p></div>
-  <div class='cal-btns'><button class='btn sec' id='cal-test'>Test mic</button><button class='btn' id='cal-start'>Calibrate</button></div>
+  <div><h3>Calibration &amp; Room EQ</h3><p id='rq-line'>&hellip;</p><p class='note' id='rq-warn' hidden></p></div>
+  <div class='cal-btns'><a class='btn' href='/roomeq'>Open</a></div>
  </div>
- <div class='cal-tl'><label for='cal-tl'>Test level</label><input id='cal-tl' type='number' min='-40' max='-6' step='0.5' inputmode='decimal'><span>dBFS peak</span><button class='btn sec' id='cal-tlset' type='button'>Set</button>
-  <span class='cal-tl-hint'>The loudest any test signal the Streamer plays may get, for all speakers: the Calibrate chirps, the Room EQ sweep and Check levels. Relative to each speaker's full scale: a speaker turned down on its own page (a TAS5805M at 50 %) also tests 6 dB quieter.</span></div>
- <div class='cal-bar'><div id='cal-bar'></div></div>
- <div class='cal-row'><div class='cal-msg' id='cal-msg'></div><button class='cal-toggle' id='cal-toggle' style='display:none'><span id='cal-toggle-t'>Hide results</span><span class='chev'>&#9662;</span></button></div>
- <table class='cal-table' id='cal-table' style='display:none'><thead><tr><th>Role</th><th>Speaker</th><th>Distance</th><th>Delay</th><th>Level</th></tr></thead><tbody id='cal-rows'></tbody></table>
- <div class='cal-actions' id='cal-actions' style='display:none'><span class='msg'>Nothing changes until you apply. The farthest speaker gets 0 ms, the quietest 0 dB.</span><span class='cal-btns'><button class='btn sec' id='cal-discard'>Discard</button><button class='btn' id='cal-apply'>Apply to speakers</button></span></div>
- </div></div></div>
 </div>
 <div class='panel cal acc' id='fwbox'>
  <button class='acc-h' aria-expanded='false'><span class='chev'>&#9662;</span><span class='acc-t'>Firmware</span><span class='chip c-dim' id='fw-chip'>&hellip;</span></button>
@@ -610,6 +582,7 @@ async function load(){
  let d;try{const r=await fetch('/api/speakers',{cache:'no-store'});d=await r.json();}catch(e){return;}
  window.dispatchEvent(new CustomEvent('strm-speakers',{detail:d.speakers||[]})); /* player.js: no fetch of its own */
  fwSpeakersSet(d.speakers);
+ rqSpk=d.speakers||[];rqShow();
  const list=document.getElementById('list'),seen={},count={};
  d.speakers.forEach(s=>{if(s.channel!==undefined&&s.channel>=0)count[s.channel]=(count[s.channel]||0)+1;});
  /* The build most speakers run; the others are marked. */
@@ -642,10 +615,10 @@ async function save(c){
  c.btn.disabled=false;
 }
 /* ---- Collapsible panels: open or closed is remembered in this browser;
- * a run that starts (calibration, firmware update) opens its panel. ---- */
+ * a firmware update that starts opens its panel. ---- */
 function accSet(b,o){b.classList.toggle('open',o);b.querySelector('.acc-h').setAttribute('aria-expanded',o);}
 function accBusy(id,busy,open){const b=document.getElementById(id);b.classList.toggle('busy',busy);if(open)accSet(b,true);}
-['cal','fwbox'].forEach(id=>{const b=document.getElementById(id);let o=false;try{o=localStorage.getItem('acc_'+id)==='1';}catch(e){}accSet(b,o);
+['fwbox'].forEach(id=>{const b=document.getElementById(id);let o=false;try{o=localStorage.getItem('acc_'+id)==='1';}catch(e){}accSet(b,o);
  b.querySelector('.acc-h').onclick=()=>{const n=!b.classList.contains('open');accSet(b,n);try{localStorage.setItem('acc_'+id,n?'1':'0');}catch(e){}};});
 function chipSet(id,cls,t){const c=document.getElementById(id);c.className='chip '+cls;c.textContent=t;}
 /* ---- Firmware: the Streamer's own and the speaker firmware it holds ---- */
@@ -754,81 +727,27 @@ document.getElementById('fw-strm-up').onclick=async()=>{
 };
 /* /#fw (the Streamer's settings page links here) opens this panel. */
 if(location.hash==='#fw'){accSet(document.getElementById('fwbox'),true);document.getElementById('fwbox').scrollIntoView();}
-/* ---- Room calibration ---- */
-let calTimer=null,calStream=false,calWasBusy=false;
-/* Results folded away: remembered in this browser only. */
-let calHidden=false;try{calHidden=localStorage.getItem('calHidden')==='1';}catch(e){}
-function calSetHidden(h){calHidden=h;try{localStorage.setItem('calHidden',h?'1':'0');}catch(e){}}
-function fmt(v,d,u){return v===undefined?'\u2014':(v>0&&u==='dB'?'+':'')+v.toFixed(d)+' '+u;}
-function calRender(c){
- const box=document.getElementById('cal');
- if(!c.mic_built){box.style.display='none';return;}
- box.style.display='';
- const busy=c.state==='busy';
- const msg=document.getElementById('cal-msg');
- msg.textContent=(c.message||'')+(c.sender_stopped&&!busy?' The Apple TV was disconnected: pick the Streamer again as its audio output.':'')||(c.stream_active?'The Apple TV is connected: Calibrate disconnects it for the measurement.':'');
- msg.className='cal-msg'+(c.state==='failed'?' err':'');
- document.getElementById('cal-bar').style.width=busy?(c.steps?Math.max(5,100*(c.step-0.5)/c.steps):5)+'%':(c.state==='done'&&!c.mic_test?'100%':'0');
- const chip=document.getElementById('cal-chip');
- if(busy){chip.className='chip c-rt';chip.textContent=c.mic_test?'Testing mic…':'Measuring'+(c.steps?' '+Math.min(Math.max(c.step,1),c.steps)+'/'+c.steps:'…');}
- else if(c.noise_dbfs!==undefined){chip.className='chip '+(c.noise_dbfs<-50?'c-ok':'c-warn');chip.textContent='Mic OK · noise '+c.noise_dbfs.toFixed(0)+' dBFS';}
- else if(c.state==='failed'||c.state==='done'){chip.className='chip c-bad';chip.textContent='No microphone signal';}
- else{chip.className='chip c-dim';chip.textContent='Microphone not tested';}
- ['cal-test','cal-start'].forEach(id=>document.getElementById(id).disabled=busy);
- if(c.test_level_db!==undefined){calTest=c.test_level_db;const tl=document.getElementById('cal-tl');if(document.activeElement!==tl)tl.value=calTest;}
- calStream=c.stream_active;
- const rows=document.getElementById('cal-rows'),has=!c.mic_test&&c.speakers.length>0;
- /* A new run always shows its progress. */
- if(busy&&!calWasBusy)calSetHidden(false);
- accBusy('cal',busy,busy&&!calWasBusy);
- calWasBusy=busy;
- const show=has&&(busy||!calHidden);
- const tg=document.getElementById('cal-toggle');
- tg.style.display=has&&!busy?'':'none';
- tg.classList.toggle('closed',calHidden);
- document.getElementById('cal-toggle-t').textContent=calHidden?'Show results':'Hide results';
- document.getElementById('cal-table').style.display=show?'':'none';
- rows.innerHTML=c.speakers.map((o,i)=>{
-  const wait=busy&&i+1>=c.step&&!o.measured;
-  const cell=v=>wait?(i+1===c.step?'\u2026':'\u2014'):v;
-  /* The spread over the chirps: travel time as distance, and level. */
-  const pmD=o.spread_ms!==undefined?"<span class='pm'>\u00b1"+Math.round(o.spread_ms*34.3/2)+" cm</span>":'';
-  const pmL=o.level_spread_db!==undefined&&o.trim_db!==undefined?"<span class='pm'>\u00b1"+(o.level_spread_db/2).toFixed(1)+"</span>":'';
-  return "<tr><td><b>"+esc(short(o.channel))+"</b></td><td>"+esc(title(o.channel,o.name))+"<span class='dev'>"+esc(o.name)+"</span></td><td>"+cell(o.distance_m!==undefined?o.distance_m.toFixed(2)+' m'+pmD:'\u2014')+"</td><td>"+cell(fmt(o.delay_ms,1,'ms'))+"</td><td>"+cell(o.trim_db!==undefined?fmt(o.trim_db,1,'dB')+pmL:'\u2014')+"</td></tr>"+
-   (o.note&&!wait?"<tr><td></td><td class='note' colspan='4'>"+esc(o.note)+"</td></tr>":'')+
-   (o.inverted&&!wait?"<tr><td></td><td class='hint' colspan='4'>Hint: the chirp came back inverted. Either + and \u2212 are swapped, or the speaker is a 2-way design with its tweeter wired so. If voices sound thin from it, try swapping.</td></tr>":'');
- }).join('');
- document.getElementById('cal-actions').style.display=c.state==='done'&&!c.mic_test&&show?'':'none';
- clearTimeout(calTimer);calTimer=setTimeout(calLoad,busy?1000:3000);
-}
-async function calLoad(){try{const r=await fetch('/api/calibration',{cache:'no-store'});calRender(await r.json());}catch(e){clearTimeout(calTimer);calTimer=setTimeout(calLoad,3000);}}
-async function calPost(action){
- const msg=document.getElementById('cal-msg');
- try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});const d=await r.json();
-  if(!d.success){msg.className='cal-msg err';msg.textContent=d.error||'Error';return;}
-  if(action==='apply'){msg.className='cal-msg';msg.textContent='Applied to '+(d.applied||0)+' speakers';setTimeout(load,400);}
- }catch(e){msg.className='cal-msg err';msg.textContent='Error';}
- calLoad();
-}
-document.getElementById('cal-test').onclick=()=>calPost('test');
-/* Down freely; up asks, with how much louder. */
-var calTest=null;
-document.getElementById('cal-tlset').onclick=async()=>{
- const v=+document.getElementById('cal-tl').value,msg=document.getElementById('cal-msg');
- if(!isFinite(v)||v<-40||v>-6){msg.className='cal-msg err';msg.textContent='Test level -40 to -6 dBFS peak';return;}
- if(calTest!==null&&v>calTest&&!confirm('Test signals '+(v-calTest).toFixed(1)+' dB louder ('+calTest.toFixed(1)+' to '+v.toFixed(1)+' dBFS peak)?'))return;
- try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'test_level',level_db:v})});const d=await r.json();
-  if(!d.success){msg.className='cal-msg err';msg.textContent=d.error||'Error';return;}
-  msg.className='cal-msg';msg.textContent='Test level '+v.toFixed(1)+' dBFS peak';calTest=v;
- }catch(e){msg.className='cal-msg err';msg.textContent='Error';}
-};
-document.getElementById('cal-toggle').onclick=()=>{calSetHidden(!calHidden);calLoad();};
-document.getElementById('cal-start').onclick=()=>{
- if(calStream&&!confirm('The Apple TV is connected to the Streamer. The calibration disconnects it for about a minute; afterwards pick the Streamer again as its audio output. Continue?'))return;
- calPost('start');
-};
-document.getElementById('cal-apply').onclick=()=>calPost('apply');
-document.getElementById('cal-discard').onclick=()=>calPost('discard');
+/* ---- Calibration & Room EQ (/roomeq): where it stands ----
+ * How many speakers have their EQ saved from there (with the Streamer's
+ * store of speaker cards), when Calibrate was last applied, and every
+ * speaker whose EQ changed since (docs/calibration.md). */
+let rqCal=null,rqStore=null,rqSpk=[];
+function rqWhen(t){const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ if(d.toDateString()===n.toDateString())return 'today '+hm;if(d.toDateString()===new Date(n-864e5).toDateString())return 'yesterday '+hm;
+ return d.toLocaleDateString([], {day:'numeric',month:'short'})+' '+hm;}
+function rqShow(){const c=rqCal,box=document.getElementById('rq');if(!c)return;
+ box.style.display=c.mic_built?'':'none';if(!c.mic_built)return;
+ const on=rqSpk.filter(s=>s.channel!==undefined),p=[];
+ if(rqStore&&rqStore.available){const n=on.filter(s=>(rqStore.items||[]).some(i=>i.mac===s.mac&&i.saved)).length;p.push('EQ saved on '+n+' of '+on.length+' speaker'+(on.length===1?'':'s'));}
+ p.push(c.applied_t?'calibrated '+rqWhen(c.applied_t):'no calibration recorded');
+ if(c.state==='busy')p.push('measuring now');
+ const t=p.join(' · ');document.getElementById('rq-line').textContent=t.charAt(0).toUpperCase()+t.slice(1);
+ const after=on.filter(s=>s.eq_after_cal),w=document.getElementById('rq-warn');w.hidden=!after.length;
+ if(after.length)w.textContent='The EQ of '+after.map(s=>title(s.channel,s.name)).join(', ')+' changed after the last calibration: Calibrate again (Open, Step 2).';}
+async function rqLoad(){
+ try{rqCal=await (await fetch('/api/calibration',{cache:'no-store'})).json();}catch(e){}
+ try{const r=await fetch('/api/roomeq/store',{cache:'no-store'});rqStore=r.ok?await r.json():null;}catch(e){}
+ rqShow();}
 fetch('/api/system/info').then(r=>r.json()).then(d=>{const i=d.info||{};fwGwSet(i.firmware_build||i.firmware_version);}).catch(()=>{});
-buildRoom();load();setInterval(load,3000);calLoad();fwLoad();setInterval(fwLoad,3000);
+buildRoom();load();setInterval(load,3000);rqLoad();setInterval(rqLoad,10000);fwLoad();setInterval(fwLoad,3000);
 </script><script src='/radio.js'></script><script src='/player.js'></script><script src='/rew.js'></script></body></html>

@@ -390,7 +390,8 @@ async function storeLoad(){
 async function storeGet(mac){const r=await fetch('/api/roomeq/store?mac='+mac,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('HTTP '+r.status);return await r.json();}
 async function storeSend(q,body){const r=await fetch('/api/roomeq/store?'+q,{method:'POST',headers:{'Content-Type':'application/json'},body:body||''});
  let d={};try{d=await r.json();}catch(e){}if(!r.ok||!d.success)throw new Error(d.error||('HTTP '+r.status));}
-const storePut=rec=>storeSend('mac='+rec.mac+'&t='+rec.t,JSON.stringify(rec));
+/* saved=1: its EQ was saved on the speaker (the Speakers page counts them). */
+const storePut=rec=>storeSend('mac='+rec.mac+'&t='+rec.t+(rec.applied?'&saved=1':''),JSON.stringify(rec));
 const storeDel=mac=>storeSend('mac='+mac+'&action=delete');
 const kb=v=>Math.round(v/1024)+' KB';
 function storeTxt(){return !store.known?'…':store.available?'kept on the Streamer':'kept in this browser only';}
