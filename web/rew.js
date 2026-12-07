@@ -170,7 +170,7 @@ return[b0,b1,b2,a1,a2];}
 function bqDb(k,f,fs){const w=2*Math.PI*f/fs,c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
  const nr=k[0]+k[1]*c1+k[2]*c2,ni=-(k[1]*s1+k[2]*s2),dr=1+k[3]*c1+k[4]*c2,di=-(k[3]*s1+k[4]*s2);
  return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));}
-window.rewParse=parseRew; /* tests (tools/test_rew_parse.js) */
+window.rewParse=parseRew; /* the parser and its helpers, to check them from outside the page */
 window.rewTest={parseRew,spkBq,bqDb,FS};
 
 /* ---- the bar ---- */
