@@ -74,6 +74,8 @@ typedef struct {
   uint32_t count;     /* samples served */
   float scale;        /* served int16 = sample * scale * 32767 */
   uint32_t id;        /* a new one for every recording */
+  bool together;      /* the fronts and the subwoofer together, as music
+                       * (start: where each sweep's first sample played) */
 } strm_cal_sweep_t;
 
 /* Room EQ's Check levels, as REW's: what the microphone heard of 3 s of
@@ -144,6 +146,13 @@ typedef struct {
  * recording would be longer than STRM_CAL_RECORD_MAX_S. */
 esp_err_t strm_calib_sweep_start(const uint8_t mac[6], bool raw, bool per_way,
                                const strm_cal_sweep_opts_t *opts);
+/* Room EQ: the fronts and the subwoofer together through the stream, as
+ * music (each with its Delay, Level, EQ and filters): the sweep of opts on
+ * L and R of the Streamer's player, recorded as a sweep (status.sweep,
+ * together set). ESP_ERR_NOT_FOUND without a front or a subwoofer,
+ * ESP_ERR_INVALID_SIZE over a speaker's limit or the recording's length,
+ * ESP_ERR_NOT_SUPPORTED without the player. */
+esp_err_t strm_calib_together_start(const strm_cal_sweep_opts_t *opts);
 /* Check levels: 3 s of pink noise from the speaker at level_db10 (RMS, not
  * above its cap), what the microphone hears in status.levels. */
 esp_err_t strm_calib_levels_start(const uint8_t mac[6], int16_t level_db10);

@@ -677,11 +677,15 @@ subwoofer plays, films too.
 With the microphone, Room EQ finds both for you: **Align → Subwoofer and
 front speakers** measures the fronts and the subwoofer and proposes the
 subwoofer's delay and polarity that make them add up in phase around the
-crossover, by lining up their direct sound (as REW's impulse alignment
-does), so repeated measurements agree; when the subwoofer is late even at 0 ms, the other speakers get
-more delay instead. It also measures the subwoofer's level against the
-fronts together and sets it, or says how far to turn its amplifier up. Calibrate keeps that timing afterwards, and it holds for
-films too ([Subwoofer and front speakers](docs/calibration.md#subwoofer-and-front-speakers)).
+crossover. It proposes a change only when it is sure; otherwise it says
+the seat is unclear and changes nothing. When the subwoofer is late even
+at 0 ms, the other speakers get more delay instead. **Measure together**
+then plays a sweep to the fronts and the subwoofer at once, as music, to
+check that the result holds in playback. It also measures the
+subwoofer's level against the fronts together and sets it, or says how
+far to turn its amplifier up. Calibrate keeps that timing afterwards, and
+it holds for films too
+([Subwoofer and front speakers](docs/calibration.md#subwoofer-and-front-speakers)).
 
 **Room EQ** measures each front with its high-pass, and its target rolls off
 with it, so it never boosts the bass the subwoofer now plays; the subwoofer

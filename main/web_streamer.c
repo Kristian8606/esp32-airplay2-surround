@@ -432,6 +432,7 @@ static void add_sweep_json(cJSON *r, const strm_cal_sweep_t *sw) {
   cJSON_AddNumberToObject(j, "channel", sw->channel);
   cJSON_AddStringToObject(j, "kind", cal_chirp_name((cal_chirp_kind_t)sw->kind));
   cJSON_AddBoolToObject(j, "raw", sw->raw);
+  if (sw->together) cJSON_AddBoolToObject(j, "together", true);
   cJSON_AddNumberToObject(j, "level_db", roundf(sw->level_db * 100.0f) / 100.0f);
   cJSON_AddNumberToObject(j, "level_rms_db", roundf(sw->level_rms_db * 10.0f) / 10.0f);
   cJSON_AddNumberToObject(j, "lo_hz", sw->lo_hz);
@@ -605,7 +606,8 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   int applied = 0;
   const char *error = NULL;
   const bool measuring = strcmp(action, "test") == 0 || strcmp(action, "start") == 0 ||
-                         strcmp(action, "sweep") == 0 || strcmp(action, "levels") == 0;
+                         strcmp(action, "sweep") == 0 || strcmp(action, "levels") == 0 ||
+                         strcmp(action, "together") == 0;
   if (measuring && strm_rew_active()) {
     e = ESP_ERR_INVALID_STATE;
     error = "the REW mode is on: end it first";
@@ -613,19 +615,21 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
     e = strm_calib_start(strcmp(action, "test") == 0);
     if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
     else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
-  } else if (strcmp(action, "sweep") == 0) {
+  } else if (strcmp(action, "sweep") == 0 || strcmp(action, "together") == 0) {
+    /* together: the fronts and the subwoofer at once, as music (no mac) */
+    const bool together = strcmp(action, "together") == 0;
     const cJSON *m = cJSON_GetObjectItem(j, "mac");
     const cJSON *raw = cJSON_GetObjectItem(j, "raw");
     const cJSON *per_way = cJSON_GetObjectItem(j, "per_way");
-    uint8_t mac[6];
-    if (!cJSON_IsString(m) || !parse_mac(m->valuestring, mac)) {
+    uint8_t mac[6] = {0};
+    if (!together && (!cJSON_IsString(m) || !parse_mac(m->valuestring, mac))) {
       error = "mac: the speaker's MAC";
     } else {
       /* As REW: length, range, RMS level and repeats; its defaults. */
       /* The level when none is given: 3 dB under the Test level (RMS), or
        * the speaker's limit when that is lower. */
       int16_t dflt = STRM_CAL_TEST_RMS_DB10(strm_calib_test_get());
-      if (dflt > strm_calib_cap_get(mac)) dflt = strm_calib_cap_get(mac);
+      if (!together && dflt > strm_calib_cap_get(mac)) dflt = strm_calib_cap_get(mac);
       strm_cal_sweep_opts_t o = {.sweep_ms = 5461, .lo_hz = 20, .hi_hz = 20000,
                                .level_db10 = dflt, .repeats = 1};
       /* Absent = REW's default; present = a number in its type's range, or
@@ -642,11 +646,12 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       o.level_db10 = (int16_t)lvl;
       o.repeats = (uint8_t)rep;
       o.all_ways = cJSON_IsTrue(cJSON_GetObjectItem(j, "all_ways"));
-      e = ok ? strm_calib_sweep_start(mac, !cJSON_IsFalse(raw), !cJSON_IsFalse(per_way), &o)
-             : ESP_ERR_INVALID_ARG;
-      if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
+      e = !ok ? ESP_ERR_INVALID_ARG
+          : together ? strm_calib_together_start(&o)
+                     : strm_calib_sweep_start(mac, !cJSON_IsFalse(raw), !cJSON_IsFalse(per_way), &o);
+      if (e == ESP_ERR_NOT_SUPPORTED) error = together ? "built without the calibration microphone or the player" : "built without the calibration microphone";
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
-      else if (e == ESP_ERR_NOT_FOUND) error = "the speaker is not connected";
+      else if (e == ESP_ERR_NOT_FOUND) error = together ? "a front speaker and the subwoofer must be connected" : "the speaker is not connected";
       else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit, or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
       else if (e == ESP_ERR_INVALID_ARG) error = "length 1-12 s, range 10 Hz - 20 kHz (an octave at least), level -40 to -3 dBFS RMS, repeats 1-4 (3 per driver at most)";
     }
@@ -692,7 +697,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
     strm_calib_discard();
     e = ESP_OK;
   } else {
-    error = "action: test, start, sweep, levels, cap, test_level, apply or discard";
+    error = "action: test, start, sweep, together, levels, cap, test_level, apply or discard";
   }
   if (j) cJSON_Delete(j);
   cJSON *r = cJSON_CreateObject();

@@ -188,6 +188,14 @@ static atomic_int s_goto = PL_GOTO_NONE; /* next, previous, or a queue index */
 static atomic_int s_in_ix;
 static atomic_int s_pause_req;   /* 1 pause, 2 resume */
 static atomic_llong s_seek_ms = -1;
+/* Room EQ's test (strm_player_play_test): its sweep, and when the first
+ * sample of its WAV plays. */
+#define PL_TEST_URL  "test:sweep"
+#define PL_TEST_RATE 48000U
+static strm_player_test_t s_test;
+static atomic_bool s_test_on;
+static uint32_t s_test_gen;      /* anchors since it started, under s_mux */
+static int64_t s_test_anchor_ns; /* its first sample's play time, under s_mux */
 
 static void st_set(player_state_t state, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void st_set(player_state_t state, const char *fmt, ...) {
@@ -488,6 +496,15 @@ static void anchor_now(player_t *p) {
   sound_engine_set_playing(true);
   p->playing = true;
   p->need_anchor = false;
+  if (atomic_load(&s_test_on)) {
+    /* rtp0: the WAV's first sample (the test never seeks). Another anchor
+     * (buffering) splits the sweep: the count tells Calibrate. */
+    taskENTER_CRITICAL(&s_mux);
+    s_test_gen++;
+    s_test_anchor_ns = p->anchor_ns - (int64_t)(uint32_t)(p->anchor_rtp - p->rtp0) *
+                                          1000000000LL / p->rate;
+    taskEXIT_CRITICAL(&s_mux);
+  }
 }
 
 /* The roles of the speakers connected now: their lanes. */
@@ -2558,6 +2575,135 @@ static void track_close(player_t *p) {
 }
 
 /* Opens queue track *k, or the first after it that opens. */
+/* ---- Room EQ's test: its sweep as a 16-bit stereo WAV, made as it is read ----
+ * The same sweep on L and R: the stereo route then plays it on the fronts
+ * (L, R, a Mono mix) and the subwoofer (0.5 (L + R)), as music. */
+#define PL_TEST_BLOCK 1024U
+
+typedef struct {
+  uint32_t frames;           /* in the WAV */
+  uint32_t pre, period, len; /* frames: before the first sweep, sweep to sweep, a sweep */
+  uint8_t repeats;
+  uint64_t pos;              /* byte read next */
+  float *blk;                /* PL_TEST_BLOCK samples */
+  uint8_t *bytes;            /* PL_TEST_BLOCK frames */
+} test_src_t;
+
+static void put_le(uint8_t *b, uint32_t v, int n) {
+  for (int i = 0; i < n; ++i) b[i] = (uint8_t)(v >> (8 * i));
+}
+
+static void test_header(uint8_t h[44], uint32_t frames) {
+  const uint32_t data = frames * 4U;
+  memcpy(h, "RIFF", 4);
+  put_le(h + 4, 36U + data, 4);
+  memcpy(h + 8, "WAVEfmt ", 8);
+  put_le(h + 16, 16U, 4);
+  put_le(h + 20, 1U, 2); /* PCM */
+  put_le(h + 22, 2U, 2);
+  put_le(h + 24, PL_TEST_RATE, 4);
+  put_le(h + 28, PL_TEST_RATE * 4U, 4);
+  put_le(h + 32, 4U, 2);
+  put_le(h + 34, 16U, 2);
+  memcpy(h + 36, "data", 4);
+  put_le(h + 40, data, 4);
+}
+
+/* k samples from frame f0: silence, or a stretch of one sweep. */
+static void test_fill(test_src_t *t, uint32_t f0, uint32_t k) {
+  for (uint32_t i = 0; i < k;) {
+    const uint32_t f = f0 + i;
+    uint32_t run = k - i;
+    bool sweep = false;
+    uint32_t w = 0;
+    if (f < t->pre) {
+      if (run > t->pre - f) run = t->pre - f;
+    } else {
+      const uint32_t r = f - t->pre, ix = r / t->period;
+      w = r % t->period;
+      if (ix < t->repeats && w < t->len) {
+        sweep = true;
+        if (run > t->len - w) run = t->len - w;
+      } else if (ix < t->repeats && run > t->period - w) {
+        run = t->period - w;
+      }
+    }
+    if (sweep) {
+      cal_sweep_fill_def(&s_test.def, w, PL_TEST_RATE, s_test.gain, t->blk + i, run, 1);
+    } else {
+      memset(t->blk + i, 0, run * sizeof(float));
+    }
+    i += run;
+  }
+}
+
+static int test_read(player_source_t *s, uint8_t *buf, size_t len) {
+  test_src_t *t = s->ctx;
+  const uint64_t total = 44U + (uint64_t)t->frames * 4U;
+  size_t n = 0;
+  while (n < len && t->pos < total) {
+    if (t->pos < 44U) {
+      uint8_t h[44];
+      test_header(h, t->frames);
+      size_t m = 44U - (size_t)t->pos;
+      if (m > len - n) m = len - n;
+      memcpy(buf + n, h + t->pos, m);
+      n += m;
+      t->pos += m;
+      continue;
+    }
+    const uint64_t b = t->pos - 44U;
+    const uint32_t f0 = (uint32_t)(b / 4U), off = (uint32_t)(b % 4U);
+    uint32_t k = t->frames - f0;
+    if (k > PL_TEST_BLOCK) k = PL_TEST_BLOCK;
+    test_fill(t, f0, k);
+    for (uint32_t i = 0; i < k; ++i) {
+      const float v = t->blk[i] * 32767.0f;
+      const int16_t q = (int16_t)lrintf(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+      put_le(t->bytes + 4U * i, (uint16_t)q, 2);
+      put_le(t->bytes + 4U * i + 2U, (uint16_t)q, 2);
+    }
+    size_t m = 4U * k - off;
+    if (m > len - n) m = len - n;
+    memcpy(buf + n, t->bytes + off, m);
+    n += m;
+    t->pos += m;
+  }
+  return (int)n;
+}
+
+static void test_close(player_source_t *s) {
+  test_src_t *t = s->ctx;
+  if (t) {
+    free(t->blk);
+    free(t->bytes);
+    free(t);
+  }
+  s->ctx = NULL;
+}
+
+static esp_err_t test_source_open(player_source_t *s) {
+  memset(s, 0, sizeof(*s));
+  test_src_t *t = heap_caps_calloc(1, sizeof(*t), MALLOC_CAP_SPIRAM);
+  if (!t) return ESP_ERR_NO_MEM;
+  t->blk = heap_caps_malloc(PL_TEST_BLOCK * sizeof(float), MALLOC_CAP_SPIRAM);
+  t->bytes = heap_caps_malloc(PL_TEST_BLOCK * 4U, MALLOC_CAP_SPIRAM);
+  s->ctx = t;
+  s->close = test_close;
+  if (!t->blk || !t->bytes) {
+    test_close(s);
+    return ESP_ERR_NO_MEM;
+  }
+  t->pre = (uint32_t)lround(s_test.pre_s * PL_TEST_RATE);
+  t->period = (uint32_t)lround(s_test.def.period_s * PL_TEST_RATE);
+  t->len = (uint32_t)ceil(s_test.def.length_s * PL_TEST_RATE);
+  t->repeats = s_test.repeats;
+  t->frames = t->pre + t->period * t->repeats + (uint32_t)lround(s_test.tail_s * PL_TEST_RATE);
+  s->read = test_read;
+  s->size = 44 + (int64_t)t->frames * 4;
+  return ESP_OK;
+}
+
 static bool open_track(player_t *p, int *k) {
   for (; *k < queue_len() && !atomic_load(&s_stop); ++*k) {
     char url[PL_URL_MAX];
@@ -2565,6 +2711,9 @@ static bool open_track(player_t *p, int *k) {
     st_set(P_STARTING, "Opening %s", url);
     esp_err_t serr;
     uint32_t media_id = 0;
+    if (strcmp(url, PL_TEST_URL) == 0) {
+      serr = atomic_load(&s_test_on) ? test_source_open(&p->src) : ESP_ERR_INVALID_STATE;
+    } else
 #if CONFIG_STREAMER_USB_PLAYER_USB
     if (strncmp(url, "usb:", 4) == 0) {
       char path[PL_URL_MAX + 8];
@@ -2802,13 +2951,15 @@ static void player_run(int start) {
 #if CONFIG_STREAMER_USB_AUDIO
   strm_uac_src_stop();
 #endif
+  /* Room EQ's test: Calibrate closed AirPlay and opens it when it ends. */
+  const bool test = atomic_load(&s_test_on);
   if (!airplay_release()) {
     if (!atomic_load(&s_stop)) st_set(P_FAILED, "The AirPlay sender did not let go; try again");
-    airplay_listen();
+    if (!test) airplay_listen();
     return;
   }
   take_speakers(clock_id);
-  const bool listening = airplay_listen();
+  const bool listening = test || airplay_listen();
 
   player_t *p = heap_caps_calloc(1, sizeof(player_t), MALLOC_CAP_SPIRAM);
   if (!p) {
@@ -2954,6 +3105,7 @@ static void player_task(void *arg) {
   s_st.track_id = 0;
   s_st.metadata_pending = false;
   taskEXIT_CRITICAL(&s_mux);
+  atomic_store(&s_test_on, false);
   atomic_store(&s_running, false);
   ESP_LOGI(TAG, "player stopped");
   xSemaphoreGive(s_done);
@@ -3008,9 +3160,37 @@ bool strm_player_plays_usb(void) {
   return usb;
 }
 
+static esp_err_t start_queue(const char *const *urls, int n, int start, bool test);
+
 esp_err_t strm_player_play(const char *url, int volume_db) {
   return strm_player_play_queue(&url, 1, 0, volume_db);
 }
+
+esp_err_t strm_player_play_test(const strm_player_test_t *t) {
+  if (!t || t->repeats < 1U || t->def.period_s <= 0.0 || t->def.length_s <= 0.0 ||
+      t->def.length_s > t->def.period_s || t->pre_s < 0.0 || t->tail_s < 0.0)
+    return ESP_ERR_INVALID_ARG;
+  if (!init_once()) return ESP_ERR_NO_MEM;
+  taskENTER_CRITICAL(&s_mux);
+  s_test = *t;
+  s_test_gen = 0;
+  s_test_anchor_ns = 0;
+  taskEXIT_CRITICAL(&s_mux);
+  const char *url = PL_TEST_URL;
+  return start_queue(&url, 1, 0, true);
+}
+
+bool strm_player_test_anchor(int64_t *anchor_ns, uint32_t *gen) {
+  taskENTER_CRITICAL(&s_mux);
+  const uint32_t g = s_test_gen;
+  const int64_t a = s_test_anchor_ns;
+  taskEXIT_CRITICAL(&s_mux);
+  if (anchor_ns) *anchor_ns = a;
+  if (gen) *gen = g;
+  return g > 0U;
+}
+
+bool strm_player_running(void) { return atomic_load(&s_running); }
 
 esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int volume_db) {
   if (n < 1 || n > PL_QUEUE_MAX || start < 0 || start >= n) return ESP_ERR_INVALID_ARG;
@@ -3024,9 +3204,15 @@ esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int 
     const esp_err_t err = strm_local_volume_set(strm_local_volume_from_db(volume_db), true);
     if (err != ESP_OK) return err;
   }
+  return start_queue(urls, n, start, false);
+}
+
+/* Stops what plays, then the queue from start; test: Room EQ's test. */
+static esp_err_t start_queue(const char *const *urls, int n, int start, bool test) {
   xSemaphoreTake(s_ctl, portMAX_DELAY);
   stop_locked();
   (void)xSemaphoreTake(s_done, 0);
+  atomic_store(&s_test_on, test);
   xSemaphoreTake(s_qlock, portMAX_DELAY);
   for (int i = 0; i < n; ++i) strlcpy(s_queue[i], urls[i], PL_URL_MAX);
   s_queue_n = n;
@@ -3052,7 +3238,10 @@ esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int 
   const BaseType_t ok = xTaskCreatePinnedToCoreWithCaps(player_task, "strm_player", PL_TASK_STACK,
                                                         NULL, PL_TASK_PRIORITY, &t, PL_TASK_CORE,
                                                         MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (ok != pdPASS) atomic_store(&s_running, false);
+  if (ok != pdPASS) {
+    atomic_store(&s_test_on, false);
+    atomic_store(&s_running, false);
+  }
   xSemaphoreGive(s_ctl);
   if (ok != pdPASS) {
     st_set(P_FAILED, "Out of memory");
@@ -3219,6 +3408,7 @@ esp_err_t strm_player_play_playlist(const char *url, int volume_db) {
 esp_err_t strm_player_add(const char *url) {
   if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
   if (!init_once()) return ESP_ERR_NO_MEM;
+  if (atomic_load(&s_test_on)) return ESP_ERR_INVALID_STATE; /* Room EQ measures */
   xSemaphoreTake(s_qlock, portMAX_DELAY);
   const bool room = s_queue_n < PL_QUEUE_MAX;
   if (room) {
@@ -3232,7 +3422,7 @@ esp_err_t strm_player_add(const char *url) {
 esp_err_t strm_player_add_next(const char *url) {
   if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
   if (!init_once()) return ESP_ERR_NO_MEM;
-  if (!atomic_load(&s_running)) return ESP_ERR_INVALID_STATE;
+  if (!atomic_load(&s_running) || atomic_load(&s_test_on)) return ESP_ERR_INVALID_STATE;
   taskENTER_CRITICAL(&s_mux);
   const int playing = s_st.index;
   taskEXIT_CRITICAL(&s_mux);
@@ -3253,7 +3443,8 @@ esp_err_t strm_player_add_next(const char *url) {
 }
 
 static esp_err_t go(int g) {
-  if (!atomic_load(&s_running) || !atomic_load(&s_owns)) return ESP_ERR_INVALID_STATE;
+  if (!atomic_load(&s_running) || !atomic_load(&s_owns) || atomic_load(&s_test_on))
+    return ESP_ERR_INVALID_STATE;
   atomic_store(&s_goto, g);
   return ESP_OK;
 }

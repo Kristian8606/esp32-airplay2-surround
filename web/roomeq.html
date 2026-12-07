@@ -316,9 +316,14 @@ table.ftab.ltab td.note{text-align:left;white-space:normal;color:#f7c46c;font-si
   <svg class='graph' id='s-graph' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:14px'></svg>
   <div class='keys'><span><i style='border-color:#8fb8ff'></i>fronts together</span><span><i style='border-color:#ffb38f'></i>subwoofer</span><span><i style='border-color:#fff;border-top-style:dashed'></i>sum now</span><span><i style='border-color:#7ee2a0;border-top-width:3px'></i>sum with the proposal</span></div>
   <div id='s-list'></div>
-  <div class='actions'><button class='btn' id='s-apply'>Apply timing</button><span class='msg' id='s-amsg'></span></div>
+  <div class='actions'><button class='btn' id='s-apply'>Apply timing</button><button class='btn sec' id='s-tog' type='button'>Measure together</button><span class='msg' id='s-amsg'></span></div>
+  <div id='s-tout' style='display:none'>
+   <svg class='graph' id='s-tgraph' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:14px'></svg>
+   <div class='keys'><span><i style='border-color:#8fb8ff'></i>fronts together</span><span><i style='border-color:#ffb38f'></i>subwoofer</span><span><i style='border-color:#7ee2a0;border-top-width:3px'></i>sum, calculated</span><span><i style='border-color:#fff'></i>sum, measured together</span></div>
+   <div id='s-tlist'></div>
+  </div>
  </div>
- <p class='help more' hidden>For stereo with a subwoofer: the subwoofer's delay and polarity that make it add up in phase with the front speakers around the crossover. It measures the fronts (Front Left, Front Right, a Mono mix) and the subwoofer one after another, as they play now (their EQ, high-pass, low-pass and polarity on), with the microphone at position 1, all on one time base as the drivers of a bi-amp speaker. A sweep plays without the speakers' <b>Delay</b> and <b>Level</b>, so they are added here. Bass in music is mostly in the middle, so the fronts count as they play together. It then lines up their <b>direct sound</b>, as REW's impulse alignment and a receiver's distances do: where each one's sound starts (the subwoofer's less the time its own low-pass takes to rise, the fronts' at their first peak) and the polarity of the subwoofer's first wave against the fronts'. The subwoofer's low-pass and the fronts' high-pass are in phase at every frequency, so sounds that start together add up in phase through the crossover. It does not hunt for the best sum at the seat: around the crossover the room turns the phase there, a 10 cm move of the microphone changes which delay or polarity sums best, and a whole period later sums nearly as well, so such a result changes from one measurement to the next. The sum at the seat is shown with it. Measure twice: two measurements that agree within 0.5 ms can be applied. With the crossover <b>Off</b> it takes the frequency where the measured curves cross. The subwoofer cannot play before 0 ms: when it is late even then, every other speaker gets the difference, so their timing among them stays. The sum is calculated from the separate measurements. Nothing changes until <b>Apply timing</b>, which sets the delays and the subwoofer's polarity, kept on the speakers. From then on <b>Calibrate</b> keeps the subwoofer's timing to the fronts, until something it was measured with changes: its delay set by hand, its crossover, <b>Front speakers</b>, or which speaker is the subwoofer. <b>Level</b> compares the subwoofer in its own band (a third to two thirds of the crossover frequency) with the fronts together in theirs (1.5 to 3 times it), each through its filter, as a receiver sets a subwoofer's level; <b>Apply level</b> sets its Level (0 dB at most), and when that is not enough it says how far to turn its own amplifier up. In 5.1 and 7.1 the LFE skips the low-pass and the fronts skip the high-pass: the two filters delay alike, so the timing holds for films too. Align again after moving the subwoofer or changing its crossover.</p>
+ <p class='help more' hidden>For stereo with a subwoofer: the subwoofer's delay and polarity that make it add up in phase with the front speakers around the crossover. It measures the fronts (Front Left, Front Right, a Mono mix) and the subwoofer one after another, as they play now (their EQ, high-pass, low-pass and polarity on), with the microphone at position 1, all on one time base as the drivers of a bi-amp speaker. A sweep plays without the speakers' <b>Delay</b> and <b>Level</b>, so they are added here. Bass in music is mostly in the middle, so the fronts count as they play together. It then lines them up <b>around the crossover</b>, as REW's impulse alignment does: both through the same band-pass there, where their energy lines up (no single wave decides) and, from the phase there, the delay and polarity that put the subwoofer in phase with the fronts. Their <b>first waves</b> check it: the two fail differently (a room that rings around the crossover, a small first wave or a front's sharp double peak), so only when both agree is anything proposed; otherwise the page says <b>Unclear at this seat</b> and proposes nothing. It does not hunt for the best sum at the seat: around the crossover the room turns the phase there, a 10 cm move of the microphone changes which delay or polarity sums best, and a whole period later sums nearly as well. The sum at the seat is shown with it. Measure twice: two measurements that agree within 0.5 ms can be applied. With the crossover <b>Off</b> it takes the frequency where the measured curves cross. The subwoofer cannot play before 0 ms: when it is late even then, every other speaker gets the difference, so their timing among them stays. The sum is calculated from the separate measurements; <b>Measure together</b> then plays the sweep through the Streamer's own stream, as music (the fronts and the subwoofer at once, each with its Delay, Level, EQ and filters), and draws that sum over the calculated one: when they differ, it says whether the subwoofer comes later or earlier in playback, or plays louder or quieter, and what to change. Nothing changes until <b>Apply timing</b>, which sets the delays and the subwoofer's polarity, kept on the speakers. From then on <b>Calibrate</b> keeps the subwoofer's timing to the fronts, until something it was measured with changes: its delay set by hand, its crossover, <b>Front speakers</b>, or which speaker is the subwoofer. <b>Level</b> compares the subwoofer in its own band (a third to two thirds of the crossover frequency) with the fronts together in theirs (1.5 to 3 times it), each through its filter, as a receiver sets a subwoofer's level; <b>Apply level</b> sets its Level (0 dB at most), and when that is not enough it says how far to turn its own amplifier up. In 5.1 and 7.1 the LFE skips the low-pass and the fronts skip the high-pass: the two filters delay alike, so the timing holds for films too. Align again after moving the subwoofer or changing its crossover.</p>
 </div>
 </div>
 </div><script>
@@ -439,6 +444,7 @@ async function importSweep(s){
  const rr=new Float64Array(M),ri=new Float64Array(M);rr.set(ref.subarray(0,Math.min(ref.length,M)));fft(rr,ri,false);
  const P=new Float64Array(M);let maxP=0;for(let i=0;i<M;i++){P[i]=rr[i]*rr[i]+ri[i]*ri[i];if(P[i]>maxP)maxP=P[i];}
  const eps=maxP*1e-6,low=s.kind==='low sweep';
+ if(s.together){pendingPos=null;await saTogTake(s,x,[rr,ri],P,eps);return;}
  const pos=pendingPos||document.getElementById('pos').value,mic=document.getElementById('mic').value;
  /* The repetitions of a driver averaged into one measurement, as REW. */
  const groups=[];s.bursts.forEach(b=>{let g=groups.find(g=>g.way===b.way);if(!g)groups.push(g={way:b.way,outputs:b.outputs,bs:[]});g.bs.push(b);});
@@ -623,7 +629,7 @@ function buttons(){document.getElementById('go').disabled=busy||!speakers.length
  /* A subwoofer plays mono: no drivers to measure on their own. */
  document.getElementById('perway-l').style.display='none';
  const ag=document.getElementById('a-go');if(ag)ag.disabled=busy||!speakers.some(s=>s.channel!==3);
- ['l-go','l-apply','l-discard'].forEach(id=>{const e=document.getElementById(id);if(e)e.disabled=busy;});
+ ['l-go','l-apply','l-discard','s-tog'].forEach(id=>{const e=document.getElementById(id);if(e)e.disabled=busy;});
  saFor();mSum();}
 /* A new speaker: its limit, and the range REW would start from for it (a
  * subwoofer 15-300 Hz). */
@@ -649,7 +655,8 @@ async function poll(){
   try{await importSweep(c.sweep);setMsg((c.message||'Measured.')+(c.sender_stopped?' The Apple TV was disconnected: pick the Streamer again as its audio output.':''),'ok');}
   catch(e){setMsg('The measurement could not be read: '+e.message,'err');if(sa&&sa.run){sa.run=false;saMsg('Stopped: '+e.message,'err');}}
  }else if(was&&lRun){lRun=false;lMsg((c.message||'')+(c.sender_stopped?' The Apple TV was disconnected: pick the Streamer again as its audio output.':''),c.state==='failed'?'err':'');}
- else if(was){setMsg(c.message||'',c.state==='failed'?'err':'');if(sa&&sa.run){sa.run=false;saMsg('Stopped: '+(c.message||'the sweep did not play'),'err');}}
+ else if(was){setMsg(c.message||'',c.state==='failed'?'err':'');if(sa&&sa.run){sa.run=false;saMsg('Stopped: '+(c.message||'the sweep did not play'),'err');}
+  if(saTogWanted){saTogWanted=false;saMsg('Not measured together: '+(c.message||'the sweep did not play'),'err');}}
  lRender(c);
  timer=setTimeout(poll,busy?1000:4000);
 }
@@ -948,19 +955,15 @@ let alignWanted=null;
  * speaker do. A sweep plays without the speaker's Delay and Level (its
  * volume), so both are added here. Bass in music is mostly in the middle:
  * the fronts are summed as they play together, then the subwoofer. The
- * timing lines up their direct sounds (saArrival): where each starts, the
- * subwoofer's less its low-pass's own rise, and the polarity of its first
- * wave against the fronts'. Not the best sum at the seat: near the
- * crossover the room turns the phase there, a 10 cm move changes which
- * delay or polarity sums best, and a period later sums nearly as well; the
- * direct sound stays. Its LR4 low-pass and the fronts' LR4 high-pass are in
- * phase at every frequency, so direct sounds together are in phase through
- * the crossover. The sum is shown for the seat. The subwoofer cannot play
- * before 0 ms: then every other speaker gets the difference.
- * tools/test_sub_align.js checks it in rooms with reflections, room modes,
- * noise and the microphone moved. */
+ * timing: both through one band-pass around the crossover, where their
+ * energy lines up and the phase there (saArrival), checked by their first
+ * waves (saFirstWave); proposed only when the two agree. Not the best sum
+ * at the seat: near the crossover the room turns the phase there, a 10 cm
+ * move changes which delay or polarity sums best, and a period later sums
+ * nearly as well. The sum is shown for the seat. The subwoofer cannot play
+ * before 0 ms: then every other speaker gets the difference. */
 var sa=null,saAlignMs=null; /* sa: {order, i, run, irs, t, res, appliedAt, prev} */
-var SA_FRONTS=[0,1,-1],SA_MAX=0.05,SA_STEP=0.00001;
+var SA_FRONTS=[0,1,-1],SA_MAX=0.05,SA_STEP=0.00001,SA_WIN=3,SA_CLEAR=3.16;
 function saMsg(t,c){const m=document.getElementById('s-msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'');}
 function saWho(){const k=c=>c<0?9:c;return {sub:speakers.find(s=>s.channel===3),fr:speakers.filter(s=>SA_FRONTS.includes(s.channel)).sort((a,b)=>k(a.channel)-k(b.channel))};}
 function saFor(){
@@ -1011,24 +1014,14 @@ function saSolve(parts,lp,hp){
  A.band=[];for(let k=0;k<freqs.length;k++)if(freqs[k]>=fx/2&&freqs[k]<=2*fx)A.band.push(k);
  /* Where their direct sounds start: the timing, not the sum at the seat;
   * and what their filters add to it. */
- A.arr=saArrival(parts,fx);A.model=saModel(A,hp||0);
+ A.arr=saArrival(parts,fx,lp,hp||0);A.wave=saFirstWave(parts,fx);A.model=saModel(A,hp||0);
+ /* Two ways that fail differently: the band around fx (a room that rings
+  * there leads it astray) and the first wave (a small first wave or a
+  * front's sharp double peak does). Only when both say the same polarity
+  * within a quarter period is the timing sure. */
+ A.sure=!!(A.arr&&A.wave&&A.arr.pol===A.wave.pol&&Math.abs(A.arr.prior-A.wave.prior)<=0.25/fx);
  return A;
 }
-/* What the filters themselves ask for: the change of the subwoofer's delay
- * (s) and polarity that sums best from fx/2 to 2 fx when its LR4 low-pass
- * at fx meets the fronts' LR4 high-pass at hp (0: none, full range); exact
- * responses, no room. An LR4 pair at one frequency is in phase at every
- * frequency: 0 and the same polarity. Alone, the low-pass turns the phase
- * by 180 degrees at fx. Of equal ones, the smallest change. */
-function saModel(A,hp){
- const n=A.freqs.length,F=[new Float64Array(n),new Float64Array(n)],S=[new Float64Array(n),new Float64Array(n)];
- const lr=(f,fc,high)=>{const w=f/fc,dr=1-w*w,di=Math.SQRT2*w,d2r=dr*dr-di*di,d2i=2*dr*di,m=d2r*d2r+d2i*d2i,g=high?w*w*w*w:1;return [g*d2r/m,-g*d2i/m];};
- for(let k=0;k<n;k++){const f=A.freqs[k],sl=lr(f,A.fx,false),fh=hp?lr(f,hp,true):[1,0];S[0][k]=sl[0];S[1][k]=sl[1];F[0][k]=fh[0];F[1][k]=fh[1];}
- const M={freqs:A.freqs,band:A.band,F,S},T=1/A.fx;let best=null;
- const look=(lo,hi,step)=>{for(const pol of [1,-1])for(let i=Math.round(lo/SA_STEP);i<=Math.round(hi/SA_STEP);i+=step){const d=i*SA_STEP,L=saLoss(M,d,pol);
-  if(!best||L.mean<best.mean-1e-6||(L.mean<=best.mean+1e-6&&Math.abs(d)<Math.abs(best.d)))best={d,pol,mean:L.mean};}};
- look(-1.5*T,1.5*T,5);const b=best;look(b.d-0.00005,b.d+0.00005,1);
- return best;}
 /* How long an LR4 low-pass at lp Hz takes to reach frac of its peak (s),
  * at rate: two RBJ Butterworth sections, as the speaker's crossover. */
 function saRise(lp,rate,frac){const n=Math.round(4/lp*rate),y=new Float64Array(n);y[0]=1;
@@ -1055,11 +1048,11 @@ function saStartOf(ir,lp){
  if(!lp){while(i<i1&&Math.abs(h[i+1])>=Math.abs(h[i]))i++;return {t:ir.t0+i/rate,sign:Math.sign(h[i])};}
  const a=Math.abs(h[i-1]),b=Math.abs(h[i]),x=i>i0?i-1+(frac*mx-a)/((b-a)||1):i;
  return {t:ir.t0+x/rate-saRise(lp,rate,frac),sign:Math.sign(h[i])};}
-/* How the direct sounds line up: prior, how much later the fronts' sound
+/* The first wave (v4.5.137's way), the check on the band's answer: prior, how much later the fronts' sound
  * starts than the subwoofer's (their average, each with its Delay, s);
  * pol -1 when the subwoofer's first wave is opposite to the fronts'. Each
  * speaker's repetitions: the median. null when one is not clear. */
-function saArrival(parts,lp){
+function saFirstWave(parts,lp){
  const one=(p,sub)=>{const r=p.irs.map(ir=>saStartOf(ir,sub?lp:0)).filter(Boolean);if(!r.length||r.length<p.irs.length/2)return null;
   const t=r.map(x=>x.t).sort((a,b)=>a-b);return {t:t[t.length>>1]+p.delay,sign:r.reduce((a,x)=>a+x.sign,0)>=0?1:-1};};
  const fr=parts.filter(p=>!p.sub).map(p=>one(p,false)),sb=parts.filter(p=>p.sub).map(p=>one(p,true))[0];
@@ -1067,6 +1060,71 @@ function saArrival(parts,lp){
  const fs=fr.reduce((a,x)=>a+x.sign,0);
  /* Fronts opposite to each other: the subwoofer's polarity stays. */
  return {prior:fr.reduce((a,x)=>a+x.t,0)/fr.length-sb.t,pol:fs?Math.sign(fs)*sb.sign:1,mixed:Math.abs(fs)!==fr.length};}
+/* What the filters themselves ask for: the change of the subwoofer's delay
+ * (s) and polarity that sums best from fx/2 to 2 fx when its LR4 low-pass
+ * at fx meets the fronts' LR4 high-pass at hp (0: none, full range); exact
+ * responses, no room. An LR4 pair at one frequency is in phase at every
+ * frequency: 0 and the same polarity. Alone, the low-pass turns the phase
+ * by 180 degrees at fx. Of equal ones, the smallest change. */
+function saModel(A,hp){
+ const n=A.freqs.length,F=[new Float64Array(n),new Float64Array(n)],S=[new Float64Array(n),new Float64Array(n)];
+ const lr=(f,fc,high)=>{const w=f/fc,dr=1-w*w,di=Math.SQRT2*w,d2r=dr*dr-di*di,d2i=2*dr*di,m=d2r*d2r+d2i*d2i,g=high?w*w*w*w:1;return [g*d2r/m,-g*d2i/m];};
+ for(let k=0;k<n;k++){const f=A.freqs[k],sl=lr(f,A.fx,false),fh=hp?lr(f,hp,true):[1,0];S[0][k]=sl[0];S[1][k]=sl[1];F[0][k]=fh[0];F[1][k]=fh[1];}
+ const M={freqs:A.freqs,band:A.band,F,S},T=1/A.fx;let best=null;
+ const look=(lo,hi,step)=>{for(const pol of [1,-1])for(let i=Math.round(lo/SA_STEP);i<=Math.round(hi/SA_STEP);i+=step){const d=i*SA_STEP,L=saLoss(M,d,pol);
+  if(!best||L.mean<best.mean-1e-6||(L.mean<=best.mean+1e-6&&Math.abs(d)<Math.abs(best.d)))best={d,pol,mean:L.mean};}};
+ look(-1.5*T,1.5*T,5);const b=best;look(b.d-0.00005,b.d+0.00005,1);
+ return best;}
+/* An LR4 low- or high-pass at f Hz over y, in place, as the speakers'
+ * crossovers: an RBJ Butterworth section twice. */
+function saLr4(y,high,f,rate){const w=2*Math.PI*f/rate,c=Math.cos(w),al=Math.sin(w)/(2*Math.SQRT1_2),a0=1+al,
+ b0=(high?1+c:1-c)/2/a0,b1=(high?-(1+c):1-c)/a0,a1=-2*c/a0,a2=(1-al)/a0;
+ for(let s=0;s<2;s++){let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<y.length;i++){const x=y[i],v=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=v;y[i]=v;}}
+ return y;}
+/* The impulse responses of the fronts (sub false) or the subwoofer summed
+ * on one grid: n samples at rate from ta (s, emission time), each with its
+ * Delay and Level, its repetitions averaged. */
+function saGrid(parts,sub,ta,n,rate){const y=new Float64Array(n);
+ parts.filter(p=>!!p.sub===sub).forEach(p=>{const g=Math.pow(10,(p.trim||0)/20)/p.irs.length;
+  p.irs.forEach(ir=>{for(let i=0;i<n;i++){const k=(ta+i/rate-p.delay-ir.t0)*ir.rate,k0=Math.floor(k),f=k-k0;
+   if(k0>=0&&k0+1<ir.h.length)y[i]+=g*ir.g*(ir.h[k0]*(1-f)+ir.h[k0+1]*f);}});});
+ return y;}
+/* The analytic signal of y (its Hilbert pair): [re, im]. */
+function saAnalytic(y){const n=pow2(2*y.length),re=new Float64Array(n),im=new Float64Array(n);re.set(y);fft(re,im,false);
+ for(let k=1;k<n/2;k++){re[k]*=2;im[k]*=2;}for(let k=n/2+1;k<n;k++){re[k]=0;im[k]=0;}fft(re,im,true);
+ return [re.subarray(0,y.length),im.subarray(0,y.length)];}
+/* How the fronts and the subwoofer line up around the crossover fx, as
+ * REW's impulse alignment: both through one band-pass, an LR4 high-pass and
+ * low-pass at fx (the fronts get the low-pass, and the high-pass when they
+ * play full range; the subwoofer the high-pass: its low-pass is its own, or
+ * its amplifier's with the crossover Off), each from just before its own
+ * sound for three periods. Their
+ * analytic cross-correlation: its peak is where their energy lines up (no
+ * sign, so no single wave decides), its phase there how far the subwoofer
+ * is turned against the fronts. prior: the change of the subwoofer's delay
+ * (s) that puts it in phase at fx on the cycle the energy chooses; pol 1 in
+ * its polarity when that phase is within 90 degrees, else -1 (turned). In a
+ * narrow band a turned polarity a little earlier or later sums nearly as
+ * well: the energy tells them apart. null when either does not stand
+ * SA_CLEAR (10 dB) clear of the noise before it, from 40 to 10 ms before
+ * the emission (the measured band stays right some 14 dB further). */
+function saArrival(parts,fx,lp,hp){
+ const rate=48000,ta=-0.045,n=Math.round(0.235*rate),n0=Math.round(0.005*rate),n1=Math.round(0.035*rate),pre=Math.round(0.043*rate),T=1/fx;
+ const F=saGrid(parts,false,ta,n,rate),S=saGrid(parts,true,ta,n,rate);
+ saLr4(F,false,fx,rate);if(!hp)saLr4(F,true,fx,rate);
+ saLr4(S,true,fx,rate);
+ /* Clear of the noise (before the emission), and where each starts. */
+ const look=y=>{let ns=0;for(let i=n0;i<n1;i++)ns+=y[i]*y[i];const sd=Math.sqrt(ns/(n1-n0));let m=0;for(let i=pre;i<n;i++)m=Math.max(m,Math.abs(y[i]));
+  if(!(m>0)||m<SA_CLEAR*sd)return null;let i=pre;while(i<n&&Math.abs(y[i])<0.2*m)i++;return i;};
+ const oF=look(F),oS=look(S);if(oF===null||oS===null)return null;
+ const len=Math.round(SA_WIN*T*rate),fall=Math.round(T*rate),lead=Math.round(0.005*rate);
+ const win=(y,o)=>{const z=new Float64Array(n);for(let i=Math.max(0,o-lead);i<Math.min(n,o+len+fall);i++){const t=i-o;z[i]=y[i]*(t<len?1:0.5+0.5*Math.cos(Math.PI*(t-len)/fall));}return z;};
+ const [fr,fi]=saAnalytic(win(F,oF)),[sr,si]=saAnalytic(win(S,oS));
+ const i0=Math.max(0,oF-lead),i1=Math.min(n,oF+len+fall),L0=Math.round(0.03*rate);let best={m:-1,L:0,ph:0};
+ for(let L=-L0;L<=L0;L++){let re=0,im=0;for(let i=Math.max(i0,L);i<Math.min(i1,n+L);i++){const j=i-L;re+=fr[i]*sr[j]+fi[i]*si[j];im+=fi[i]*sr[j]-fr[i]*si[j];}
+  const m=re*re+im*im;if(m>best.m)best={m,L,ph:Math.atan2(im,re)};}
+ let ph=best.ph,pol=1;if(Math.abs(ph)>Math.PI/2){pol=-1;ph-=Math.sign(ph)*Math.PI;}
+ return {prior:best.L/rate-ph/(2*Math.PI*fx),pol,env:best.L/rate,phase:best.ph,mixed:false};}
 /* The subwoofer's level against the fronts together, as a receiver sets
  * it: each in its own passband through its filter (the subwoofer from fx/3
  * to fx/1.5, the fronts from 1.5 fx to 3 fx), power averaged over the
@@ -1106,13 +1164,16 @@ function saLoss(A,d,pol){let sum=0,worst=0,wf=0;
  for(const k of A.band){const w=-2*Math.PI*A.freqs[k]*d,c=Math.cos(w),sn=Math.sin(w),fr=A.F[0][k],fi=A.F[1][k],sr=A.S[0][k],si=A.S[1][k];
   const re=fr+pol*(sr*c-si*sn),im=fi+pol*(sr*sn+si*c),l=20*Math.log10((Math.hypot(fr,fi)+Math.hypot(sr,si))/(Math.hypot(re,im)+1e-30));sum+=l;if(l>worst){worst=l;wf=A.freqs[k];}}
  return {mean:A.band.length?sum/A.band.length:0,worst,wf};}
-/* The proposal: the subwoofer's sound starts with the fronts', in the
- * polarity of its first wave, moved as their filters ask (saModel; nothing
- * with the fronts' high-pass on). d its change of delay (s), within the 0..50
+/* The proposal: the subwoofer in phase with the fronts around fx, on the
+ * cycle their energy chooses (saArrival), moved as their filters ask
+ * (saModel; nothing with the fronts' high-pass on); none (unclear) when the
+ * first wave disagrees. d its change of delay (s), within the 0..50
  * ms of every speaker (limit: what is left over, s); dS its delay now, maxO
  * the largest of the others. Already within 1/32 of a period (11 degrees)
  * and in the same polarity: nothing to change. */
-function saPropose(A,dS,maxO){const lo=-(dS+SA_MAX-maxO),hi=SA_MAX-dS,pol=A.arr.pol*A.model.pol,want=A.arr.prior+A.model.d;let d=Math.round(want/SA_STEP)*SA_STEP;
+function saPropose(A,dS,maxO){
+ if(!A.sure){const L=saLoss(A,0,1);return {d:0,pol:1,mean:L.mean,worst:L.worst,wf:L.wf,limit:0,unclear:true};}
+ const lo=-(dS+SA_MAX-maxO),hi=SA_MAX-dS,pol=A.arr.pol*A.model.pol,want=A.arr.prior+A.model.d;let d=Math.round(want/SA_STEP)*SA_STEP;
  const limit=d<lo?want-lo:d>hi?want-hi:0;d=Math.max(lo,Math.min(hi,d));
  if(pol>0&&Math.abs(d)<=1/(32*A.fx))d=0;
  const L=saLoss(A,d,pol);return {d,pol,mean:L.mean,worst:L.worst,wf:L.wf,limit};}
@@ -1131,7 +1192,7 @@ async function saCompute(){
  const sub=cfg[subMac],dS=(sub.delay_ms||0)/1000,others=list.filter(s=>s.mac!==subMac);
  const maxO=Math.max(0,...others.map(s=>(s.delay_ms||0)/1000));
  A.cur=saLoss(A,0,1);
- if(!A.arr){saMsg('The first sound of the subwoofer or a front does not stand clear of the room noise in this measurement: raise the sweep level (Measure, Advanced) and measure again.','err');return;}
+ if(!A.arr&&!A.wave){saMsg('The sound of the subwoofer or a front does not stand clear of the room noise in this measurement: raise the sweep level (Measure, Advanced) and measure again.','err');return;}
  A.best=saPropose(A,dS,maxO);A.limit=A.best.limit;A.bestL=saLoss(A,A.best.d,A.best.pol);
  let nS=Math.round((dS+A.best.d)*1e5)/1e5,shift=0;if(nS<0){shift=-nS;nS=0;}
  const fronts=sa.order.filter(m=>m!==subMac),meanF=fronts.reduce((a,m)=>a+(cfg[m].delay_ms||0)/1000+shift,0)/fronts.length;
@@ -1144,7 +1205,7 @@ async function saCompute(){
   * Streamer and this page's previous measurement (the subwoofer against
   * the fronts, and its polarity). */
  const r=sa.res;r.saved=saAlignMs!==null?{off:saAlignMs/1000,inv:!!sub.invert}:null;r.prev=sa.prev||null;
- sa.prev={off:r.off,inv:r.inv};
+ if(!A.best.unclear)sa.prev={off:r.off,inv:r.inv};
  sa.appliedAt=0;document.getElementById('s-amsg').textContent='';saShow();
 }
 function saShow(){
@@ -1160,21 +1221,30 @@ function saShow(){
  const name=s=>esc((TITLE[s.channel]||'Speaker')+' · '+s.name);
  const loss=L=>"on average <b>"+L.mean.toFixed(1)+" dB</b>, at most <b>"+L.worst.toFixed(1)+" dB</b> at "+hz(L.wf);
  const ar=A.arr,ms=v=>Math.abs(v*1000).toFixed(2)+' ms';
- /* When the direct sounds start, each with its Delay now. */
- let h="<div class='quiet'>Direct sound: the subwoofer's starts <b>"+(Math.abs(ar.prior)<SA_STEP/2?"with the fronts'":ms(ar.prior)+(ar.prior>0?' before':' after')+" the fronts'")+"</b> (their average, each with its Delay now; its low-pass's own rise taken off), its first wave in "+(ar.pol>0?'the same polarity':'<b>the opposite polarity</b>')+". "+
-  (none?(A.model.d||A.model.pol<0?"They already sit as their filters ask":"They already start together")+" (within "+ms(1/(32*A.fx))+"): <b>nothing to change</b>.":"The proposal lines them up"+(A.limit?", as far as the 50 ms limit lets it ("+ms(A.limit)+" short)":'')+".")+
+ const say=x=>(Math.abs(x.prior)<SA_STEP/2?"with the fronts":ms(x.prior)+(x.prior>0?' before':' after')+" the fronts")+", in "+(x.pol>0?'the same polarity':'the opposite polarity');
+ let h;
+ if(b.unclear){
+  /* The two ways disagree: neither is proposed. */
+  h="<div class='quiet down'><b>Unclear at this seat.</b> "+(ar?"Around "+hz(A.fx)+" (both through one band-pass) the subwoofer comes "+say(ar):"Around "+hz(A.fx)+" it does not stand clear of the noise")+
+   "; by its first wave it comes "+(A.wave?say(A.wave):'— (not clear of the noise)')+". The two ways should agree; here the room rings around the crossover (or a first wave is small), so neither is sure and <b>nothing is proposed</b>. "+
+   "Measure again; if it stays, measure with the microphone 30–50 cm to the side of the seat, or move the subwoofer."+(saAlignMs!==null?" The alignment saved before stays as it is, and Calibrate keeps it.":'')+"</div>";
+ }else{
+ /* Around fx, each with its Delay now. */
+ h="<div class='quiet'>Around "+hz(A.fx)+", both through one band-pass: the subwoofer comes <b>"+(Math.abs(ar.prior)<SA_STEP/2?"with the fronts":ms(ar.prior)+(ar.prior>0?' before':' after')+" the fronts")+"</b> (their average, each with its Delay now), in "+(ar.pol>0?'the same polarity':'<b>the opposite polarity</b>')+". "+
+  (none?(A.model.d||A.model.pol<0?"They already sit as their filters ask":"They are already in phase")+" (within "+ms(1/(32*A.fx))+"): <b>nothing to change</b>.":"The proposal lines them up"+(A.limit?", as far as the 50 ms limit lets it ("+ms(A.limit)+" short)":'')+".")+
   (A.model.d||A.model.pol<0?" The fronts play without a high-pass at the crossover, so the subwoofer's low-pass alone turns its phase: the proposal also puts it "+(A.model.d?ms(A.model.d)+(A.model.d<0?' earlier':' later'):'')+(A.model.d&&A.model.pol<0?' and ':'')+(A.model.pol<0?'in the other polarity':'')+", where the two filters sum best.":'')+"</div>";
+ }
  h+="<div class='quiet"+(A.cur.worst-b.worst>1?' down':'')+"'>From "+hz(A.fx/2)+" to "+hz(2*A.fx)+" ("+(A.cross?'the curves cross at '+hz(A.fx):'crossover '+hz(A.fx)+' LR4')+") the sum at the seat loses against fronts and subwoofer in phase "+loss(A.cur)+" now"+
   (none?".</div>":"; with the proposal "+loss(A.bestL)+".</div>");
  /* A deep loss at one frequency is the room's at this seat. */
  if(A.bestL.worst>3)h+="<p class='help'>The loss of "+A.bestL.worst.toFixed(1)+" dB at "+hz(A.bestL.wf)+" is the room's: there a reflection or a room mode turns the phase between fronts and subwoofer at this seat. A timing that filled it here would open it a step away (10 cm changes it), so the timing follows the direct sound. Moving the subwoofer, or the seat, changes it.</p>";
- if(ar.mixed)h+="<p class='help'>The fronts' first waves are opposite to each other: check their wiring or their Polarity. The subwoofer's polarity stays as it is.</p>";
  /* This measurement against the previous one on this page, else against
   * the alignment saved on the Streamer. */
  const agree=x=>Math.abs(r.off-x.off)<=0.0005&&r.inv===x.inv,diff=x=>{const dm=(r.off-x.off)*1000,p=[];
   if(Math.abs(dm)>=0.01)p.push(Math.abs(dm).toFixed(2)+' ms '+(dm<0?'earlier':'later'));if(r.inv!==x.inv)p.push('in the opposite polarity');return '<b>'+p.join(' and ')+'</b>';};
  const again=" The microphone, a speaker or the subwoofer moved, or a measurement was noisy: measure again, and apply when two measurements agree within 0.5 ms.";
- if(r.prev)h+=agree(r.prev)?"<p class='help'>Agrees with the previous measurement within 0.5 ms."+(r.saved&&!agree(r.saved)?" The saved alignment differs: <b>Apply timing</b> replaces it.":'')+"</p>":
+ if(b.unclear){}
+ else if(r.prev)h+=agree(r.prev)?"<p class='help'>Agrees with the previous measurement within 0.5 ms."+(r.saved&&!agree(r.saved)?" The saved alignment differs: <b>Apply timing</b> replaces it.":'')+"</p>":
   "<div class='quiet down'>This measurement differs from the previous one: the subwoofer "+diff(r.prev)+"."+again+"</div>";
  else if(r.saved)h+=agree(r.saved)?"<p class='help'>Agrees with the saved alignment within 0.5 ms.</p>":
   "<div class='quiet down'>This measurement differs from the saved alignment: the subwoofer "+diff(r.saved)+"."+again+"</div>";
@@ -1195,6 +1265,7 @@ function saShow(){
  const off=msR(r.off);
  h+="<p class='help'>After <b>Apply timing</b>, Calibrate keeps the subwoofer's delay "+(off?Math.abs(off).toFixed(2)+" ms "+(off<0?'under':'over')+" the fronts' (their average)":"equal to the fronts' (their average)")+". The speakers delay in whole samples ("+(1000/48000).toFixed(3)+" ms at 48 kHz). Measured "+new Date(sa.t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+".</p>";
  document.getElementById('s-list').innerHTML=h;
+ document.getElementById('s-apply').disabled=!!b.unclear;
  const lb=document.getElementById('s-lvl');
  if(lb)lb.onclick=async()=>{const m=document.getElementById('s-lmsg');m.className='msg';m.textContent='Sending…';
   try{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mac:r.subMac,trim_db:lv.set})})).json();
@@ -1204,7 +1275,7 @@ function saShow(){
 }
 document.getElementById('s-go').onclick=()=>{const {sub,fr}=saWho();if(!sub||!fr.length||busy||(sa&&sa.run))return;
  sa={order:[fr[0].mac,sub.mac,...fr.slice(1).map(s=>s.mac)],i:0,run:true,irs:{},t:0,res:null,appliedAt:0,prev:sa&&sa.prev};
- document.getElementById('s-out').style.display='none';saNext(true);};
+ document.getElementById('s-out').style.display='none';document.getElementById('s-tout').style.display='none';saNext(true);};
 document.getElementById('s-apply').onclick=async()=>{
  const r=sa&&sa.res,m=document.getElementById('s-amsg');if(!r)return;
  if(r.shift>0&&!confirm('The subwoofer is '+msS(r.shift)+' late even at 0 ms: every other speaker gets '+msS(r.shift)+' more delay. Apply?'))return;
@@ -1229,6 +1300,80 @@ document.getElementById('s-apply').onclick=async()=>{
   loadSpeakers();
  }
 };
+
+/* ==== Fronts and subwoofer measured together ====
+ * The Streamer plays the sweep through its own stream, as music (its
+ * player, the stereo route): the fronts and the subwoofer at once, each
+ * with its Delay, Level, EQ and filters. Recorded on the time of the
+ * sweep's first sample, it is compared with the sum calculated from the
+ * separate measurements with the Delays and Levels as they are now: same
+ * window, same frequencies. They agree when the timing holds in playback. */
+var saTogWanted=false;
+document.getElementById('s-tog').onclick=async()=>{
+ const r=sa&&sa.res;if(!r||busy)return;
+ if(stream&&!confirm('The Apple TV is connected to the Streamer. The measurement disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return;
+ /* Within every speaker that plays: the lowest of their levels. */
+ const lvl=Math.min(...sa.order.map(saLevel)),o=sweepOpts();
+ try{const x=await (await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'together',length_ms:o.length_ms,lo_hz:15,hi_hz:2000,level_db:Math.round(lvl*10)/10,repeats:o.repeats})})).json();
+  if(!x.success)throw new Error(x.error||'not started');
+ }catch(e){saMsg('Not measured together: '+e.message,'err');return;}
+ saTogWanted=true;busy=true;buttons();saMsg('Measuring the fronts and the subwoofer together…');setTimeout(poll,500);};
+async function saTogTake(s,x,R,P,eps){
+ saTogWanted=false;
+ if(!sa||!sa.res){saMsg('Measured together, but there is no separate measurement on this page to compare with: Measure for alignment first.','err');return;}
+ sa.tog={irs:s.bursts.map(b=>burstIR(s,x,b,R,P,eps)),t:Date.now(),snr:Math.min(...s.bursts.map(b=>b.snr_db))};
+ await saTogShow();
+ saMsg('Measured together '+new Date(sa.tog.t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.','ok');
+ goTo('s-tout',4);}
+async function saTogShow(){
+ const r=sa&&sa.res,tg=sa&&sa.tog;if(!r||!tg)return;
+ let d;try{d=await (await fetch('/api/speakers',{cache:'no-store'})).json();}catch(e){saMsg('The speakers\' settings could not be read: '+e.message,'err');return;}
+ const cfg={};(d.speakers||[]).forEach(s=>{cfg[s.mac]=s;});
+ if(sa.order.some(m=>!cfg[m])){saMsg('A speaker left: measure again.','err');return;}
+ /* What the sum should be: the separate measurements, each with its Delay
+  * and Level as they are now. */
+ const A=saSolve(sa.order.map(m=>({sub:m===r.subMac,irs:sa.irs[m].irs,delay:(cfg[m].delay_ms||0)/1000,trim:cfg[m].trim_db||0})),cfg[r.subMac].lowpass_hz||0,
+  cfg[sa.order.find(m=>m!==r.subMac)].highpass_hz||0);
+ const C=saSum(A,0,1),n=A.freqs.length,M=[new Float64Array(n),new Float64Array(n)];
+ const ts=Math.min(...sa.order.flatMap(m=>sa.irs[m].irs.map(ir=>ir.peak)))-0.01;
+ tg.irs.forEach(ir=>{const [re,im]=saSpec(ir,ts,0.01,A.win,A.freqs);for(let k=0;k<n;k++){M[0][k]+=re[k]/tg.irs.length;M[1][k]+=im[k]/tg.irs.length;}});
+ /* Smoothed over about 1/10 octave (power), as drawn. */
+ const sm=H=>{const p=new Array(n);for(let k=0;k<n;k++){let s=0,c=0;for(let j=Math.max(0,k-2);j<=Math.min(n-1,k+2);j++){s+=H[0][j]*H[0][j]+H[1][j]*H[1][j];c++;}p[k]=10*Math.log10(s/c+1e-30);}return p;};
+ const dM=sm(M),dC=sm(C);
+ let dev=0,df=A.fx;A.band.forEach(k=>{if(Math.abs(dM[k]-dC[k])>dev){dev=Math.abs(dM[k]-dC[k]);df=A.freqs[k];}});
+ /* Each one's level in playback against its own sweep, where it plays
+  * alone: the subwoofer from fx/3 to fx/1.5, the fronts from 1.5 fx to 3 fx. */
+ const ks=(lo,hi)=>A.freqs.map((f,k)=>k).filter(k=>A.freqs[k]>=lo&&A.freqs[k]<=hi);
+ const pw=(H,kk)=>kk.reduce((a,k)=>a+H[0][k]*H[0][k]+H[1][k]*H[1][k],0)/Math.max(1,kk.length);
+ const kS=ks(A.fx/3,A.fx/1.5),kF=ks(1.5*A.fx,Math.min(3*A.fx,600));
+ const lS=10*Math.log10(pw(M,kS)/pw(C,kS)),lF=10*Math.log10(pw(M,kF)/pw(C,kF)),gS=Math.pow(10,lS/20),gF=Math.pow(10,lF/20);
+ /* The timing in playback: the subwoofer later by dl and all of them later
+  * by tc, as close as the calculated sum gets to the measured one from
+  * fx/2 to 2 fx (the levels as just found). */
+ const err=(tc,dl)=>{let e=0;for(const k of A.band){const w=-2*Math.PI*A.freqs[k],cs=Math.cos(w*dl),ss=Math.sin(w*dl),sr=gS*(A.S[0][k]*cs-A.S[1][k]*ss),si=gS*(A.S[0][k]*ss+A.S[1][k]*cs);
+   const ur=gF*A.F[0][k]+sr,ui=gF*A.F[1][k]+si,ct=Math.cos(w*tc),st=Math.sin(w*tc),vr=ur*ct-ui*st,vi=ur*st+ui*ct;e+=(M[0][k]-vr)**2+(M[1][k]-vi)**2;}return e;};
+ const T=1/A.fx;let fb={e:Infinity,tc:0,dl:0};
+ for(let tc=-0.005;tc<=0.005+1e-9;tc+=0.0001)for(let dl=-1.5*T;dl<=1.5*T+1e-9;dl+=0.0001){const e=err(tc,dl);if(e<fb.e)fb={e,tc,dl};}
+ const c0=fb;for(let i=-10;i<=10;i++)for(let j=-10;j<=10;j++){const tc=c0.tc+i*SA_STEP,dl=c0.dl+j*SA_STEP,e=err(tc,dl);if(e<fb.e)fb={e,tc,dl};}
+ const pts=p=>A.freqs.map((f,k)=>[f,p[k]]),sP=H=>pts(sm(H));
+ if(!RG['s-tgraph'])RG['s-tgraph']={lo:15,hi:400,series:[],span:null};
+ document.getElementById('s-tout').style.display='';
+ rgDraw('s-tgraph',[{pts:pts(dC),color:'#7ee2a0',width:2.6,op:1,name:'sum, calculated'},{pts:pts(dM),color:'#ffffff',width:1.4,op:0.95,name:'sum, measured together'},
+  {pts:sP(A.F),color:'#8fb8ff',width:1.1,op:0.8,name:'fronts together'},{pts:sP(A.S),color:'#ffb38f',width:1.1,op:0.8,name:'subwoofer'}],{span:40,lo:15,hi:400});
+ const hz=v=>Math.round(v)+' Hz',ms=v=>Math.abs(v*1000).toFixed(2)+' ms',db=v=>Math.abs(v).toFixed(1)+' dB '+(v>0?'louder':'quieter');
+ const late=Math.abs(fb.dl)>0.0005,subL=Math.abs(lS)>1,frL=Math.abs(lF)>1,ok=!late&&!subL&&!frL&&dev<=2,why=[],fix=[];
+ if(late){why.push("the subwoofer comes <b>"+ms(fb.dl)+(fb.dl>0?' later':' earlier')+"</b> than its own sweep said");fix.push("its Delay "+ms(fb.dl)+(fb.dl>0?' less':' more'));}
+ if(subL){why.push("the subwoofer plays <b>"+db(lS)+"</b> ("+hz(A.fx/3)+"–"+hz(A.fx/1.5)+")");fix.push("its Level "+Math.abs(lS).toFixed(1)+" dB "+(lS>0?'lower':'higher'));}
+ if(frL)why.push("the fronts play <b>"+db(lF)+"</b> ("+hz(1.5*A.fx)+"–"+hz(Math.min(3*A.fx,600))+")");
+ const again=" Measure for alignment and together again with the microphone where it was";
+ let h="<div class='quiet"+(ok?'':' down')+"'>Measured together, as with music: each speaker with its Delay, Level, EQ and filters. From "+hz(A.fx/2)+" to "+hz(2*A.fx)+" the measured sum "+
+  (dev<=2?"is within <b>"+dev.toFixed(1)+" dB</b> of the calculated one":"differs from the calculated one by up to <b>"+dev.toFixed(1)+" dB</b> at "+hz(df))+
+  (ok?": the timing and the levels hold in playback.":why.length?". In playback "+why.join(', and ')+"."+again+
+   (fix.length?"; if it stays, give the subwoofer "+fix.join(' and ')+" (its tile on the Speakers page)"+(frL?", and run Levels and delays again":'')+".":"; if it stays, run Levels and delays again."):
+   ": the room or the microphone changed between the measurements."+again+".")+"</div>";
+ if(Math.abs(fb.tc)>0.00025)h+="<p class='help'>All of them play "+ms(fb.tc)+(fb.tc>0?' later':' earlier')+" in playback than their sweeps: the same for each, so it does not change how they add.</p>";
+ h+="<p class='help'>The calculated sum uses each speaker's Delay and Level as they are now, so after <b>Apply timing</b> it shows the proposal as applied. "+tg.snr.toFixed(0)+" dB above the room noise.</p>";
+ document.getElementById('s-tlist').innerHTML=h;}
 
 /* ==== What each step shows at a glance ==== */
 /* Measure: the sweep as it will play, from the settings under Advanced. */

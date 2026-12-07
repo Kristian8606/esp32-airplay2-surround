@@ -17,8 +17,30 @@
 #include <stdint.h>
 
 #include "apple_clock.h"
+#include "cal_chirp.h"
 #include "esp_err.h"
 #include "esp_http_server.h"
+
+/* Room EQ's fronts and subwoofer together (strm_calib.c): repeats sweeps of
+ * def at peak gain on L and R of a 48 kHz stereo WAV made as it is read,
+ * pre_s of silence before the first, period_s from one to the next, tail_s
+ * after the last. The stereo route plays it as music: the fronts and the
+ * subwoofer, each with its Delay, Level, EQ and filters, at the shared
+ * volume as it is. For Calibrate, which holds the speakers: AirPlay stays
+ * closed, the recording is kept, and the web player cannot add to it. */
+typedef struct {
+  cal_sweep_def_t def;
+  float gain;
+  uint8_t repeats;
+  double pre_s, tail_s;
+} strm_player_test_t;
+esp_err_t strm_player_play_test(const strm_player_test_t *t);
+/* When the WAV's first sample plays (esp_timer ns), and how many times the
+ * stream was anchored since (1 as it should be: more split the sweep).
+ * False before the first. */
+bool strm_player_test_anchor(int64_t *anchor_ns, uint32_t *gen);
+/* The player's task runs: plays, or still stops. */
+bool strm_player_running(void);
 
 /* Plays url (http://) with the shared volume, or sets it from volume_db
  * (-60..0, STRM_LOCAL_VOLUME_KEEP_DB to keep it). Stops the radio or a file

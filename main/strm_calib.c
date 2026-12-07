@@ -15,8 +15,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "esp_timer.h"
 #include "strm_mic.h"
 #include "strm_local_src.h"
+#include "strm_local_volume.h"
+#if CONFIG_STREAMER_USB_PLAYER
+#include "strm_player.h"
+#endif
 #include "strm_radio.h"
 #include "strm_rew.h"
 #include "strm_speakers.h"
@@ -111,7 +116,7 @@ static bool s_waiting;
 static surround_cal_result_t s_result;
 static uint8_t s_seq;
 
-typedef enum { CAL_MODE_TEST, CAL_MODE_FULL, CAL_MODE_SWEEP, CAL_MODE_LEVELS } cal_mode_t;
+typedef enum { CAL_MODE_TEST, CAL_MODE_FULL, CAL_MODE_SWEEP, CAL_MODE_LEVELS, CAL_MODE_TOGETHER } cal_mode_t;
 static struct {
   uint8_t mac[6];
   bool raw, per_way;
@@ -1074,6 +1079,171 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
                                    "(up to the speaker's limit) help." : "");
 }
 
+#if CONFIG_STREAMER_USB_PLAYER
+/* ---- Room EQ: the fronts and the subwoofer together, as music ----
+ * The Streamer's player plays the sweep on L and R of a stereo WAV
+ * (strm_player_play_test): the stereo route gives it to the fronts and the
+ * subwoofer, each with its Delay, Level, EQ and filters, at the shared
+ * volume's 0 dB. Its first sample plays at the anchor the player sets, on
+ * the Streamer's clock: each sweep's start in the recording follows. */
+#define CAL_TOG_PRE_S    0.3   /* silence in the WAV before the first sweep */
+#define CAL_TOG_TAIL_S   0.5   /* and after the last */
+#define CAL_TOG_START_MS 4000  /* the player starts and anchors (1-2 s ahead) */
+#define CAL_TOG_RATE     48000.0
+
+static double together_wav_s(const cal_sweep_def_t *def, uint8_t repeats) {
+  return CAL_TOG_PRE_S + def->period_s * repeats + CAL_TOG_TAIL_S;
+}
+
+static void run_together(bool mic_ok, const char *mic_why, const cal_noise_t *noise) {
+  if (!mic_ok) {
+    set_message(STRM_CAL_FAILED, "%s", mic_why ? mic_why : "No microphone");
+    return;
+  }
+  const strm_cal_sweep_opts_t *opts = &s_sweep_req.opts;
+  cal_sweep_def_t def;
+  uint32_t play_ms = 0;
+  if (!sweep_plan(opts, opts->repeats, &def, &play_ms)) {
+    set_message(STRM_CAL_FAILED, "That sweep is not possible");
+    return;
+  }
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_status.steps = 1;
+  s_status.step = 1;
+  xSemaphoreGive(s_lock);
+  set_message(STRM_CAL_BUSY, "Measuring the fronts and the subwoofer together: %d sweep%s of "
+              "%.1f s at %.1f dBFS RMS", opts->repeats, opts->repeats > 1 ? "s" : "",
+              opts->sweep_ms / 1000.0, opts->level_db10 / 10.0);
+  const strm_player_test_t t = {
+      .def = def,
+      .gain = powf(10.0f, (float)opts->level_db10 / 200.0f) * (float)M_SQRT2, /* as a speaker's */
+      .repeats = opts->repeats,
+      .pre_s = CAL_TOG_PRE_S,
+      .tail_s = CAL_TOG_TAIL_S,
+  };
+  const double wav_s = together_wav_s(&def, opts->repeats);
+  const uint32_t rec_s = (uint32_t)ceil(wav_s + CAL_TOG_START_MS / 1000.0 + 1.0);
+  esp_err_t err = strm_mic_start(rec_s, rec_s);
+  if (err != ESP_OK) {
+    char why[sizeof(((strm_cal_speaker_t *)0)->note)];
+    mic_note(why, sizeof(why), err);
+    set_message(STRM_CAL_FAILED, "%s", why);
+    return;
+  }
+  /* The shared volume at 0 dB, not saved, as the speakers' own sweeps;
+   * back as it was afterwards. */
+  const int32_t volume = strm_local_volume_get();
+  (void)strm_local_volume_set(strm_local_volume_from_db(0), false);
+  vTaskDelay(pdMS_TO_TICKS(50));
+  err = strm_player_play_test(&t);
+  int64_t anchor = 0;
+  uint32_t gen = 0;
+  bool anchored = false;
+  for (int i = 0; err == ESP_OK && !anchored && i < CAL_TOG_START_MS / 50; ++i) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    anchored = strm_player_test_anchor(&anchor, &gen);
+    if (!anchored && !strm_player_running()) break;
+  }
+  bool cut = false;
+  if (anchored) { /* until it has played, and the room's decay */
+    const int64_t end_us = anchor / 1000 + (int64_t)(wav_s * 1e6) + 300000;
+    while (esp_timer_get_time() < end_us && strm_player_running()) vTaskDelay(pdMS_TO_TICKS(50));
+    /* The player ends by itself just after its last sample; before the
+     * last sweep is over it failed. */
+    cut = !strm_player_running() &&
+          esp_timer_get_time() < anchor / 1000 + (int64_t)((wav_s - CAL_TOG_TAIL_S) * 1e6);
+    (void)strm_player_test_anchor(&anchor, &gen);
+  }
+  strm_player_stop();
+  (void)strm_local_volume_set(volume, false);
+  vTaskDelay(pdMS_TO_TICKS(100));
+  strm_mic_stop();
+  if (err != ESP_OK || !anchored) {
+    set_message(STRM_CAL_FAILED, "The Streamer's player did not play the sweep (%s)",
+                err != ESP_OK ? esp_err_to_name(err) : "it did not start");
+    return;
+  }
+  if (gen != 1U || cut) {
+    set_message(STRM_CAL_FAILED, "%s: measure again", cut ? "The Streamer's player stopped before the sweep ended"
+                                                          : "The stream paused during the sweep (buffering)");
+    return;
+  }
+  uint32_t n = 0;
+  const int16_t *x = strm_mic_samples(&n);
+  const uint32_t rate = STRM_MIC_RATE_HZ;
+  const uint32_t len = (uint32_t)ceil(def.length_s * rate);
+  const uint32_t period = (uint32_t)ceil(def.period_s * rate);
+  const uint32_t pre = (uint32_t)(CAL_SWEEP_PRE_S * rate);
+  /* In the WAV: sweep k starts at frame pre + k * period (as the player's
+   * source makes it). */
+  const double wpre = (double)lround(CAL_TOG_PRE_S * CAL_TOG_RATE);
+  const double wper = (double)lround(def.period_s * CAL_TOG_RATE);
+  strm_cal_sweep_t sw;
+  memset(&sw, 0, sizeof(sw));
+  sw.n = opts->repeats;
+  double first = 0.0, last = 0.0;
+  for (int k = 0; k < sw.n; ++k) {
+    const int64_t emit = anchor + (int64_t)llround((wpre + k * wper) * 1e9 / CAL_TOG_RATE);
+    double idx = 0.0;
+    if (!x || !strm_mic_sample_at(emit, &idx) || idx < (double)pre ||
+        idx + (double)period > (double)n) {
+      set_message(STRM_CAL_FAILED, "Sweep %d of %d not placed in the recording", k + 1, sw.n);
+      return;
+    }
+    if (k == 0) first = idx;
+    last = idx;
+    sw.start[k] = idx;
+    sw.way[k] = SURROUND_CAL_WAY_LEFT | SURROUND_CAL_WAY_RIGHT;
+    const uint32_t from = (uint32_t)idx - pre;
+    const double ms = band_mean_square16(x + from, n - from, pre, len, rate, CAL_LEVEL_HP_HZ) -
+                      noise->wide_ms;
+    sw.snr_db[k] = (float)(10.0 * log10((ms > 1e-24 ? ms : 1e-24) / (noise->wide_ms + 1e-24)));
+  }
+  sw.from = (uint32_t)(first - (double)pre);
+  const uint32_t to = (uint32_t)ceil(last) + period;
+  sw.count = (to < n ? to : n) - sw.from;
+  float peak = 0.0f;
+  for (uint32_t i = sw.from; i < sw.from + sw.count; ++i) {
+    if (fabsf(x[i] * MIC_K) > peak) peak = fabsf(x[i] * MIC_K);
+  }
+  for (int k = 0; k < sw.n; ++k) sw.start[k] -= (double)sw.from;
+  sw.peak_dbfs = to_db(peak);
+  sw.scale = peak > 1e-7f ? 0.98f / peak : 1.0f;
+  sw.level_rms_db = (float)opts->level_db10 / 10.0f;
+  sw.level_db = sw.level_rms_db + 3.01f;
+  sw.def = def;
+  sw.lo_hz = opts->lo_hz;
+  sw.hi_hz = opts->hi_hz;
+  sw.repeats = opts->repeats;
+  float snr = sw.snr_db[0];
+  for (int k = 1; k < sw.n; ++k) {
+    if (sw.snr_db[k] < snr) snr = sw.snr_db[k];
+  }
+  AP_LOGI(TAG, "fronts and subwoofer together %.1f s %u-%u Hz at %.1f dBFS RMS: %d sweeps, "
+               "%.1f dB above noise, peak %.1f dBFS",
+          def.length_s, (unsigned)opts->lo_hz, (unsigned)opts->hi_hz, (double)sw.level_rms_db,
+          sw.n, (double)snr, (double)sw.peak_dbfs);
+  if (sw.peak_dbfs >= CAL_CLIP_DBFS) {
+    set_message(STRM_CAL_FAILED, "Clipped (%.1f dBFS at the microphone): turn the level down "
+                "or move the microphone away", (double)sw.peak_dbfs);
+    return;
+  }
+  strlcpy(sw.name, "Fronts and subwoofer", sizeof(sw.name));
+  sw.channel = -2;
+  sw.kind = (uint8_t)CAL_SWEEP_WIDE;
+  sw.together = true;
+  sw.id = ++s_sweep_id;
+  sw.valid = true;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_status.sweep = sw;
+  xSemaphoreGive(s_lock);
+  set_message(STRM_CAL_DONE, "Measured the fronts and the subwoofer together at %.1f dBFS RMS, "
+              "%.0f dB above the room noise.%s", (double)sw.level_rms_db, (double)snr,
+              snr < CAL_SWEEP_MIN_SNR_DB ? " Quiet: a longer sweep, more repeats or a higher "
+                                           "level help." : "");
+}
+#endif
+
 /* Check levels, as REW's: pink noise for CAL_NOISE_S at the level of the
  * next measurement; the microphone's RMS and peak over its middle. */
 static void run_levels(bool mic_ok, const char *mic_why, float noise_dbfs) {
@@ -1201,6 +1371,10 @@ static void calib_task(void *arg) {
       store_noise(mic_ok, rms, peak);
       if (mode == CAL_MODE_SWEEP) {
         run_sweep(mic_ok, why, &noise, rms);
+#if CONFIG_STREAMER_USB_PLAYER
+      } else if (mode == CAL_MODE_TOGETHER) {
+        run_together(mic_ok, why, &noise);
+#endif
       } else if (mode == CAL_MODE_LEVELS) {
         run_levels(mic_ok, why, rms);
       } else {
@@ -1212,7 +1386,7 @@ static void calib_task(void *arg) {
    * fetches it (strm_calib_sweep_samples), and it goes when the USB player or
    * the radio starts (strm_calib_release_recording). Kept, ~2 MiB of PSRAM
    * would be missing for them. */
-  if (mode != CAL_MODE_SWEEP) strm_mic_release();
+  if (mode != CAL_MODE_SWEEP && mode != CAL_MODE_TOGETHER) strm_mic_release();
   if (!mic_test) {
     /* AirPlay again; also after a stop that timed out. */
     if (rtsp_server_is_idle()) {
@@ -1256,7 +1430,7 @@ static esp_err_t start_mode(cal_mode_t mode) {
   memset(&s_status, 0, sizeof(s_status));
   s_status.mic_built = true;
   s_status.mic_test = mic_test_only;
-  s_status.sweep_run = mode == CAL_MODE_SWEEP;
+  s_status.sweep_run = mode == CAL_MODE_SWEEP || mode == CAL_MODE_TOGETHER;
   s_status.levels_run = mode == CAL_MODE_LEVELS;
   s_status.state = STRM_CAL_BUSY;
   xSemaphoreGive(s_lock);
@@ -1387,6 +1561,47 @@ esp_err_t strm_calib_sweep_start(const uint8_t mac[6], bool raw, bool per_way,
   s_sweep_req.per_way = per_way;
   s_sweep_req.opts = *opts;
   return start_mode(CAL_MODE_SWEEP);
+}
+
+esp_err_t strm_calib_together_start(const strm_cal_sweep_opts_t *opts) {
+#if !CONFIG_STREAMER_USB_PLAYER
+  (void)opts;
+  return ESP_ERR_NOT_SUPPORTED;
+#else
+  if (!opts || opts->repeats < 1U || opts->repeats > STRM_CAL_REPEATS_MAX)
+    return ESP_ERR_INVALID_ARG;
+  cal_sweep_def_t def;
+  uint32_t play_ms = 0;
+  if (!sweep_plan(opts, opts->repeats, &def, &play_ms)) return ESP_ERR_INVALID_ARG;
+  if (together_wav_s(&def, opts->repeats) + CAL_TOG_START_MS / 1000.0 + 1.0 >
+      (double)STRM_CAL_RECORD_MAX_S)
+    return ESP_ERR_INVALID_SIZE;
+  /* Who plays: the fronts (L, R, a Mono mix) and the subwoofer; the level
+   * within each one's limit. */
+  strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
+  if (!list) return ESP_ERR_NO_MEM;
+  const size_t count = strm_speakers_list(list);
+  bool front = false, sub = false;
+  esp_err_t lv = ESP_OK;
+  for (size_t i = 0; i < count && lv == ESP_OK; ++i) {
+    if (!list[i].config_valid) continue;
+    const int8_t ch = list[i].config.channel;
+    const bool f = ch == 0 || ch == 1 || ch == -1, s = ch == CAL_AAC_SPEAKER_LFE;
+    if (!f && !s) continue;
+    front |= f;
+    sub |= s;
+    lv = level_allowed(list[i].mac, opts->level_db10);
+  }
+  free(list);
+  if (lv != ESP_OK) return lv;
+  if (!front || !sub) return ESP_ERR_NOT_FOUND;
+  if (strm_calib_running()) return ESP_ERR_INVALID_STATE;
+  memset(s_sweep_req.mac, 0, sizeof(s_sweep_req.mac));
+  s_sweep_req.raw = false;
+  s_sweep_req.per_way = false;
+  s_sweep_req.opts = *opts;
+  return start_mode(CAL_MODE_TOGETHER);
+#endif
 }
 
 esp_err_t strm_calib_levels_start(const uint8_t mac[6], int16_t level_db10) {

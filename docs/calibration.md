@@ -306,34 +306,48 @@ the delay of an AV receiver's subwoofer is set.
 3. A sweep plays without the speakers' **Delay** and **Level**, so the page
    adds them. Bass in music is mostly in the middle, so the fronts count as
    they play together.
-4. It lines up their **direct sound**, as REW's impulse alignment and a
-   receiver's distances do: where each one's sound starts, and the
-   polarity of the subwoofer's first wave against the fronts'. A front's
-   sound starts at the first peak of its direct sound; the subwoofer's
-   where its impulse response first reaches 30% of its largest value, less
-   the time its own low-pass takes to rise that far (a room mode builds up
-   later and a reflection comes later, so neither moves it). The
-   subwoofer's LR4 low-pass and the fronts' LR4 high-pass are in phase at
-   every frequency, so sounds that start together add up in phase through
-   the crossover. With the fronts full range (**Front speakers** off, or
-   the crossover **Off**) the low-pass alone turns the phase, so the
-   proposal also moves the subwoofer as the two filters ask, from their
-   exact responses. Within 1/32 of a period (11°, 0.39 ms at 80 Hz) and in
-   the same polarity is *nothing to change*. With the crossover **Off**
-   (the subwoofer's amplifier has its own low-pass) it works around the
-   subwoofer's own corner, where it has fallen 6 dB below its level from 30
-   to 60 Hz. When a sound does not stand clear of the room noise before
-   it, there is no proposal: raise the sweep level.
+4. It lines up the fronts and the subwoofer **around the crossover**, as
+   REW's impulse alignment does: both through the same band-pass (an LR4
+   high-pass and low-pass at the crossover frequency: the fronts get the
+   low-pass, and the high-pass too when they play full range; the
+   subwoofer the high-pass), each from just before its own sound for three
+   periods. Their analytic cross-correlation shows where their energy lines
+   up (it has no sign, so no single wave decides) and, from its phase
+   there, how far the subwoofer is turned against the fronts: the proposal
+   puts it in phase at the crossover frequency on the cycle the energy
+   chooses, in the same polarity when that phase is within 90°, else
+   turned. With the fronts full range (**Front speakers** off, or the
+   crossover **Off**) the proposal also moves the subwoofer as the two
+   filters ask, from their exact responses. Within 1/32 of a period (11°,
+   0.39 ms at 80 Hz) and in the same polarity is *nothing to change*.
 
-   Why not the timing that sums best at the seat:
-   in the bass the room turns the phase between fronts and subwoofer at
-   the seat. A 10 cm move of the microphone changes which delay or polarity
-   sums best there, and a whole period later (12.5 ms at 80 Hz) sums nearly
-   as well, so the result jumped from one measurement to the next. The
-   direct sound stays. In simulated rooms with ten reflections, three room
-   modes, the noise of a measurement and the microphone moved, repeated
-   measurements agree within 0.4 ms and in polarity every time
-   (`tools/test_sub_align.js`).
+   A second way checks it: the **first wave** of each (a front's direct
+   sound peak; where the subwoofer's response first reaches 30% of its
+   largest value, less the time its own low-pass takes to rise). The two
+   fail differently: a room that rings around the crossover leads the band
+   astray, a small first wave or a front's sharp double peak (its tweeter)
+   the first wave. Only when both say the same polarity within a quarter
+   period is anything proposed; otherwise the page says **Unclear at this
+   seat** with what each says, proposes nothing and **Apply timing** stays
+   off: measure again, then with the microphone 30–50 cm to the side, or
+   move the subwoofer. **Apply timing** saves only a proposal: what an
+   earlier Apply timing saved stays, and Calibrate keeps it. With the
+   crossover **Off** (the subwoofer's amplifier has its own low-pass) it
+   works around the subwoofer's own corner, where it has fallen 6 dB below
+   its level from 30 to 60 Hz. When neither stands clear of the room noise,
+   there is no proposal: raise the sweep level, or use a longer sweep or
+   more repetitions.
+
+   Why not the timing that sums best at the seat: in the bass the room
+   turns the phase between fronts and subwoofer at the seat. A 10 cm move of
+   the microphone changes which delay or polarity sums best there, and a
+   whole period later (12.5 ms at 80 Hz) sums nearly as well, so the result
+   jumped from one measurement to the next. In simulated rooms with ten
+   reflections, three room modes (one near the crossover), the noise of a
+   measurement and the microphone moved, every proposal is in the right
+   polarity, repeated ones agree within an eighth of a period, and the rest
+   say unclear. The band needs to stand 10 dB
+   clear of the noise; it stays right some 14 dB further.
 5. The graph shows the fronts together, the subwoofer, the sum now and the
    sum with the proposal; the text, where the direct sounds start and how
    much the sum at the seat loses on average and at its worst frequency;
@@ -356,6 +370,21 @@ the delay of an AV receiver's subwoofer is set.
    the speakers as if set on their tiles. It is all or nothing: if one speaker
    does not take its change (it dropped off the network, say), the ones
    already changed are set back and the page says so.
+9. **Measure together** checks it in playback. The Streamer plays the
+   sweep through its own stream, as music: its player plays the same signal
+   on L and R, so the stereo route gives it to the fronts and the
+   subwoofer, each with its Delay, Level, EQ and filters, at the shared
+   volume's 0 dB. The recording is placed by the time the sweep's first
+   sample plays. The graph draws the measured sum over the one calculated
+   from the separate measurements with the Delays and Levels as they are
+   now (after Apply timing, the proposal as applied). When they differ by
+   more than 2 dB, it says whether the subwoofer comes later or earlier in
+   playback than its own sweep said (more than 0.5 ms), whether it or the
+   fronts play louder or quieter (more than 1 dB, each where it plays
+   alone), and what to change. The same shift for every speaker does not
+   change how they add and is only noted. The sweep runs from 15 Hz to
+   2 kHz at the lowest of the speakers' levels; AirPlay, the radio and the
+   player stop for it.
 
 **Level**: from the same measurements, the subwoofer in its own band (a
 third to two thirds of the crossover frequency, 27–53 Hz at 80 Hz) against
