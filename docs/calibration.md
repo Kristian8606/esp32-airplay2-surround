@@ -114,10 +114,17 @@ and correct it with the speaker's EQ. It works as
 [REW](https://www.roomeqwizard.com) does: the same measurement, the same
 smoothing, the same kind of target and filters.
 
-It is one page that scrolls down through six steps; the bar of steps stays
-at the top to jump between them.
+It is one page that scrolls down through four steps, in the order to go
+through them once: **Measure** each speaker, **Correct** it, then **Levels
+and delays**, then **Align**. The bar of steps stays at the top to jump
+between them, and a ✓ marks a step done. The long explanation of each part
+is behind its **?**, and the measurement's rarely changed settings are
+folded under **Advanced**. The measurements, the correction's settings and the last
+correction are kept in this browser: after a reload the correction is
+calculated again from the same measurements, saved or not as it was, with
+its check.
 
-### 1. Speaker
+### 1. Measure
 
 Choose the speaker in the menu (each shows its role, name and how many
 measurements this browser keeps of it). Below it: whether it is bi-amp or a
@@ -129,9 +136,12 @@ apart, they are averaged). A **bi-amp** speaker can be measured:
 - **Both together**: as it plays, through its crossover;
 - **All three**: each driver and both together, in one run.
 
-### 2. Settings
+**Measure** plays the sweep with the speaker's EQ off; the line under it
+says what it plays (length, level, range, microphone, position).
 
-The settings of REW's measurement dialog:
+#### Advanced
+
+The settings of REW's measurement dialog, folded under **Advanced**:
 
 | Setting | |
 |---|---|
@@ -157,7 +167,7 @@ error.
 files; REW opens them with **File → Import → Import impulse response**, to
 compare its own analysis with this one.
 
-### 3. Measurement
+#### The graph
 
 The graph as REW draws it: a log frequency scale with every line and
 labels where they fit, dB on the left. Move over it for the frequency and
@@ -169,30 +179,69 @@ octave or none. **Window**: the room (500 ms, as REW) or the direct sound
 correction uses. Measurements with the speaker's EQ on are dashed. The
 measurements are kept in this browser only.
 
-### 4. EQ
+### 2. Correct
 
-The correction is calculated as REW's EQ does, on the room's response
+Choose the speaker (and, with bi-amp, each driver or the whole speaker); the
+line under it sums up the target and the limits, set under **Target and
+filters** (always shown): first the target line and the boost limits, then
+the target's type and curve and the filters' settings (for the subwoofer
+only what applies to its straight line). The correction is calculated as REW's EQ does, on the room's response
 (500 ms) with Var smoothing; **Direct sound above 500 Hz** uses the
 speaker's own sound up there instead.
 
 - **Target type**, as REW's: **Full range** (an LF cutoff and slope; 0 for
   flat), **Bass limited** (the bass management high-pass, 80 Hz at
-  12 dB/octave) or **Subwoofer** (20 Hz at 24 dB/octave, chosen by itself
-  for the subwoofer), with REW's room curve on top (**HF fall**, **LF
-  rise**). A bi-amp driver's target goes through its own crossover. A
+  12 dB/octave) or **Subwoofer** (20 Hz at 24 dB/octave), with REW's room
+  curve on top (**HF fall**, **LF
+  rise**). The subwoofer's is a straight line (below). A bi-amp driver's
+  target goes through its own crossover. A
   front speaker with the subwoofer's matching high-pass is measured with it
   and its target rolls off with it, so nothing is boosted below the
-  crossover; the subwoofer's goes through its low-pass the same way.
-- **Target level**: by default the speaker's own level, as REW sets it;
-  drag the dashed target line up or down on the graph, or type a level.
-- **Filters**, as REW's filter tasks: individual and overall max boost,
-  flatness target, narrow filters below 200 Hz, vary max Q above 200 Hz,
-  low and high shelf, match range. Filters go where the curve is furthest
-  from the target first, then their gain, Q and frequency are optimised;
-  one under half the flatness target is dropped.
+  crossover.
+- **The target line**, as in REW: everything above the dashed line is cut
+  down to it; below it a dip is raised by at most **Raise dips by at most …
+  each** (REW's individual max boost, +3 dB by default; 0 dB cuts only) and
+  **… in all** (the overall max boost): a dip no deeper than the limit each
+  is raised to the line, a deeper one (say 4 dB with +3 dB) is left as it
+  is, and all filters together raise no frequency by more than the limit in
+  all; a narrow dip is not raised. Each dip is judged on its own: it ends
+  where the curve comes within half the flatness target of the line, and
+  two dips side by side count as two where the curve rises at least the
+  flatness target between them. The line reaches over the whole graph, but the two ends
+  where the speaker itself rolls off (below its lowest note, above its
+  crossover) are never raised: the correction works from where the curve
+  first meets the line to where it last does. **Auto** puts it on the
+  speaker's typical level in its band (200 Hz – 2 kHz, the subwoofer 35 Hz
+  to about 0.7 times its crossover): the median of its curve, so its peaks
+  (a room mode) do not lift the line and only what sticks out above it is
+  cut. **▲ ▼** move it a dB at a time, the number is its level (type
+  another); or drag the line on the graph. The line under it is no longer
+  a threshold for the peaks alone: the flat part above the line is cut
+  too, the whole curve comes down (the speaker plays quieter; Calibrate
+  and the subwoofer's Level bring it back). The note under the number says
+  how far the line is from that level, yellow from 2 dB under it.
+- **Filters**, as REW's filter tasks: flatness target, narrow filters below
+  200 Hz, vary max Q above 200 Hz, low and high shelf, match range (under
+  **Target and filters**). Filters go where the curve is furthest from the target
+  first, then their gain, Q and frequency are optimised; one under half the
+  flatness target is dropped. Two peaking filters within 1/12 octave, both
+  cuts or both boosts, become one while that leaves the curve within 0.6 dB
+  of the flatness target (or of the fit before); a narrow deep one beside a
+  wide shallow one stays two. `node tools/test_fit_filters.js` checks the
+  rule (a peak cut to the line; a dip within the limit raised to it, a
+  deeper one left; the limit in all caps the rest; nothing raised at 0 dB)
+  and the merging.
+- **The subwoofer's target is a straight line**: no room curve, no low cut,
+  not bent by its crossover. Move it up or down (▲ ▼, or drag it) to choose
+  what is cut: every peak above it is cut down to it, a dip below it is
+  raised within the limits above (0 dB: cuts only). It corrects from where
+  its curve first reaches the line to where it last does, so the roll-off
+  below its lowest note and above its crossover is left alone. Its graph
+  shows 15–400 Hz.
 - The filters are a table as REW shows them (#, type, Fc, gain, Q). A
   ticked **Lock** keeps a filter as it is when you calculate again; the
-  others fit around it. Each driver shows its expected deviation from the
+  others fit around it. The tick in the **Lock** column's head locks (or
+  frees) all of that driver's filters at once. Each driver shows its expected deviation from the
   target.
 - A bi-amp speaker is corrected **driver by driver** or as a **whole
   speaker** (the measurement of both together; the same filters on both
@@ -201,9 +250,30 @@ speaker's own sound up there instead.
   restart. They replace the EQ bands and levels of the outputs; the high-
   and low-pass bands, crossover, polarity and delay stay.
 
-### 5. Alignment
+#### Check
 
-#### Driver alignment (bi-amp)
+After **Apply & Save** the speaker is measured again with its new EQ, at
+the same position and settings (a bi-amp speaker in one run, each driver
+and both together), or later with **Measure the check**. The graph draws the
+curve before, the target, the expected curve and the measured one. For each
+driver: how far the measurement is from the target, and how far from what
+was expected. More than 1 dB from the expected curve gives a warning: the
+microphone moved, the room was noisier, or a setting changed. Afterwards
+run step 3, **Levels and delays**, as the correction changes the speaker's
+level.
+
+### 3. Levels and delays
+
+**Calibrate** from Room EQ: the same measurement as on the speakers page
+([Room calibration](#room-calibration)), whose results show there too.
+Every speaker's distance, delay and level from your seat, in a table with
+**Apply to speakers** and **Discard**. Run it after the EQ, which changes
+the levels, and before aligning the subwoofer. A subwoofer aligned in step
+4 keeps its timing to the fronts.
+
+### 4. Align
+
+#### Bi-amp drivers
 
 **Measure for alignment** measures the woofer, the tweeter and both
 together in one run, as the speaker plays now. Both drivers are placed on
@@ -236,32 +306,68 @@ the delay of an AV receiver's subwoofer is set.
 3. A sweep plays without the speakers' **Delay** and **Level**, so the page
    adds them. Bass in music is mostly in the middle, so the fronts count as
    they play together.
-4. It tries every delay of the subwoofer in 0.01 ms steps, up to one and a
-   half periods of the crossover frequency either way, and both
-   polarities. It keeps the sum closest to fronts and subwoofer in phase
-   from half to twice the crossover frequency (40–160 Hz at 80 Hz); of
-   nearly equal ones, the one nearest the difference of their group
-   delays, so not one a whole period later. Not 0.1 dB better on average
-   and not 0.5 dB at the worst frequency is *nothing to change*. With the
-   crossover **Off** (the subwoofer's
-   amplifier has its own low-pass) it works around the subwoofer's own
-   corner, where it has fallen 6 dB below its level from 30 to 60 Hz.
+4. It lines up their **direct sound**, as REW's impulse alignment and a
+   receiver's distances do: where each one's sound starts, and the
+   polarity of the subwoofer's first wave against the fronts'. A front's
+   sound starts at the first peak of its direct sound; the subwoofer's
+   where its impulse response first reaches 30% of its largest value, less
+   the time its own low-pass takes to rise that far (a room mode builds up
+   later and a reflection comes later, so neither moves it). The
+   subwoofer's LR4 low-pass and the fronts' LR4 high-pass are in phase at
+   every frequency, so sounds that start together add up in phase through
+   the crossover. With the fronts full range (**Front speakers** off, or
+   the crossover **Off**) the low-pass alone turns the phase, so the
+   proposal also moves the subwoofer as the two filters ask, from their
+   exact responses. Within 1/32 of a period (11°, 0.39 ms at 80 Hz) and in
+   the same polarity is *nothing to change*. With the crossover **Off**
+   (the subwoofer's amplifier has its own low-pass) it works around the
+   subwoofer's own corner, where it has fallen 6 dB below its level from 30
+   to 60 Hz. When a sound does not stand clear of the room noise before
+   it, there is no proposal: raise the sweep level.
+
+   Why not the timing that sums best at the seat:
+   in the bass the room turns the phase between fronts and subwoofer at
+   the seat. A 10 cm move of the microphone changes which delay or polarity
+   sums best there, and a whole period later (12.5 ms at 80 Hz) sums nearly
+   as well, so the result jumped from one measurement to the next. The
+   direct sound stays. In simulated rooms with ten reflections, three room
+   modes, the noise of a measurement and the microphone moved, repeated
+   measurements agree within 0.4 ms and in polarity every time
+   (`tools/test_sub_align.js`).
 5. The graph shows the fronts together, the subwoofer, the sum now and the
-   sum with the proposal; the text, how much the sum loses on average and
-   at its worst frequency; the table, every delay that changes. The sum is
-   calculated from the separate measurements, not measured together. A
-   loss of more than 3 dB at one frequency that even the best timing leaves
-   is the room's: a reflection or a room mode turns the phase between
-   fronts and subwoofer there. Moving the subwoofer or the seat changes it;
-   timing does not.
-6. The subwoofer cannot play before 0 ms. Often it is late even then: an
-   LR4 low-pass at 80 Hz alone delays its bass by about 5.6 ms, and its
-   amplifier may add a few more. Then every other speaker gets the
-   difference, so their timing among them stays.
-7. **Apply** sets the delays and the subwoofer's polarity, kept on the
-   speakers as if set on their tiles. It is all or nothing: if one speaker
+   sum with the proposal; the text, where the direct sounds start and how
+   much the sum at the seat loses on average and at its worst frequency;
+   the table, every delay that changes. The sum is calculated from the
+   separate measurements, not measured together. A loss of more than 3 dB
+   at one frequency is the room's at this seat: a reflection or a room mode
+   turns the phase between fronts and subwoofer there. A timing that filled
+   it there would open it a step away; moving the subwoofer or the seat
+   changes it.
+6. The subwoofer cannot play before 0 ms. Often it is late even then: its
+   driver and box, and its amplifier's own processing, add a few ms, and
+   with the fronts full range its low-pass alone puts its bass about 5.6 ms
+   later at 80 Hz. Then every other speaker gets the difference, so their
+   timing among them stays.
+7. Measure twice. Each result is compared with the page's previous
+   measurement and with the alignment saved on the Streamer (the subwoofer
+   against the fronts, and its polarity): when they differ by more than
+   0.5 ms, or in polarity, it says so. Apply when two measurements agree.
+8. **Apply timing** sets the delays and the subwoofer's polarity, kept on
+   the speakers as if set on their tiles. It is all or nothing: if one speaker
    does not take its change (it dropped off the network, say), the ones
    already changed are set back and the page says so.
+
+**Level**: from the same measurements, the subwoofer in its own band (a
+third to two thirds of the crossover frequency, 27–53 Hz at 80 Hz) against
+the fronts together in theirs (1.5 to 3 times it, 120–240 Hz), each
+through its filter, as a receiver sets a subwoofer's level. In stereo the
+subwoofer plays (L+R)/2, so with the same amplifier gain as one front it
+usually reads about 6 dB under the two fronts together; the room changes
+that, which is why it is measured. **Apply level** sets the subwoofer's
+Level (0 dB at most, −30 at least); when even 0 dB is not enough it says how
+far to turn its own amplifier up (its knob, or **Amplifier → Level** on its
+own page). Calibrate gives the subwoofer no level, so it keeps this one;
+after Calibrate, measure here again, as the fronts' levels may change.
 
 Afterwards **Calibrate** keeps the subwoofer's timing to the fronts: it
 sets the fronts by distance, then the subwoofer at the same offset from
@@ -284,19 +390,8 @@ about that filter's delay early.
 `node tools/test_sub_align.js` checks the search on simulated speakers
 (LR4 filters, a sealed box, distances, an amplifier's delay, a wall
 reflection, the polarity, the crossover Off) against the same search on
-their exact responses: within 0.01 ms.
-
-### 6. Check
-
-After **Apply & Save** the speaker is measured again with its new EQ, at
-the same position and settings (a bi-amp speaker in one run, each driver
-and both together), or later with **Measure the check**. The graph draws the
-curve before, the target, the expected curve and the measured one. For each
-driver: how far the measurement is from the target, and how far from what
-was expected. More than 1 dB from the expected curve gives a warning: the
-microphone moved, the room was noisier, or a setting changed. Afterwards
-run **Calibrate** on the speakers page, as the correction changes the
-speaker's level.
+their exact responses: within 0.01 ms; and the level against the same bands
+of the exact responses, twice as loud reading 6.02 dB more.
 
 <a href="../images/roomeq-page.png"><img src="../images/roomeq-page.png" alt="Room EQ page: measured response of a 2-way speaker, its target and the expected result, with the filters for the woofer and the tweeter" width="100%"></a>
 
@@ -381,7 +476,7 @@ A 5.1 or 7.1 stream plays each speaker's own channel, not L+R: play stereo
 from REW. Calibration and Room EQ do not start while the mode is on.
 
 A good order for a bi-amp speaker: the EQ of each driver (Woofer, then
-Tweeter), then their delay and polarity (Room EQ's [Alignment](#driver-alignment-bi-amp)
+Tweeter), then their delay and polarity (Room EQ's [Align](#bi-amp-drivers)
 step, or by ear with **Invert the tweeter** and REW's RTA), then **Calibrate** on the speakers
 page for level and delay against the other speakers.
 

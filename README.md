@@ -75,11 +75,12 @@ system.
 - 🎤 **Room calibration** with an INMP441 microphone on the Streamer (or the
   ESP32-P4 board's own): distance, delay and level of every speaker measured
   from your seat, applied with one click.
-- 📈 **Room EQ** with the same microphone, as REW works: its sweep, graph,
+- 📈 **Room EQ** with the same microphone, as REW works, in four steps
+  (measure, correct, levels and delays, align): its sweep, graph,
   smoothing, target types and filters, each speaker corrected from your seat
   and checked by measuring it again; a bi-amp speaker gets its woofer and
-  tweeter aligned, and the subwoofer its delay and polarity against the
-  fronts.
+  tweeter aligned, and the subwoofer its delay, polarity and level against
+  the fronts.
 - 📐 **Set up with REW**: REW measures through AirPlay from a Mac, or
   through the Streamer's USB sound card, while only the speaker or driver you
   click plays, and its filters go straight to that speaker
@@ -673,11 +674,13 @@ switch between 0° and 180° (Save after each), and keep the one where the
 bass around the crossover sounds fuller. Polarity applies to everything the
 subwoofer plays, films too.
 
-With the microphone, Room EQ finds both for you: **Alignment → Subwoofer
-and front speakers** measures the fronts and the subwoofer and proposes the
+With the microphone, Room EQ finds both for you: **Align → Subwoofer and
+front speakers** measures the fronts and the subwoofer and proposes the
 subwoofer's delay and polarity that make them add up in phase around the
-crossover; when the subwoofer is late even at 0 ms, the other speakers get
-more delay instead. Calibrate keeps that timing afterwards, and it holds for
+crossover, by lining up their direct sound (as REW's impulse alignment
+does), so repeated measurements agree; when the subwoofer is late even at 0 ms, the other speakers get
+more delay instead. It also measures the subwoofer's level against the
+fronts together and sets it, or says how far to turn its amplifier up. Calibrate keeps that timing afterwards, and it holds for
 films too ([Subwoofer and front speakers](docs/calibration.md#subwoofer-and-front-speakers)).
 
 **Room EQ** measures each front with its high-pass, and its target rolls off
