@@ -743,7 +743,7 @@ function rqShow(){const c=rqCal,box=document.getElementById('rq');if(!c)return;
  if(c.state==='busy')p.push('measuring now');
  const t=p.join(' · ');document.getElementById('rq-line').textContent=t.charAt(0).toUpperCase()+t.slice(1);
  const after=on.filter(s=>s.eq_after_cal),w=document.getElementById('rq-warn');w.hidden=!after.length;
- if(after.length)w.textContent='The EQ of '+after.map(s=>title(s.channel,s.name)).join(', ')+' changed after the last calibration: Calibrate again (Open, Step 2).';}
+ if(after.length)w.textContent='The EQ of '+after.map(s=>title(s.channel,s.name)).join(', ')+' changed after the last calibration: Calibrate again (Open, Levels and delays).';}
 async function rqLoad(){
  try{rqCal=await (await fetch('/api/calibration',{cache:'no-store'})).json();}catch(e){}
  try{const r=await fetch('/api/roomeq/store',{cache:'no-store'});rqStore=r.ok?await r.json():null;}catch(e){}

@@ -3,40 +3,38 @@
 [← Back to the README](../README.md)
 
 Everything measured with the Streamer's microphone is on one page,
-**Calibration & Room EQ** (`/roomeq`, **Open** on the Speakers page):
+**Calibration & Room EQ** (`/roomeq`, **Open** on the Speakers page), from
+the top:
 
-- **Setup**: the microphone, its position, the Test level, the graphs'
-  view and the sweep's settings, for every speaker ([Setup](#setup));
-- **Step 1, EQ for each speaker**: a card for each speaker with its
-  measurements, its correction and its check ([Room EQ](#room-eq));
-- **Step 2, Levels and delays**: every speaker's distance, delay and level
-  from your seat ([Room calibration](#room-calibration));
-- **Step 3, Subwoofer and front speakers**: the subwoofer's delay, polarity
-  and level ([Subwoofer and front speakers](#subwoofer-and-front-speakers)).
+- **Levels and delays**: one level for all speakers, **Test** and
+  **Calibrate**, every speaker's distance, delay and level from your seat
+  ([Room calibration](#room-calibration)); under it, folded, the
+  [settings](#settings);
+- **EQ for each speaker**: a card for each speaker with its own measurement
+  level, its measurements, its correction and its check ([Room EQ](#room-eq));
+- **Subwoofer and front speakers**: the subwoofer's delay, polarity and
+  level ([Subwoofer and front speakers](#subwoofer-and-front-speakers)),
+  shown with a subwoofer and a front speaker.
 
-Go through them in that order: the EQ changes a speaker's level, so levels
-and delays come after it, and the subwoofer last. A line under each step
-says so; the long explanations are behind each panel's **?**. Step 3 shows
-only with a subwoofer and a front speaker.
+The order of the work: each speaker's EQ first, then Calibrate (the EQ
+changes a speaker's level), and the subwoofer last. The long explanations
+are behind each panel's **?**.
 
 The Speakers page sums it up in one line: how many speakers have their EQ
 saved from here, when Calibrate was last applied, and in yellow every
 speaker whose EQ changed since.
 
-### Setup
+### Settings
+
+Folded under Levels and delays, its line says what is set:
 
 | | |
 |---|---|
-| **Microphone position** | 1 (main seat) to 5, for the next measurement of any speaker. Measure two or three positions 40–60 cm apart around the seat; Room EQ averages them. |
-| **Microphone** | the INMP441 (or the P4 board's own), up to 16 kHz, or a calibrated flat one, up to 20 kHz |
+| **Microphone** | the Streamer's own, named as it was built (the INMP441, the FireBeetle 2 P4's PDM microphone or the Waveshare P4-NANO's on its ES8311; menuconfig picks the board's own by default), trusted up to 16 kHz; or a calibrated flat one, up to 20 kHz. The approximate dB SPL under Pink noise is shown with the INMP441 only, whose sensitivity is known. |
 | **Test mic** | checks the microphone and shows the room noise; −60 dBFS or quieter is good. Music may keep playing meanwhile. |
-| **Test level, all speakers** | the loudest any test signal may get ([Test level](#test-level)) |
 | **Graphs** | smoothing, window and vertical range of every graph on the page, kept in this browser |
-| **Advanced** | the sweep's range, length, level and repetitions ([Measure](#measure)) |
+| **Sweep** | the range, length and repetitions of every measurement ([Measure](#measure)) |
 | **Storage** | where the measurements are kept ([below](#where-the-measurements-are-kept)); **Delete all** deletes every speaker's |
-
-Folded, the Setup is one line with the position, the microphone, the Test
-level and where the measurements are kept.
 
 **Room EQ on/off**, at the top of the page, turns every speaker's EQ on or
 off until it restarts, to hear the difference. Nothing is saved, and a
@@ -49,7 +47,7 @@ flash) each speaker has a **card** on the Streamer: its measurements, its
 correction's settings (target, limits, locked filters), its state and its
 check. Every browser, a phone's too, shows the same cards. A Streamer with
 8 MB of flash has no room: the cards stay in the browser that measured, and
-the Setup says *in this browser only*.
+the settings say *in this browser only*.
 
 The Streamer writes a speaker's card after a measurement, on **Apply &
 Save** and when measurements are deleted, so dragging the target line or
@@ -61,13 +59,13 @@ The writes go a sector at a time with pauses, so music keeps playing.
 
 Measurements kept by the earlier version of this page in a browser: with
 the Streamer's store, **Move this browser's measurements to the Streamer**
-(in the Setup) puts each speaker's on its card, and only then removes them
+(under Settings) puts each speaker's on its card, and only then removes them
 from the browser; without it, they become that browser's cards by
 themselves.
 
 ## Room calibration
 
-**Step 2, Levels and delays.** An optional **INMP441 microphone** on the
+**Levels and delays**, at the top of the page. An optional **INMP441 microphone** on the
 Streamer (wiring in [The Streamer](../README.md#the-streamer)), or on the
 ESP32-P4 board its own PDM microphone (**Surround Build Role → Calibration
 microphone type**), measures every speaker from your seat and suggests its
@@ -75,20 +73,19 @@ microphone type**), measures every speaker from your seat and suggests its
 
 1. Put the Streamer with its microphone at your listening seat, at ear
    height (a power bank will do). Keep the room quiet.
-2. **Test mic** (in the Setup) checks the microphone and shows the room noise; −60 dBFS
+2. **Test mic** (under Settings) checks the microphone and shows the room noise; −60 dBFS
    or quieter is good. Music may keep playing meanwhile.
 3. **Calibrate**: if the Apple TV is connected, it is disconnected for the
    measurement (the speakers can only chirp between streams); afterwards
    pick the Streamer again as its audio output. Each speaker in turn plays
    four short chirps (300 Hz–8 kHz, 20 ms; the subwoofer 30–150 Hz, 200 ms)
-   through its own EQ, so a 2-way speaker's crossover protects the tweeter:
-   at −36 dBFS first, then 6 dB louder (up to −12 dBFS, and never above
-   the **Test level**, below) while the microphone does not hear them
-   clearly, or a full-range speaker's level is not yet 10 dB above the room
-   noise. You hear one to five rounds per speaker; the level they were
-   played at is taken out, so a louder round does not make a speaker read
-   louder. When even the Test level is too quiet, the speaker's row says
-   *Not clear at the Test level (… dBFS): raise it a little*.
+   through its own EQ, so a 2-way speaker's crossover protects the tweeter,
+   at the **level for all speakers** ([below](#test-level)): the run never
+   makes them louder by itself. A speaker the microphone does not hear
+   clearly at it says *Too quiet at … dBFS: raise the level*; one heard,
+   but too close to the room noise for a level, *Too quiet for a level (…
+   dB over the noise): raise the level*. Raise the scale and Calibrate
+   again.
 4. The table shows every speaker's **distance**, suggested **delay** (the
    farthest gets 0 ms, the others 2.9 ms per metre they are closer) and
    **level** (the quietest gets 0 dB, the others are turned down to it).
@@ -99,13 +96,13 @@ microphone type**), measures every speaker from your seat and suggests its
    measured. A speaker left unchanged was set against another reference:
    measure again once it plays clearly.
 
-Without a new result the table shows what each speaker has now: its
-distance from the last applied calibration, its **Delay** and **Level**
-with **−** and **+** (0.1 ms and 0.5 dB, as on its tile on the Speakers
-page), and **Test**: 3 s of pink noise from that speaker through its EQ and
-at its Level, to compare the speakers by ear. Test plays at the level of
-Check levels plus the speaker's Level, never above the Test level or the
-speaker's limit; like Calibrate, it disconnects the Apple TV. A subwoofer
+Without a new result the table shows what each speaker has now: under its
+name its distance from the last applied calibration and **▶ Test**, then
+its **Delay** and **Level** with **−** and **+** (0.1 ms and 0.5 dB, as on
+its tile on the Speakers page). **Test** plays 3 s of pink noise from that
+speaker through its EQ, its peaks at the level for all speakers, plus its
+own Level: listen to each, and move the scale until all are clearly heard
+but not too loud. Like Calibrate, it disconnects the Apple TV. A subwoofer
 aligned to the fronts asks first before its delay changes by hand, as that
 ends the alignment.
 
@@ -113,18 +110,22 @@ ends the alignment.
 from the browser, and the Streamer keeps it with each speaker's distance.
 After **Apply & Save** of a speaker's EQ (from its card, or from REW) the
 speaker is marked *EQ changed after the last calibration*, on its card, in
-Step 2 and on the Speakers page, since the EQ changes its level: Calibrate
+Levels and delays and on the Speakers page, since the EQ changes its level: Calibrate
 again. An EQ saved on the speaker's own page is not seen.
 
 ### Test level
 
-**Test level** (in the Setup): the loudest any test
-signal the Streamer plays may get, for all speakers, in dBFS peak: the
-Calibrate chirps, the Room EQ sweep and Check levels. **−18 dBFS** by
-default, −40 to −6. Lower is quieter and kinder to small or strong
-speakers (a TAS5805M speaker can be much louder than a small amplifier);
-raise it a little only when the microphone does not hear a speaker. Down
-is set at once, up asks how much louder. It is relative to each speaker's
+**Level, all speakers** (the Test level), the scale at the top of Levels and
+delays: the level of Test's pink noise, in dBFS RMS like each card's
+Measurement level, so the same number sounds as loud in both places.
+Calibrate's chirps peak where the noise's peaks do, 12 dB above its RMS
+(the Streamer keeps that peak, the Test level). For every speaker; kept on
+the Streamer when the scale is let go. **−30 dBFS RMS** by default (−18
+peak), −52 to −18. A speaker whose Measurement level was never set starts
+at it. Lower is quieter and kinder to small or
+strong speakers (a TAS5805M speaker can be much louder than a small
+amplifier). It does not set Room EQ's sweeps: each speaker has its own
+[measurement level](#measure) on its card. It is relative to each speaker's
 full scale, so a speaker turned down on its own page (a TAS5805M at 50 %)
 also tests about 6 dB quieter. Every chirp, sweep and noise logs its level
 on the Streamer, for example `test chirps at -24 dBFS peak (Test level
@@ -134,13 +135,13 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 |---|---|
 | **± cm** after a distance | how much the four chirps disagree; a few cm is normal |
 | **± dB** after a level | the same for the level |
-| *Level not repeatable (… dB over the chirps)* | the levels still differ by more than 2 dB at −12 dBFS, usually from room noise; measure again in quiet |
-| *Too quiet for a level: … dB above the noise, 10 needed* | even at −12 dBFS the chirp is under 10 dB above the room noise; its delay is applied, its level stays. Turn its amplifier up or measure in quiet |
-| *Not heard clearly* | the chirps did not stand out of the noise even at −12 dBFS, or fewer than three of the four agree on the travel time within 0.5 ms |
-| *Clipped at … dBFS: move the microphone away from it* | the recording reached full scale, which makes the level read low; the run is not used and nothing louder is tried |
-| *No sound at −12 dBFS: check its cable and amplifier* | at the loudest level the chirp's shape is not found and it is under 6 dB above the room noise: left unchanged |
+| *Level not repeatable (… dB over the chirps)* | the levels differ by more than 2 dB over the four chirps, usually from room noise; measure again in quiet |
+| *Too quiet for a level (… dB over the noise): raise the level* | the chirp is under 10 dB above the room noise; its delay is applied, its level stays. Raise the level, turn its amplifier up or measure in quiet |
+| *Too quiet at … dBFS: raise the level* | the chirps did not stand out of the noise at the level set, or fewer than three of the four agree on the travel time within 0.5 ms |
+| *Clipped at … dBFS: move the microphone away from it* | the recording reached full scale, which makes the level read low; the run is not used: lower the level or move the microphone |
+| *No sound at … dBFS: check its cable, or raise the level* | the chirp's shape is not found and it is under 6 dB above the room noise: left unchanged |
 | *No other level to compare with: level unchanged* | it is the only full-range speaker with a level |
-| *Only … of 4 chirps placed in the recording* | the speaker's chirp times could not be placed on the recording (TSF or microphone timing); louder would not help, so it is not tried |
+| *Only … of 4 chirps placed in the recording* | the speaker's chirp times could not be placed on the recording (TSF or microphone timing); louder would not help |
 | *Hint: the chirp came back inverted* | + and − may be swapped (or a 2-way speaker's tweeter is wired so); only a hint, nothing is changed |
 | *Subwoofer: level and delay by ear* | its low chirp gives a delay, but no level |
 | *Subwoofer: kept aligned with the fronts* | it was aligned in Room EQ ([Subwoofer and front speakers](#subwoofer-and-front-speakers)): its delay follows the fronts' new ones instead of its chirp |
@@ -170,9 +171,8 @@ How it measures:
   noise, reflections, a 2-way crossover, a loose cable, a door slam and a
   clipping microphone): distances within 1 mm, trims within their 0.5 dB
   rounding, a reflection up to 12 dB louder than the direct sound ignored.
-- **Every round is in the log** (`strm_calib`): level played, chirps found,
-  travel time, level, dB above the noise, recording peak, match, and why
-  the next round is louder or why it stops.
+- **Every speaker's run is in the log** (`strm_calib`): level played, chirps
+  found, travel time, level, dB above the noise, recording peak, match.
 
 *No signal from the microphone: check its wiring* means the Streamer clocks
 the microphone but reads a constant value: check VDD → 3V3, GND, L/R → GND
@@ -190,7 +190,7 @@ distances, delays and levels ready to apply.* Without a microphone signal:
 
 ## Room EQ
 
-**Step 1, EQ for each speaker.** The same microphone measures each
+**EQ for each speaker.** The same microphone measures each
 speaker's **frequency response**, and Room EQ corrects it with the
 speaker's EQ. It works as [REW](https://www.roomeqwizard.com) does: the
 same measurement, the same smoothing, the same kind of target and filters.
@@ -200,13 +200,16 @@ type (full range, bi-amp or subwoofer); its state (*Not measured*,
 *Measured*, *Calculated · not applied*, *Applied · not saved* or *EQ
 saved*, with the check's deviation from the target); a yellow *EQ changed
 after the last calibration* when it applies; its Level, Delay and Distance;
-a bi-amp speaker's outputs now (delay, polarity, crossover); the positions
-measured and the last measurement. Then its buttons, the next one
-highlighted: **Measure**, **Calculate**, **Apply**, **Apply & Save** and
-**Measure the check**. **More** holds **Target and filters** for this
-speaker alone, **Check levels**, the **speaker's limit**, **Export for
-REW** and **Delete this speaker's measurements**. On its right: its graph,
-the measurements under it with their tick boxes, and its filters.
+a bi-amp speaker's outputs now (delay, polarity, crossover) and the last
+measurement. Then its **Measurement level** with **−**, **+** and
+**▶ Pink noise**; **1 2 3 4**, which measure at those positions; and
+**Calculate**, **Apply**, **Apply & Save** and **Measure with EQ**, the
+next step highlighted. **More** holds **Target and filters** for this
+speaker alone, **Export for REW** and **Delete**: its measurements, its
+correction and the Room EQ filters on the speaker (saved; its own high-
+and low-pass bands, crossover, delays and polarity stay), after asking.
+On its right: its graph, the measurements under it with their tick boxes,
+and its filters.
 
 The chips above the cards jump to a speaker's card; their dot has the
 colour of its state. A speaker that is not connected keeps its card, grey,
@@ -217,41 +220,46 @@ when it comes into view.
 
 ### Measure
 
-On the speaker's card, at the Setup's **microphone position** (1 is the
-main seat; measure two or three positions 40–60 cm apart, they are
-averaged). A **bi-amp** speaker is measured as chosen beside **Measure**:
+**Measurement level**: the level of this speaker's sweeps, in dBFS RMS as
+REW states it (a sweep's peak is 3 dB higher), kept on the Streamer for
+each speaker; until set, the level for all speakers ([above](#test-level)).
+**−** and **+** move it a
+dB at a time (−40 to −3). **▶ Pink noise** plays 3 s of pink noise at it
+with the speaker's EQ off, as REW's Check levels: listen, and turn it up
+or down. Under it, what the microphone heard: its RMS level against REW's
+range (−30 to −12 dBFS), the headroom to full scale (red under 6 dB), how
+far it is above the room noise and, with an INMP441, an approximate SPL
+(REW aims at about 75 dB SPL at the seat). The noise's peaks are about
+12 dB above its RMS, so it plays at most at −12 dBFS RMS (louder, its
+peaks would clip at the speaker); a higher level is measured at −12 and
+the result scaled up, marked "estimated". Neither the sweeps nor the noise
+of a speaker are ever louder than its level.
+
+**1 2 3 4** measure at that microphone position (1 is the main seat;
+measure two to four positions 40–60 cm apart, they are averaged), always
+with the speaker's EQ off; a tick marks the positions measured. Measuring a
+position again replaces what it had (each driver of a bi-amp speaker on its
+own); a measurement with the EQ on stays apart. To drop one, × beside it in
+the list under the graph; untick it to keep it without using it. A **bi-amp** speaker is measured as chosen
+beside them:
 
 - **Each driver**: the tweeter, then the woofer, the other output silent;
 - **Both together**: as it plays, through its crossover;
 - **All three**: each driver and both together, in one run.
 
-**Measure** plays the sweep with the speaker's EQ off; the line under the
-Setup's **Advanced** says what it plays (length, level, range, microphone,
-position). A subwoofer is swept from 15 to 300 Hz.
+A subwoofer is swept from 15 to 300 Hz. A measurement that clips stops
+with an error.
 
-#### Advanced
+#### Sweep
 
-The settings of REW's measurement dialog, in the Setup under **Advanced**
-(the speaker's limit in its card's **More**):
+The rest of REW's measurement dialog, under **Settings → Sweep**, for every
+speaker:
 
 | Setting | |
 |---|---|
 | **Start / End (Hz)** | the range to measure; the sweep runs from half the start to twice the end, as REW's (10 Hz – 21 kHz at most). A subwoofer is always 15–300 Hz. |
 | **Length** | 128k (2.7 s), **256k** (5.5 s, REW's default) or 512k (10.9 s) samples. Each doubling gives almost 3 dB less noise. |
-| **Level (dBFS RMS)** | the sweep's RMS level, as REW states it (its peak is 3 dB higher). By default 3 dB under the Test level (−21 dBFS RMS with the default Test level), and it cannot go higher. |
 | **Repetitions** | 1, 2 or 4 sweeps, averaged as REW does (almost 3 dB less noise per doubling; one longer sweep is better than more of them). |
-| **Speaker's limit** | the loudest this speaker may play, kept on the Streamer (−12 dBFS RMS until set): an extra limit for one delicate speaker. Neither a sweep nor the noise of Check levels is ever louder than it or the Test level; the lower of the two counts. |
-
-**Check levels** (the card's **More**) first plays 3 s of pink noise at the level set, as REW
-does. It shows the microphone's RMS level against REW's range (−30 to
-−12 dBFS), the headroom to full scale (red under 6 dB), how far it is above
-the room noise and, with an INMP441, an approximate SPL (REW aims at about
-75 dB SPL at the seat). The noise's peaks are about 12 dB above its RMS,
-so it plays at most at −12 dBFS RMS (louder, its peaks would clip at the
-speaker) and with its peaks under the Test level; asked louder, it plays at
-that level and the result is scaled up to the level asked, marked
-"estimated". A measurement that clips stops with an
-error.
 
 **Export for REW** (**More**) saves the speaker's last measurement's impulse responses as WAV
 files; REW opens them with **File → Import → Import impulse response**, to
@@ -262,7 +270,7 @@ compare its own analysis with this one.
 The graph as REW draws it: a log frequency scale with every line and
 labels where they fit, dB on the left. Move over it for the frequency and
 every curve's value; drag across it to zoom in, double-click (or tap twice)
-for the whole range. **Smoothing** (in the Setup) as REW's: **Var** by
+for the whole range. **Smoothing** (under Settings) as REW's: **Var** by
 default (1/48 octave below 100 Hz, 1/6 at 1 kHz, 1/3 above 10 kHz), Psy,
 ERB, 1/1 to 1/48 octave or none. **Window**: the room (500 ms, as REW) or
 the direct sound (FDW). The tick boxes under it choose what is shown and
@@ -348,9 +356,10 @@ Hz** uses the speaker's own sound up there instead.
 
 #### Check
 
-After **Apply & Save** the speaker is measured again with its new EQ, at
-the same position and settings (a bi-amp speaker in one run, each driver
-and both together), or later with **Measure the check**. The graph draws
+**Measure with EQ** measures the speaker as it plays, at the position it
+was last measured at, when you choose (a bi-amp speaker in one run, each
+driver and both together). After **Apply** or **Apply & Save** it is the
+correction's check. The graph draws
 the measured curve dotted over the curve before, the target and the
 expected curve; a bi-amp speaker's both drivers together are green, in the
 Whole speaker tab, against the target they should add up to. Under the
@@ -358,7 +367,7 @@ filters, for each driver: how far the measurement is from the target, and
 how far from what was expected. More than 1 dB from the expected curve
 gives a warning: the microphone moved, the room was noisier, or a setting
 changed. The card's state then says *EQ saved · checked ±… dB*. Afterwards
-run **Calibrate** in Step 2, as the correction changes the speaker's
+run **Calibrate** in Levels and delays, as the correction changes the speaker's
 level.
 
 ### Bi-amp drivers
@@ -381,14 +390,14 @@ card.
 
 ## Subwoofer and front speakers
 
-**Step 3.** For stereo with a subwoofer: the subwoofer's **delay** and
+For stereo with a subwoofer: the subwoofer's **delay** and
 **polarity** that make it add up in phase with the front speakers around
 the crossover, as the delay of an AV receiver's subwoofer is set.
 
 
 1. Do it last: after the speakers' Room EQ and after **Calibrate**, with
    the microphone at position 1, your seat. The line above the panel turns
-   yellow while Step 2 is out of date (an EQ changed after the last
+   yellow while Calibrate is out of date (an EQ changed after the last
    calibration). Its sweeps do not go on the speakers' cards.
 2. **Measure for alignment** sweeps Front Left, the subwoofer and Front
    Right (and a Mono mix) one after another, as they play now: their EQ,
@@ -427,8 +436,8 @@ the crossover, as the delay of an AV receiver's subwoofer is set.
    crossover **Off** (the subwoofer's amplifier has its own low-pass) it
    works around the subwoofer's own corner, where it has fallen 6 dB below
    its level from 30 to 60 Hz. When neither stands clear of the room noise,
-   there is no proposal: raise the sweep level, or use a longer sweep or
-   more repetitions.
+   there is no proposal: raise those speakers' measurement level, or use a
+   longer sweep or more repetitions.
 
    Why not the timing that sums best at the seat: in the bass the room
    turns the phase between fronts and subwoofer at the seat. A 10 cm move of
@@ -594,7 +603,7 @@ from REW. Calibration and Room EQ do not start while the mode is on.
 A good order for a bi-amp speaker: the EQ of each driver (Woofer, then
 Tweeter), then their delay and polarity (the [Drivers](#bi-amp-drivers) tab
 of its card, or by ear with **Invert the tweeter** and REW's RTA), then
-**Calibrate** (Step 2) for level and delay against the other speakers.
+**Calibrate** (Levels and delays) for level and delay against the other speakers.
 
 ### Filters from REW
 

@@ -162,7 +162,7 @@ Step by step, in the order you need them. All are in [`docs/`](docs/).
 | Guide | Read it when you want to… |
 |---|---|
 | [Settings](docs/web-pages.md) | know what every card and button on the Streamer's and the speakers' pages does: roles, levels, delays, EQ, bi-amp, latency, the Amplifier card, web radio |
-| [Room calibration and Room EQ](docs/calibration.md) | measure the speakers from your seat with a microphone: distance, delay and level in one click, the **Test level** that keeps the tests quiet, a frequency-response correction (Room EQ) step by step, or REW on a Mac |
+| [Room calibration and Room EQ](docs/calibration.md) | measure the speakers from your seat with a microphone: distance, delay and level in one click at one level for all speakers, a frequency-response correction (Room EQ) for each speaker at its own level, or REW on a Mac |
 | [USB player](docs/usb-player.md) | play music from a USB drive on the Streamer (experimental) |
 
 **3. When something is wrong, or to know more**

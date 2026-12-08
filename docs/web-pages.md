@@ -121,11 +121,10 @@ One page for everything the microphone measures
 | Part | What it does |
 |---|---|
 | **Set up with REW**, **Room EQ on/off** | the REW window, as on the speakers page; every speaker's EQ on or off until it restarts (not saved) |
-| **Setup** | the microphone position (1–5), the microphone and **Test mic**, the **Test level**, the graphs' smoothing, window and range, the sweep's settings under **Advanced**, where the measurements are kept, **Delete all**. Folded, it is one line. |
+| **Levels and delays** | at the top: the **level for all speakers** (a scale), **Calibrate**, the time of the last one, a warning when an EQ changed since, and every speaker's delay and level with **−** and **+**, its distance and **▶ Test** (pink noise at that level). Under it, folded, **Settings**: the microphone and **Test mic**, the graphs' view, the sweep's range, length and repetitions, where the measurements are kept, **Delete all**. |
 | **Speaker chips** | one per speaker, its dot in the colour of its card's state; a click scrolls to the card |
-| **Step 1: EQ for each speaker** | a card per speaker: its state, level, delay and distance, positions measured, **Measure**, **Calculate**, **Apply**, **Apply & Save**, **Measure the check**; **More** with Target and filters for that speaker, Check levels, its limit, Export for REW and Delete; its graph (a bi-amp speaker's with **Whole speaker** and **Drivers** tabs) and its filters with **Lock** |
-| **Step 2: Levels and delays** | **Calibrate**, the time of the last one, a warning when an EQ changed since, and a table of every speaker's distance, delay and level with **−**, **+** and **Test** |
-| **Step 3: Subwoofer and front speakers** | the subwoofer's timing, **Measure together** and its level; shown with a subwoofer and a front speaker |
+| **EQ for each speaker** | a card per speaker: its state, level, delay and distance; its **Measurement level** with **−**, **+** and **▶ Pink noise**; **1 2 3 4** to measure at those positions (EQ off); **Calculate**, **Apply**, **Apply & Save**, **Measure with EQ**; **More** with Target and filters for that speaker, Export for REW and Delete (its measurements and its Room EQ filters); its graph (a bi-amp speaker's with **Whole speaker** and **Drivers** tabs) and its filters with **Lock** |
+| **Subwoofer and front speakers** | the subwoofer's timing, **Measure together** and its level; shown with a subwoofer and a front speaker |
 
 Connected speakers come first, in the order of their roles; a speaker not
 connected keeps its card, grey. On a phone a card is one column. On an

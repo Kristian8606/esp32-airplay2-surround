@@ -122,7 +122,8 @@ details.adv[open]>summary{margin-bottom:10px;color:var(--text)}
 .lbox{margin-top:12px;padding:10px 14px;border:1px solid var(--line2);border-radius:12px;font-size:13px;color:var(--muted)}
 .lbox b{color:var(--text);font-weight:600}
 .lbox .actions{margin-top:8px}
-table.ftab.ltab th:nth-child(n+3),table.ftab.ltab td:nth-child(n+3){text-align:right}
+table.ftab.ltab th:nth-child(n+2),table.ftab.ltab td:nth-child(n+2){text-align:right}
+table.ftab.ltab td:first-child{white-space:normal;text-align:left}
 table.ftab.ltab td.note{text-align:left;white-space:normal;color:#f7c46c;font-size:12px}
 .tline{margin-top:12px;padding:10px 14px;border:1px solid var(--line2);border-radius:12px}
 .tl-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -131,7 +132,7 @@ table.ftab.ltab td.note{text-align:left;white-space:normal;color:#f7c46c;font-si
 .tl-row input{width:86px;text-align:center}
 .tl-row select{width:auto}
 .tl-b{padding:6px 12px;font-size:12px}
-/* One page: Setup, a card for each speaker (Step 1), then Step 2 and Step 3. */
+/* One page: levels and delays at the top, a card for each speaker, then the subwoofer. */
 [hidden]{display:none!important}
 .hbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .steph{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:1.6px;margin:26px 4px 6px}
@@ -186,68 +187,67 @@ table.ftab.ltab td.note{text-align:left;white-space:normal;color:#f7c46c;font-si
 details.more>summary{font-size:12px}
 .pmrow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .pmrow .btn{padding:4px 11px;min-width:34px}
+.clab{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;margin-top:14px}
+.crow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.crow .pmrow span{min-width:96px}
+.cpos{display:inline-flex;gap:6px}
+.cpos .btn{padding:8px 0;width:46px}
+.cpos .ok{color:#7ee2a0}
+.lscale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lscale input{flex:1;min-width:160px;max-width:420px;accent-color:var(--accent)}
+.su-lab{font-size:13px;font-weight:600}
 .pmrow span{min-width:62px;text-align:right;display:inline-block}
 table.ltab .btn{white-space:nowrap;padding:5px 14px}
+table.ltab .ltest{margin-top:6px}
 @media(max-width:900px){.card{grid-template-columns:1fr}.btn,.pick button,.spkchip,.tog,select,.su-btn{min-height:44px}.pmrow .btn{min-width:44px}table.ftab input,.li input{width:22px;height:22px}}
 </style></head><body><div class='wrap'>
 <div class='header'>
  <div><h1><b>Calibration</b> &amp; Room EQ</h1><div class='bar'></div><p>Each speaker's EQ from your seat, then levels and delays, then the subwoofer. <a href='/speakers'>&larr; Speakers</a></p></div>
  <div class='hbtns'><button type='button' class='btn sec rew-open-btn' hidden>Set up with REW</button><button type='button' class='tog' id='eq-all' disabled title='Every speaker&#39;s EQ on or off, until it restarts: not saved'><span class='led'></span><span id='eq-all-t'>Room EQ</span></button></div>
 </div>
-<div class='panel' id='setup' data-help>
- <div class='su-top'><div class='ptitle'>Setup<button type='button' class='qh' aria-label='How it works' aria-expanded='false'>?</button></div>
-  <div class='pick' id='sc-pos' aria-label='Microphone position'><button type='button' data-p='1' class='on'>1 &middot; main seat</button><button type='button' data-p='2'>2</button><button type='button' data-p='3'>3</button><button type='button' data-p='4'>4</button><button type='button' data-p='5'>5</button></div>
-  <span class='sum' id='su-sum'></span>
-  <button type='button' class='su-btn' id='su-tog' aria-expanded='false'>Settings &#9662;</button>
- </div>
- <select id='pos' hidden><option value='1'>1</option><option value='2'>2</option><option value='3'>3</option><option value='4'>4</option><option value='5'>5</option></select>
- <div class='su-more' id='su-more' hidden>
+<div class='panel' id='lpanel' data-help>
+ <div class='ptitle'>Levels and delays<button type='button' class='qh' aria-label='How it works' aria-expanded='false'>?</button></div>
+ <div class='lscale'><span class='su-lab'>Level, all speakers</span><input id='m-test' type='range' min='-52' max='-18' step='1' aria-label='Level, all speakers, dBFS RMS'><b id='m-test-v'>&mdash;</b></div>
+ <div class='lvl-hint' style='margin:4px 0 12px'>Test plays pink noise from that speaker at this level, the same as a card's Measurement level; Calibrate's chirps peak where the noise's peaks do. Calibrate after each speaker's EQ: the EQ changes its level.</div>
+ <div class='su-row'><span class='lvl-hint' id='l-last' style='font-size:13px;margin:0'>Last calibration: &mdash;</span><span class='actions' style='margin:0'><button class='btn' id='l-go' type='button'>Calibrate</button></span></div>
+ <div class='quiet down' id='l-warn' hidden></div>
+ <div class='twrap'><table class='ftab ltab' id='l-table' style='max-width:760px'><thead id='l-head'></thead><tbody id='l-rows'></tbody></table></div>
+ <div class='actions' id='l-act' style='display:none'><button class='btn sec' id='l-discard' type='button'>Discard</button><button class='btn' id='l-apply' type='button'>Apply to speakers</button><span class='msg'>Nothing changes until you apply. The farthest speaker gets 0 ms, the quietest 0 dB.</span></div>
+ <div class='actions'><span class='msg' id='l-msg'></span></div>
+ <div class='lvl-hint' id='l-foot'>Distance is in metres; the delay is worked out from it. The subwoofer's level: Subwoofer and front speakers, below, or by ear with Test.</div>
+ <details class='adv' id='su-more'><summary>Settings &middot; <span id='su-sum'></span></summary>
   <div class='ctl5'>
-   <div class='fg'><label for='mic'>Microphone</label><select id='mic'><option value='inmp441'>INMP441 &middot; to 16 kHz</option><option value='flat'>Calibrated, flat &middot; to 20 kHz</option></select></div>
+   <div class='fg'><label for='mic'>Microphone</label><select id='mic'><option value='inmp441'>The Streamer's microphone &middot; to 16 kHz</option><option value='flat'>Calibrated, flat &middot; to 20 kHz</option></select></div>
    <div class='fg'><label for='mtest'>Microphone and room noise</label><div class='lvl'><button class='btn sec' id='mtest' type='button'>Test mic</button><span class='lvl-hint' id='st-mic' style='margin:0'>Not tested</span></div></div>
-   <div class='fg'><label for='m-test'>Test level, all speakers (dBFS peak)</label><div class='lvl'><input id='m-test' type='number' min='-40' max='-6' step='0.5' inputmode='decimal'><button class='btn sec' id='m-testset' type='button'>Set</button></div></div>
   </div>
   <div class='fg'><label>Graphs</label><div class='sel'>
    <select id='smooth' title='Smoothing (as REW)'><option value='var' selected>Var smoothing</option><option value='psy'>Psy smoothing</option><option value='erb'>ERB smoothing</option><option value='1'>1/1 octave</option><option value='2'>1/2 octave</option><option value='3'>1/3 octave</option><option value='6'>1/6 octave</option><option value='12'>1/12 octave</option><option value='24'>1/24 octave</option><option value='48'>1/48 octave</option><option value='none'>No smoothing</option></select>
    <select id='gwin' title='Window'><option value='0' selected>Room &middot; 500 ms</option><option value='4'>Direct sound &middot; FDW</option></select>
    <select id='gspan' title='Vertical range'><option value='30'>30 dB</option><option value='50' selected>50 dB</option><option value='70'>70 dB</option><option value='90'>90 dB</option></select>
   </div></div>
-  <details class='adv' id='m-adv'><summary>Advanced: the sweep's range, length, level and repetitions</summary>
-   <div class='ctl5'>
-    <div class='fg'><label for='m-lo'>Start (Hz)</label><div class='lvl'><input id='m-lo' type='number' min='10' max='10000' step='1' value='20' inputmode='numeric'></div></div>
-    <div class='fg'><label for='m-hi'>End (Hz)</label><div class='lvl'><input id='m-hi' type='number' min='20' max='20000' step='1' value='20000' inputmode='numeric'></div></div>
-    <div class='fg'><label for='m-len'>Length</label><select id='m-len'><option value='2731'>128k &middot; 2.7 s</option><option value='5461' selected>256k &middot; 5.5 s</option><option value='10923'>512k &middot; 10.9 s</option></select></div>
-    <div class='fg'><label for='m-lvl'>Level (dBFS RMS)</label><div class='lvl'><input id='m-lvl' type='number' min='-40' max='-3' step='0.5' value='-18' inputmode='decimal'></div></div>
-    <div class='fg'><label for='m-rep'>Repetitions</label><select id='m-rep'><option value='1' selected>1</option><option value='2'>2</option><option value='4'>4</option></select></div>
-   </div>
-   <div class='lvl-hint' id='m-sum'></div>
-   <div class='lvl-hint'>A subwoofer is always swept from 15 to 300 Hz. The sweep and Check levels never go above the Test level (a sweep's RMS is 3 dB under its peak) nor the speaker's limit (each speaker's More). Both are relative to the speaker's full scale: a speaker turned down on its own page also tests quieter.</div>
-  </details>
+  <div class='fg'><label>Sweep</label></div>
+  <div class='ctl5'>
+   <div class='fg'><label for='m-lo'>Start (Hz)</label><div class='lvl'><input id='m-lo' type='number' min='10' max='10000' step='1' value='20' inputmode='numeric'></div></div>
+   <div class='fg'><label for='m-hi'>End (Hz)</label><div class='lvl'><input id='m-hi' type='number' min='20' max='20000' step='1' value='20000' inputmode='numeric'></div></div>
+   <div class='fg'><label for='m-len'>Length</label><select id='m-len'><option value='2731'>128k &middot; 2.7 s</option><option value='5461' selected>256k &middot; 5.5 s</option><option value='10923'>512k &middot; 10.9 s</option></select></div>
+   <div class='fg'><label for='m-rep'>Repetitions</label><select id='m-rep'><option value='1' selected>1</option><option value='2'>2</option><option value='4'>4</option></select></div>
+  </div>
+  <div class='lvl-hint' id='m-sum'></div>
+  <div class='lvl-hint'>A subwoofer is always swept from 15 to 300 Hz. Each speaker's level is set on its card.</div>
   <div class='su-row'><span class='lvl-hint' id='st-store' style='margin:0'>&hellip;</span><span class='actions' style='margin:0'><button class='btn sec' id='st-move' type='button' hidden>Move this browser's measurements to the Streamer</button><button class='btn sec' id='clear' type='button'>Delete all</button></span></div>
- </div>
- <div class='actions' style='margin-top:10px'><span class='msg' id='msg'></span></div>
-<p class='help more' hidden>Put the Streamer at the seat with the microphone at ear height, and keep the room quiet. As in REW: the speaker plays an exponential sweep (one per driver when it is bi-amped, the other output silent) at the <b>Level</b> you set, its RMS (the peak is 3 dB higher); <b>Length</b> and <b>Repetitions</b> (averaged) each give almost 3 dB less noise per doubling, a longer sweep better than more of them. It sweeps from half the start to twice the end frequency. <b>Check levels</b> (a card's More) first plays 3 s of pink noise at that level: as REW asks, the microphone should be between &minus;30 and &minus;12 dBFS RMS, with at least 6 dB headroom to full scale. The <b>speaker's limit</b> (a card's More) is kept on the Streamer: neither the sweep nor the noise is ever louder. <b>Export for REW</b> saves the last measurement's impulse responses as WAV (REW: File &rarr; Import &rarr; Import impulse response). It measures the speaker as it is in the room, for the correction: its filters, level, polarity and delay are left out, only a bi-amp crossover and the subwoofer's low-pass stay (they protect the drivers). After <b>Apply &amp; Save</b> the page offers a check: the same speaker measured as it now plays, with its new EQ, drawn over the one before. Measure every speaker from two or three positions 40&ndash;60 cm apart. A subwoofer is always measured mono, from 15 to 300 Hz. A measurement changes nothing on the speakers.</p>
-<p class='help more' hidden>The levels are relative to the level played, so speakers, drivers and positions compare directly. The tick boxes under a card's graph choose what it shows, and its correction uses the ones shown. The graph shows what reaches the seat in the 500 ms after the direct sound: the speaker with the room. Measurements with the speaker's EQ on are drawn dashed. The INMP441 is not calibrated and is specified from 60 Hz to 15 kHz, so with it the curves end at 16 kHz. <b>Graphs</b> (smoothing, window, vertical range) apply to every graph on the page and stay in this browser. The measurements are kept on the Streamer when it has room for them (an ESP32-P4, or an S3 with 16 MB of flash), so every browser shows them; otherwise in this browser only. A Streamer keeps a card for each speaker (96 KB each, 8 of them): when a card is full its oldest measurements go first, those not ticked before the rest. Changes between two measurements (ticks, Target and filters, locks) stay in this browser until the next measurement or <b>Apply &amp; Save</b> keeps them on the Streamer. <b>Room EQ on/off</b> at the top turns every speaker's EQ on or off until it restarts (not saved; a bi-amp crossover stays), to hear the difference.</p>
+ </details>
+ <div class='actions' style='margin-top:6px'><span class='msg' id='msg'></span></div>
+<p class='help more' hidden><b>Level, all speakers</b>, in dBFS RMS like each card's Measurement level (the same number sounds as loud): <b>Test</b> plays 3 s of pink noise from a speaker at this level, through its EQ and with its Level, and <b>Calibrate</b> plays its chirps with their peaks where the noise's peaks are (12 dB above its RMS), for every speaker; the chirps are never made louder by themselves. A new speaker's Measurement level starts at it. A speaker heard too quietly says so: raise the level and Calibrate again. Every speaker plays short chirps; the Streamer times them on the access point's clock, measures their level, and proposes a delay (the farthest 0 ms) and a level (the quietest 0 dB) for each. A subwoofer gets a delay but no level; one aligned to the fronts (Subwoofer and front speakers, below) keeps its timing to them. If the Apple TV is connected, it is disconnected for the measurement: pick the Streamer again as its audio output afterwards. Without a new result the table shows what each speaker has now: <b>&minus;</b> and <b>+</b> change its Level (0.5 dB) and Delay (0.1 ms), as on its tile on the Speakers page, and <b>Test</b> plays 3 s of pink noise from it, through its EQ, its peaks at the level for all speakers, plus its Level, to compare speakers by ear. A speaker whose EQ was saved here or from REW after the last applied calibration is marked: the EQ changes its level, so Calibrate again. An EQ saved on the speaker's own page is not seen.</p>
+<p class='help more' hidden>Put the Streamer at the seat with the microphone at ear height, and keep the room quiet. As in REW: the speaker plays an exponential sweep (one per driver when it is bi-amped, the other output silent) at the speaker's <b>Level</b>, set on its card, its RMS (the peak is 3 dB higher); <b>Length</b> and <b>Repetitions</b> (averaged) each give almost 3 dB less noise per doubling, a longer sweep better than more of them. It sweeps from half the start to twice the end frequency. <b>&#9654; Pink noise</b> beside it plays 3 s of pink noise at that level, with the speaker's EQ off: listen, and turn it up or down with <b>&minus;</b> and <b>+</b>; as REW asks, the microphone should be between &minus;30 and &minus;12 dBFS RMS, with at least 6 dB headroom to full scale. Each speaker's level is kept on the Streamer: neither its sweeps nor its noise are ever louder. <b>1 2 3 4</b> on the card measure at that microphone position, always with the EQ off; <b>Measure with EQ</b> measures it as it plays, when you choose. <b>Export for REW</b> saves the last measurement's impulse responses as WAV (REW: File &rarr; Import &rarr; Import impulse response). It measures the speaker as it is in the room, for the correction: its filters, level, polarity and delay are left out, only a bi-amp crossover and the subwoofer's low-pass stay (they protect the drivers). With a correction applied or saved, <b>Measure with EQ</b> is its check: the speaker as it now plays, drawn over the curve before. Measure every speaker from two or three positions 40&ndash;60 cm apart. A subwoofer is always measured mono, from 15 to 300 Hz. A measurement changes nothing on the speakers.</p>
+<p class='help more' hidden>The levels are relative to the level played, so speakers, drivers and positions compare directly. The tick boxes under a card's graph choose what it shows, and its correction uses the ones shown. The graph shows what reaches the seat in the 500 ms after the direct sound: the speaker with the room. Measurements with the speaker's EQ on are drawn dashed. The Streamer's own microphone (an INMP441, or a P4 board's own, as it was built) is not calibrated: with it the curves end at 16 kHz. <b>Graphs</b> (smoothing, window, vertical range) apply to every graph on the page and stay in this browser. The measurements are kept on the Streamer when it has room for them (an ESP32-P4, or an S3 with 16 MB of flash), so every browser shows them; otherwise in this browser only. A Streamer keeps a card for each speaker (96 KB each, 8 of them): when a card is full its oldest measurements go first, those not ticked before the rest. Changes between two measurements (ticks, Target and filters, locks) stay in this browser until the next measurement or <b>Apply &amp; Save</b> keeps them on the Streamer. <b>Room EQ on/off</b> at the top turns every speaker's EQ on or off until it restarts (not saved; a bi-amp crossover stays), to hear the difference.</p>
 </div>
 <div class='spkchips' id='spk-chips'></div>
-<div class='steph'><b>Step 1</b> &middot; EQ for each speaker</div>
-<div class='order'>EQ first, then levels and delays (the EQ changes a speaker's level), then the subwoofer. Measure each speaker from two or three positions 40&ndash;60 cm apart around your seat; Room EQ averages them.</div>
+<div class='steph'>EQ for each speaker</div>
+<div class='order'>Measure each speaker from two to four positions 40&ndash;60 cm apart around your seat, with <b>1 2 3 4</b> on its card; Room EQ averages them.</div>
 <div id='cards'><div class='panel empty'>Loading&hellip;</div></div>
-<div class='steph'><b>Step 2</b> &middot; Levels and delays, all speakers</div>
-<div class='order' id='l-order'>After the EQ: Calibrate measures every speaker's distance and level from your seat.</div>
-<div class='panel' id='lpanel' data-help>
- <div class='ptitle'>Levels and delays<button type='button' class='qh' aria-label='How it works' aria-expanded='false'>?</button></div>
- <div class='su-row' style='margin-top:0'><span class='lvl-hint' id='l-last' style='font-size:13px;margin:0'>Last calibration: &mdash;</span><span class='actions' style='margin:0'><button class='btn' id='l-go' type='button'>Calibrate</button></span></div>
- <div class='quiet down' id='l-warn' hidden></div>
- <div class='twrap'><table class='ftab ltab' id='l-table' style='max-width:760px'><thead><tr><th>Role</th><th>Speaker</th><th>Distance</th><th>Delay</th><th>Level</th><th>Test</th></tr></thead><tbody id='l-rows'></tbody></table></div>
- <div class='actions' id='l-act' style='display:none'><button class='btn sec' id='l-discard' type='button'>Discard</button><button class='btn' id='l-apply' type='button'>Apply to speakers</button><span class='msg'>Nothing changes until you apply. The farthest speaker gets 0 ms, the quietest 0 dB.</span></div>
- <div class='actions'><span class='msg' id='l-msg'></span></div>
- <div class='lvl-hint' id='l-foot'>Distance is in metres; the delay is worked out from it. The subwoofer's level: Step 3, or by ear with Test.</div>
-<p class='help more' hidden>Every speaker plays short chirps; the Streamer times them on the access point's clock, measures their level, and proposes a delay (the farthest 0 ms) and a level (the quietest 0 dB) for each. A subwoofer gets a delay but no level; one aligned in Step 3 keeps its timing to the fronts. If the Apple TV is connected, it is disconnected for the measurement: pick the Streamer again as its audio output afterwards. Without a new result the table shows what each speaker has now: <b>&minus;</b> and <b>+</b> change its Level (0.5 dB) and Delay (0.1 ms), as on its tile on the Speakers page, and <b>Test</b> plays 3 s of pink noise from it, through its EQ and at its Level (as Check levels, never above the Test level or its limit), to compare speakers by ear. A speaker whose EQ was saved here or from REW after the last applied calibration is marked: the EQ changes its level, so Calibrate again. An EQ saved on the speaker's own page is not seen.</p>
-</div>
 <div id='step3' hidden>
-<div class='steph'><b>Step 3</b> &middot; Subwoofer and front speakers</div>
-<div class='order' id='s-last'>Do this last: after the EQ and Step 2.</div>
+<div class='steph'>Subwoofer and front speakers</div>
+<div class='order' id='s-last'>Do this last: after the EQ and Calibrate.</div>
 <div class='panel' id='spanel' data-help>
  <div class='ptitle'>Subwoofer and front speakers<button type='button' class='qh' aria-label='How it works' aria-expanded='false'>?</button></div>
  <div class='lvl-hint' id='s-for' style='font-size:13px;margin-bottom:6px'></div>
@@ -296,7 +296,7 @@ table.ltab .btn{white-space:nowrap;padding:5px 14px}
  </div>
 
  </div>
-<p class='help more' hidden>For this speaker only, from its measurements shown on its graph with its EQ off (several positions are averaged). Below about 500 Hz it works on what you hear in the room and cuts its peaks precisely. As in REW, everything above the target line is cut down to it; below it, a dip no deeper than <b>Raise dips by at most … each</b> (REW's individual max boost) is raised to the line, and a deeper one is left as it is, as a deep dip from a reflection does not fill in with more power (each dip on its own: two side by side are two where the curve rises at least the flatness target between them). All filters together raise no frequency by more than <b>… in all</b> (REW's overall max boost): with a high limit each (say +12 dB) and a low one in all (say +3 dB), dips up to 12 dB deep are raised, but by 3 dB at most. 0 dB each: cuts only. A narrow dip is never raised, and neither are the two ends where the speaker itself rolls off (below its lowest note, above its crossover): the line reaches over them, the correction works from where the curve first meets the line to where it last does. How narrow a filter may be is set as in REW: <b>Allow narrow filters below 200 Hz</b> allows Q up to 10 there, for a room's resonances (with averaged positions); above 200 Hz Q is 5 at most, or, with <b>Vary max Q above 200 Hz</b>, from 10 at 200 Hz down to 3 at 10 kHz and above. Without narrow filters, Q is 5 at most everywhere. A boost is never narrower than Q 3. <b>Allow low shelf</b> and <b>Allow high shelf</b> (off by default) add a shelf at that end of the range, as REW does, only where the curve stays above or below the line for at least half an octave there; the number beside each is the largest shelf gain either way (a boost still within the max boost limits). <b>Match range</b> is where filters may go at all (REW's match range); inside it, the curve's own crossings of the line still decide where correction starts and ends. It may use all 24 bands of an output (but for its own high- and low-pass bands, which it keeps; a bi-amp crossover is apart from them). Above the filters it says how much quieter (or louder) the speaker plays than before the correction, measured as <b>Calibrate</b> measures level. <b>Flatness target</b> is how close it goes: it stops once nothing is further than that from the line, and drops a filter of less than half of it; a wider one (up to &plusmn;6 dB) gives fewer, broader filters that depend less on where the microphone was. As REW, it works on the room's response (the 500 ms window) at all frequencies, smoothed with REW's Var smoothing; <b>Direct sound above 500 Hz</b> uses the speaker's own sound there instead (the frequency-dependent window). The <b>target type</b> is REW's: Full range (an LF cutoff and slope, 0 for flat), Bass limited (the bass management high-pass, 80 Hz) or Subwoofer, with REW's room curve (HF fall, LF rise) on top. Drag the dashed target line up or down on the graph to set its level. A ticked <b>Lock</b> keeps that filter as it is when you calculate again; the others fit around it. It corrects only from where the curve first reaches the target line up to where it last does (as REW does), so a speaker's own roll-off is never boosted, and never above the microphone's range. <b>Target level</b> is where the target line sits at 1 kHz, on the graph's scale (dB re the level played): by default (<b>Auto</b>) the speaker's typical level between 200 Hz and 2 kHz (its woofer's with bi-amp; the subwoofer's from 35 Hz), the median of its curve, so its peaks do not lift the line; a line under it cuts the flat part too, not only the peaks; type another one to move the line, as in REW, and everything above it is cut, below it raised within the max boost limits. It is kept with the speaker's card; <b>Auto</b> goes back to the default. The graph shows the target and the expected curve on the measurement's scale; the level of each output below includes the cut that keeps headroom for the boosts. A subwoofer is corrected up to 300 Hz at most, through the Streamer's crossover. With <b>bi-amp</b> each driver gets its own filters, and the tweeter's level is matched to the woofer's, raised by at most <b>Overall max boost</b> (filters and level together). <b>Apply</b> sends the result to the speaker now, <b>Apply &amp; Save</b> also keeps it after a restart. On the speaker it replaces the EQ bands and levels of its outputs and keeps their high- and low-pass bands; its outputs, crossover, polarity and delay stay as they are. After <b>Apply &amp; Save</b> it asks to check: the speaker is measured again with its new EQ (keep the microphone where it was), and the graph draws that curve over the one before, without calculating anything again; a bi-amp speaker is measured driver by driver and then with both together, drawn green against the target they should add up to, which shows a dip or a peak at the crossover; <b>Calculate</b> and the apply buttons rest until a setting or a measurement changes. Afterwards run <b>Calibrate</b> in Step 2, Levels and delays, as the correction changes the speaker's level.</p>
+<p class='help more' hidden>For this speaker only, from its measurements shown on its graph with its EQ off (several positions are averaged). Below about 500 Hz it works on what you hear in the room and cuts its peaks precisely. As in REW, everything above the target line is cut down to it; below it, a dip no deeper than <b>Raise dips by at most … each</b> (REW's individual max boost) is raised to the line, and a deeper one is left as it is, as a deep dip from a reflection does not fill in with more power (each dip on its own: two side by side are two where the curve rises at least the flatness target between them). All filters together raise no frequency by more than <b>… in all</b> (REW's overall max boost): with a high limit each (say +12 dB) and a low one in all (say +3 dB), dips up to 12 dB deep are raised, but by 3 dB at most. 0 dB each: cuts only. A narrow dip is never raised, and neither are the two ends where the speaker itself rolls off (below its lowest note, above its crossover): the line reaches over them, the correction works from where the curve first meets the line to where it last does. How narrow a filter may be is set as in REW: <b>Allow narrow filters below 200 Hz</b> allows Q up to 10 there, for a room's resonances (with averaged positions); above 200 Hz Q is 5 at most, or, with <b>Vary max Q above 200 Hz</b>, from 10 at 200 Hz down to 3 at 10 kHz and above. Without narrow filters, Q is 5 at most everywhere. A boost is never narrower than Q 3. <b>Allow low shelf</b> and <b>Allow high shelf</b> (off by default) add a shelf at that end of the range, as REW does, only where the curve stays above or below the line for at least half an octave there; the number beside each is the largest shelf gain either way (a boost still within the max boost limits). <b>Match range</b> is where filters may go at all (REW's match range); inside it, the curve's own crossings of the line still decide where correction starts and ends. It may use all 24 bands of an output (but for its own high- and low-pass bands, which it keeps; a bi-amp crossover is apart from them). Above the filters it says how much quieter (or louder) the speaker plays than before the correction, measured as <b>Calibrate</b> measures level. <b>Flatness target</b> is how close it goes: it stops once nothing is further than that from the line, and drops a filter of less than half of it; a wider one (up to &plusmn;6 dB) gives fewer, broader filters that depend less on where the microphone was. As REW, it works on the room's response (the 500 ms window) at all frequencies, smoothed with REW's Var smoothing; <b>Direct sound above 500 Hz</b> uses the speaker's own sound there instead (the frequency-dependent window). The <b>target type</b> is REW's: Full range (an LF cutoff and slope, 0 for flat), Bass limited (the bass management high-pass, 80 Hz) or Subwoofer, with REW's room curve (HF fall, LF rise) on top. Drag the dashed target line up or down on the graph to set its level. A ticked <b>Lock</b> keeps that filter as it is when you calculate again; the others fit around it. It corrects only from where the curve first reaches the target line up to where it last does (as REW does), so a speaker's own roll-off is never boosted, and never above the microphone's range. <b>Target level</b> is where the target line sits at 1 kHz, on the graph's scale (dB re the level played): by default (<b>Auto</b>) the speaker's typical level between 200 Hz and 2 kHz (its woofer's with bi-amp; the subwoofer's from 35 Hz), the median of its curve, so its peaks do not lift the line; a line under it cuts the flat part too, not only the peaks; type another one to move the line, as in REW, and everything above it is cut, below it raised within the max boost limits. It is kept with the speaker's card; <b>Auto</b> goes back to the default. The graph shows the target and the expected curve on the measurement's scale; the level of each output below includes the cut that keeps headroom for the boosts. A subwoofer is corrected up to 300 Hz at most, through the Streamer's crossover. With <b>bi-amp</b> each driver gets its own filters, and the tweeter's level is matched to the woofer's, raised by at most <b>Overall max boost</b> (filters and level together). <b>Apply</b> sends the result to the speaker now, <b>Apply &amp; Save</b> also keeps it after a restart. On the speaker it replaces the EQ bands and levels of its outputs and keeps their high- and low-pass bands; its outputs, crossover, polarity and delay stay as they are. After <b>Apply &amp; Save</b>, <b>Measure with EQ</b> is its check: the speaker is measured again with its new EQ (keep the microphone where it was), and the graph draws that curve over the one before, without calculating anything again; a bi-amp speaker is measured driver by driver and then with both together, drawn green against the target they should add up to, which shows a dip or a peak at the crossover; <b>Calculate</b> and the apply buttons rest until a setting or a measurement changes. Afterwards run <b>Calibrate</b> in Levels and delays, at the top, as the correction changes the speaker's level.</p>
  </div>
 </div>
 <template id='al-help'>For a bi-amp speaker: the delay and polarity of its outputs that make woofer and tweeter add up in phase around the crossover. It measures each driver as the speaker plays it now (its EQ, crossover, polarity and delay on), both on one time base, then tries every delay of the earlier driver from 0 to 2 ms (0.01 ms steps) and both polarities of the tweeter, and keeps the one whose sum is flattest from half to twice the crossover frequency, in the direct sound (a window of 8 periods of the crossover frequency). The proposal is a change from the speaker's current delay and polarity. Nothing changes until you apply it. <b>Measure both together</b> then draws the measured sum over the expected one. The check after Apply &amp; Save measures the drivers the same way, so it gives a proposal too.</template>
@@ -316,8 +316,8 @@ const $id=id=>document.getElementById(id);
  * when it has room for them (/api/roomeq/store), else in this browser. */
 let cards={},toolsMac=null,measuring=null,msgTo=null,lastCal=null,calT=0,loaded=false,spkLoaded=false;
 let store={known:false,available:false,slot:0,slots:0,items:[]};
-/* Where the Streamer's messages go: a card (its MAC), 'l' (Step 2), 's'
- * (Step 3), or the Setup (null). */
+/* Where the Streamer's messages go: a card (its MAC), 'l' (Levels and
+ * delays), 's' (the subwoofer with the fronts), or the settings (null). */
 function setMsg(t,c){
  if(msgTo==='l'){lMsg(t,c);return;}
  const cd=msgTo&&msgTo!=='s'?cards[msgTo]:null,m=msgTo==='s'?$id('s-msg2'):cd&&cd.el?cd.el.querySelector('[data-r=msg]'):$id('msg');
@@ -510,7 +510,8 @@ function analyse(s,x,bs,ref,R,P,eps){
 
 /* A sweep in: its measurements go to its speaker's card, which is then kept
  * (on the Streamer: after each measurement). The sweeps of an alignment
- * (Step 3, a bi-amp speaker's drivers) give their result only. */
+ * (the subwoofer with the fronts, a bi-amp speaker's drivers) give their
+ * result only. */
 let alignWanted=null,alignBothWanted=null;
 async function importSweep(s,note){
  const mine=pendingPos!==null;
@@ -527,7 +528,7 @@ async function importSweep(s,note){
  const P=new Float64Array(M);let maxP=0;for(let i=0;i<M;i++){P[i]=rr[i]*rr[i]+ri[i]*ri[i];if(P[i]>maxP)maxP=P[i];}
  const eps=maxP*1e-6,low=s.kind==='low sweep';
  if(s.together){pendingPos=null;await saTogTake(s,x,[rr,ri],P,eps);return;}
- const pos=pendingPos||$id('pos').value,mic=$id('mic').value;
+ const pos=pendingPos||'1',mic=$id('mic').value;
  pendingPos=null;
  const cd=cardOf(s.mac,{name:s.name,channel:s.channel});
  const forSa=!s.raw&&!!(sa&&sa.run&&sa.order[sa.i]===s.mac);
@@ -537,6 +538,10 @@ async function importSweep(s,note){
  /* The repetitions of a driver averaged into one measurement, as REW. */
  const groups=[];s.bursts.forEach(b=>{let g=groups.find(g=>g.way===b.way);if(!g)groups.push(g={way:b.way,outputs:b.outputs,bs:[]});g.bs.push(b);});
  lastIR={mac:s.mac,name:s.name,channel:s.channel,rate:s.rate,level_db:s.level_db,ways:[]};
+ /* Measured again at a position (EQ off): it replaces what that position
+  * had, driver by driver; a measurement with EQ stays apart. */
+ if(s.raw&&keep&&!meas.some(m=>m.mac===s.mac&&m.id===s.id)){const ways=new Set(groups.map(g=>g.way));
+  meas=meas.filter(m=>{const old=m.mac===s.mac&&m.raw&&m.pos===+pos&&ways.has(m.way);if(old)cd.gone.add(m.key);return !old;});}
  const n0=meas.filter(m=>m.mac===s.mac).length;
  groups.forEach((g,i)=>{
   const a=analyse(s,x,g.bs,ref,[rr,ri],P,eps),snr=Math.min(...g.bs.map(b=>b.snr_db));
@@ -717,14 +722,15 @@ function renderCards(){
 function cardMake(cd){
  const el=document.createElement('div');el.className='card';el.id='spk-'+cd.mac;el.dataset.mac=cd.mac;cd.gid='g-'+cd.mac.replace(/:/g,'');
  el.innerHTML="<div class='cl'><div class='cname' data-r='name'></div><div class='cdev' data-r='dev'></div><div class='chips' data-r='chips'></div><div class='cinfo' data-r='info'></div>"+
-  "<div class='cbtns'><div class='mrow'><button class='btn' type='button' data-a='measure'>Measure</button><select data-r='what' aria-label='What to measure' hidden><option value='ways'>Each driver</option><option value='both'>Both together</option><option value='all'>All three</option></select></div>"+
-  "<button class='btn sec' type='button' data-a='calc'>Calculate</button><button class='btn sec' type='button' data-a='apply'>Apply</button><button class='btn sec wide' type='button' data-a='save'>Apply &amp; Save</button><button class='btn sec wide' type='button' data-a='check'>Measure the check</button></div>"+
+  "<div class='clab'>Measurement level</div><div class='crow'><span class='pmrow'><button class='btn sec' type='button' data-a='lvdn' aria-label='1 dB quieter'>&minus;</button><span data-r='lvv'>&mdash;</span><button class='btn sec' type='button' data-a='lvup' aria-label='1 dB louder'>+</button></span><button class='btn sec' type='button' data-a='noise'>&#9654; Pink noise</button></div>"+
+  "<div class='lvl-hint' data-r='lvres' style='font-size:12px'></div>"+
+  "<div class='clab'>Measure at position, EQ off</div><div class='crow'><span class='cpos'><button class='btn sec' type='button' data-a='measure' data-pos='1'>1</button><button class='btn sec' type='button' data-a='measure' data-pos='2'>2</button><button class='btn sec' type='button' data-a='measure' data-pos='3'>3</button><button class='btn sec' type='button' data-a='measure' data-pos='4'>4</button></span>"+
+  "<select data-r='what' aria-label='What to measure' hidden><option value='ways'>Each driver</option><option value='both'>Both together</option><option value='all'>All three</option></select></div><div class='lvl-hint' data-r='wait'></div>"+
+  "<div class='cbtns'><button class='btn sec' type='button' data-a='calc'>Calculate</button><button class='btn sec' type='button' data-a='apply'>Apply</button><button class='btn sec wide' type='button' data-a='save'>Apply &amp; Save</button><button class='btn sec wide' type='button' data-a='check'>Measure with EQ</button></div>"+
   "<div class='cal-bar'><div data-r='bar'></div></div><div class='actions' style='margin-top:8px'><span class='msg' data-r='msg'></span></div>"+
-  "<details class='adv more' data-r='more'><summary>More: target and filters, Check levels, the speaker's limit, Export for REW</summary><div data-r='tools'></div>"+
-  "<div class='adv-h' style='margin-top:16px'>This speaker</div><div class='actions' style='margin-top:0'><button class='btn sec' type='button' data-a='lv'>Check levels</button><button class='btn sec' type='button' data-a='exp'>Export for REW</button></div>"+
-  "<div class='lvl-hint' data-r='lvres' style='font-size:12px;margin-top:8px'></div>"+
-  "<div class='fg' style='margin-top:12px'><label>Speaker's limit (dBFS RMS)</label><div class='lvl' style='max-width:230px'><input data-r='cap' type='number' min='-40' max='-3' step='0.5' inputmode='decimal' aria-label='The speaker&#39;s limit'><button class='btn sec' type='button' data-a='cap'>Set</button></div></div>"+
-  "<div class='actions'><button class='btn sec' type='button' data-a='del'>Delete this speaker's measurements</button></div></details></div>"+
+  "<details class='adv more' data-r='more'><summary>More: target and filters, Export for REW, Delete</summary><div data-r='tools'></div>"+
+  "<div class='adv-h' style='margin-top:16px'>This speaker</div><div class='actions' style='margin-top:0'><button class='btn sec' type='button' data-a='exp'>Export for REW</button><button class='btn sec' type='button' data-a='del'>Delete</button></div>"+
+  "<div class='lvl-hint'>Delete: its measurements, its correction and the Room EQ filters on the speaker.</div></details></div>"+
   "<div class='cr'><div class='pick ctabs' data-r='tabs' hidden><button type='button' data-tab='whole'>Whole speaker</button><button type='button' data-tab='drivers'>Drivers</button></div>"+
   "<svg class='graph' id='"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet'></svg><div class='keys' data-r='keys'></div><div class='legend small' data-r='legend'></div>"+
   "<div data-r='filters'></div><div data-r='align'></div></div>";
@@ -741,8 +747,6 @@ function updateCard(cd){
  if(s)h+="Level <b>"+fmtDb(s.trim_db||0)+"</b> &middot; Delay <b>"+(s.delay_ms||0).toFixed(2)+" ms</b> &middot; Distance <b>"+(s.distance_m!==undefined?s.distance_m.toFixed(2)+' m':'&mdash;')+"</b>";
  if(bi&&cd.eq){const e=cd.eq,tw=e.tweeter_output==='right'?'right':'left',wf=tw==='left'?'right':'left',o=(w,n)=>n+" ("+w+") <b>"+(e[w+'_delay_ms']||0).toFixed(2)+" ms</b>"+(e[w+'_invert']?' inverted':'');
   h+="<br>"+o(tw,'Tweeter')+" &middot; "+o(wf,'Woofer')+" &middot; crossover "+kHzT(e.crossover_hz||2500)+(e.crossover_slope_db?' LR'+e.crossover_slope_db/6:'');}
- const ps=new Set(mine.filter(m=>m.raw).map(m=>m.pos));
- h+="<br>Positions "+[1,2,3,4,5].filter(p=>p<=3||ps.has(p)).map(p=>p+(ps.has(p)?" <span class='ok'>&#10003;</span>":' &ndash;')).join('&nbsp; ');
  const last=mine.reduce((a,m)=>!a||m.t>a.t?m:a,null);
  if(last)h+="<br>Last measured "+whenTxt(last.t)+" &middot; position "+last.pos+(last.raw?' &middot; EQ off':' &middot; EQ on')+" &middot; "+last.snr_db.toFixed(0)+" dB above the noise"+(last.note?"<br><span style='font-size:11px'>"+esc(last.note)+"</span>":'');
  if(cd.applied)h+="<br>EQ saved on it "+whenTxt(cd.applied.t);
@@ -758,15 +762,19 @@ function updateCard(cd){
 function cardButtons(cd){
  const el=cd.el;if(!el)return;const b=a=>el.querySelector("[data-a='"+a+"']"),s=cardState(cd),on=cd.on&&loaded;
  const prim={none:'measure',meas:'calc',calc:'save',applied:'save',saved:''}[s];
- ['measure','calc','apply','save','check'].forEach(a=>b(a).classList.toggle('sec',a!==prim));
- const mb=b('measure'),other=busy&&measuring&&measuring!==cd.mac&&cards[measuring];
- mb.disabled=!on||busy;mb.textContent=other?'Measuring '+roleOf(other)+'…':busy&&measuring===cd.mac?'Measuring…':'Measure';
+ ['calc','apply','save','check'].forEach(a=>b(a).classList.toggle('sec',a!==prim));
+ /* 1 2 3 4: each measures that position; a tick on those measured, 1 the
+  * next step on a card not measured yet. */
+ const ps=new Set(meas.filter(m=>m.mac===cd.mac&&m.raw).map(m=>m.pos)),other=busy&&measuring&&measuring!==cd.mac&&cards[measuring];
+ el.querySelectorAll("[data-a='measure']").forEach(x=>{const p=+x.dataset.pos;x.disabled=!on||busy;x.classList.toggle('sec',!(prim==='measure'&&p===1));
+  const h=p+(ps.has(p)?" <span class='ok'>&#10003;</span>":'');if(x.innerHTML!==h)x.innerHTML=h;});
+ el.querySelector('[data-r=wait]').textContent=other?'Measuring '+roleOf(other)+'…':busy&&measuring===cd.mac?'Measuring…':'';
  b('calc').disabled=!on||s==='none'||(s==='saved'&&!cd.relock);
  b('apply').disabled=!on||!cd.cur||s==='saved';
  b('save').disabled=!on||!cd.cur||s==='saved';
- b('check').disabled=!on||busy||!cd.cur||!(s==='saved'||s==='applied');
- b('lv').disabled=!on||busy;b('cap').disabled=!on;b('exp').disabled=!(lastIR&&lastIR.mac===cd.mac);
- b('del').disabled=!meas.some(m=>m.mac===cd.mac);
+ b('check').disabled=!on||busy||s==='none';
+ b('lvdn').disabled=!on;b('lvup').disabled=!on;b('noise').disabled=!on||busy;b('exp').disabled=!(lastIR&&lastIR.mac===cd.mac);
+ b('del').disabled=!meas.some(m=>m.mac===cd.mac)&&!cd.applied;
  const ag=b('al-go');if(ag)ag.disabled=!on||busy;
  ['al-apply','al-save','al-both'].forEach(a=>{const e=b(a);if(e)e.disabled=!on||(a!=='al-both'&&!!(cd.align&&cd.align.none))||(a==='al-both'&&busy);});}
 /* The row of chips: a dot in the colour of each card's state. */
@@ -851,13 +859,19 @@ async function loadSpeakers(){
 }
 const isSub=mac=>{const s=speakers.find(x=>x.mac===mac);return !!s&&s.channel===3;};
 function buttons(){
- ['mic','mtest','m-lo','m-hi','m-len','m-lvl','m-rep'].forEach(id=>$id(id).disabled=busy);
+ ['mic','mtest','m-lo','m-hi','m-len','m-rep','m-test'].forEach(id=>$id(id).disabled=busy);
  ['l-go','l-apply','l-discard','s-tog'].forEach(id=>{const e=$id(id);if(e)e.disabled=busy;});
  Object.values(cards).forEach(cardButtons);
  saFor();mSum();}
 try{const v=lsGet('roomeq.mic');if(v)$id('mic').value=v;}catch(e){}
 $id('mic').onchange=()=>{lsSet('roomeq.mic',$id('mic').value);suSum();};
-let micWanted=false,toneWanted=null,micTxt='not tested';
+let micWanted=false,toneWanted=null,micTxt='not tested',micKind='';
+/* The microphone the Streamer is built with (menuconfig follows the
+ * board): the first choice names it; any of them is trusted to 16 kHz, a
+ * calibrated flat one to 20 kHz. The value stays 'inmp441' for both, as
+ * the measurements keep it. */
+const MIC_NAME={inmp441:'INMP441',pdm:'The board\'s PDM microphone',es8311:'The board\'s microphone (ES8311)'};
+function micKindSet(k){if(!k||k===micKind)return;micKind=k;const o=$id('mic').querySelector("option[value='inmp441']");if(o)o.textContent=(MIC_NAME[k]||'The Streamer\'s microphone')+' · to 16 kHz';mSum();}
 function micShow(c){const e=$id('st-mic');let t,col='';
  if(c.state==='busy'&&c.mic_test)t='Testing…';
  else if(c.noise_dbfs!==undefined){t='works · room noise '+c.noise_dbfs.toFixed(0)+' dBFS';col=c.noise_dbfs<-50?'#7ee2a0':'#f7c46c';}
@@ -874,19 +888,18 @@ async function poll(){
  let c;try{const r=await fetch('/api/calibration',{cache:'no-store'});c=await r.json();}catch(e){timer=setTimeout(poll,3000);return;}
  lastCal=c;
  if(!c.mic_built){msgTo=null;setMsg('This Streamer is built without the calibration microphone.','err');$id('st-mic').textContent='No microphone';busy=true;buttons();return;}
- micShow(c);
+ micShow(c);micKindSet(c.mic);
  const was=busy;busy=c.state==='busy';stream=c.stream_active;
  if(c.applied_t!==undefined)calT=c.applied_t;
- if(c.test_level_db!==undefined){testLevel=c.test_level_db;const t=$id('m-test');if(document.activeElement!==t)t.value=testLevel;}
+ if(c.test_level_db!==undefined){testLevel=c.test_level_db;lvShow();}
  if(c.caps){caps=c.caps;showCap();}
  /* The card that measures: its bar. */
  Object.values(cards).forEach(cd=>{if(!cd.el)return;const on=busy&&measuring===cd.mac&&!lRun;cd.el.classList.toggle('busy',on);
   const b=cd.el.querySelector('[data-r=bar]');if(b)b.style.width=on?(c.steps?Math.max(5,100*(c.step-0.5)/c.steps):5)+'%':'0';});
- $id('lpanel').classList.toggle('busy',busy&&(lRun||!!toneWanted));
- $id('setup').classList.toggle('busy',busy&&micWanted);
+ $id('lpanel').classList.toggle('busy',busy&&(lRun||!!toneWanted||micWanted));
  if(busy){if(lRun)lMsg(c.message||'Measuring…');else setMsg(c.message||'Measuring…');}
  else if(micWanted){micWanted=false;setMsg(c.message||'',c.state==='failed'?'err':'ok');}
- else if(lvWanted){lvWanted=false;showLevels(c.levels);setMsg(c.message||'',c.state==='failed'?'err':'ok');}
+ else if(lvWanted){lvWanted=false;showLevels(c.levels);if(c.state==='failed')setMsg(c.message||'','err');else setMsg('');}
  else if(toneWanted){toneWanted=null;lMsg(c.message||'',c.state==='failed'?'err':'ok');}
  else if(c.sweep_run&&c.sweep&&(was||pendingPos)){
   try{await importSweep(c.sweep,c.message);setMsg((c.message||'Measured.')+(c.sender_stopped?' The Apple TV was disconnected: pick the Streamer again as its audio output.':''),'ok');}
@@ -902,74 +915,76 @@ async function poll(){
 }
 /* The measurement settings, as REW's measurement dialog. */
 function sweepOpts(){return {all_ways:false,length_ms:+$id('m-len').value,lo_hz:Math.round(+$id('m-lo').value),
- hi_hz:Math.round(+$id('m-hi').value),level_db:+$id('m-lvl').value,repeats:+$id('m-rep').value};}
+ hi_hz:Math.round(+$id('m-hi').value),level_db:0,repeats:+$id('m-rep').value};}
 /* One sweep of a speaker: raw (EQ off) for the correction, or as it plays
- * (its EQ on) for the check after Apply & Save and the alignments. Never
- * louder than that speaker may play (saLevel: the Level, 3 dB under the
- * Test level, its limit). */
+ * (its EQ on) for Measure with EQ and the alignments. At that speaker's
+ * measurement level (saLevel), never louder. */
 async function startSweep(mac,raw,perWay,allWays,over,pos,noAsk){
  if(stream&&!noAsk&&!confirm('The Apple TV is connected to the Streamer. The measurement disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return false;
  const o=Object.assign(sweepOpts(),over||{});o.level_db=Math.min(o.level_db,saLevel(mac));
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sweep',mac,raw,per_way:perWay&&!isSub(mac),...o,all_ways:!!(allWays&&perWay)})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return false;}
-  pendingPos=pos||$id('pos').value;busy=true;measuring=mac;buttons();setMsg('Starting…');
+  pendingPos=pos||'1';busy=true;measuring=mac;buttons();setMsg('Starting…');
  }catch(e){setMsg('Error','err');return false;}
  setTimeout(poll,500);return true;
 }
-/* A card's Measure: EQ off, at the Setup's position; a bi-amp speaker as
- * chosen beside it (each driver, both together, or all three in one run). */
-function cMeasure(cd){
+/* A card's 1 2 3 4: that microphone position, EQ off, at the speaker's
+ * level; a bi-amp speaker as chosen beside it (each driver, both together,
+ * or all three in one run). */
+function cMeasure(cd,pos){
  if(busy||!cd.on)return;const what=isBi(cd)?(cd.what||'ways'):'ways';msgTo=cd.mac;
- startSweep(cd.mac,true,what!=='both',what==='all',Object.assign({level_db:saLevel(cd.mac)},cd.channel===3?{lo_hz:15,hi_hz:300}:{}));}
-/* The position, kept in this browser. */
-function posSet(p){$id('pos').value=p;document.querySelectorAll('#sc-pos button').forEach(x=>x.classList.toggle('on',x.dataset.p===String(p)));lsSet('roomeq.pos',String(p));mSum();}
-document.querySelectorAll('#sc-pos button').forEach(b=>b.onclick=()=>posSet(b.dataset.p));
+ startSweep(cd.mac,true,what!=='both',what==='all',cd.channel===3?{lo_hz:15,hi_hz:300}:{},String(pos||1));}
 /* The ? of a panel shows or hides its long help. */
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.qh');if(!b)return;const p=b.closest('[data-help]');if(!p)return;
  const open=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',open?'true':'false');
  p.querySelectorAll('.help.more').forEach(h=>{if(h.closest('[data-help]')===p)h.hidden=!open;});});
-/* The Setup: one line when it is folded. */
-function suOpen(o){$id('su-more').hidden=!o;const b=$id('su-tog');b.setAttribute('aria-expanded',o?'true':'false');b.innerHTML=o?'Settings &#9652;':'Settings &#9662;';lsSet('roomeq.setup',o?'1':'0');}
-$id('su-tog').onclick=()=>suOpen($id('su-more').hidden);
-suOpen(lsGet('roomeq.setup')!=='0');
+/* The settings, folded under Levels and delays: open or not as left. */
+$id('su-more').open=lsGet('roomeq.setup')==='1';
+$id('su-more').addEventListener('toggle',()=>lsSet('roomeq.setup',$id('su-more').open?'1':'0'));
 function suSum(){const m=$id('mic'),e=$id('su-sum');if(!e)return;
- e.innerHTML='<b>'+esc((m.options[m.selectedIndex]||{}).text||'')+'</b> &middot; '+esc(micTxt)+(testLevel!==null?' &middot; Test level '+testLevel.toFixed(1)+' dBFS peak':'')+' &middot; measurements '+esc(storeTxt());}
-/* ---- Check levels, the speaker's limit, Export for REW (a card's More) ---- */
-let caps={},lvWanted=false,lastIR=null,testLevel=null,lvlTouched=false;
-/* The loudest RMS a sweep may ask for: 3 dB under the Test level (a
- * speaker's limit lowers it for that speaker: saLevel). */
-function lvlMax(){return testLevel!==null?testLevel-3:-3;}
+ e.textContent=((m.options[m.selectedIndex]||{}).text||'')+' · '+micTxt+' · graphs, sweep · measurements '+storeTxt();}
+/* ---- Each speaker's level, and its pink noise (the card) ----
+ * As REW: one level for a speaker's measurements, its RMS; kept on the
+ * Streamer, never exceeded by its sweeps or its noise. Pink noise plays 3 s
+ * of it with the EQ off, and shows what the microphone heard. */
+let caps={},lvWanted=false,lastIR=null,testLevel=null;
+/* Until set, the level for all speakers (the Streamer says so in caps). */
+const saLevelOf=mac=>caps[mac]!==undefined?caps[mac]:testLevel!==null?testLevel-12:-30;
 async function checkLevels(cd){if(busy||!cd.on)return;
- if(stream&&!confirm('The Apple TV is connected to the Streamer. Check levels disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return;
+ if(stream&&!confirm('The Apple TV is connected to the Streamer. The pink noise disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return;
  msgTo=cd.mac;
- try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'levels',mac:cd.mac,level_db:saLevel(cd.mac)})});
+ try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'levels',mac:cd.mac,level_db:saLevelOf(cd.mac)})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return;}
-  lvWanted=true;busy=true;measuring=cd.mac;buttons();setMsg('Check levels…');cd.el.querySelector('[data-r=lvres]').textContent='';
+  lvWanted=true;busy=true;measuring=cd.mac;buttons();setMsg('Pink noise…');cd.el.querySelector('[data-r=lvres]').textContent='';
  }catch(e){setMsg('Error','err');return;}
  setTimeout(poll,500);}
 /* As REW shows it: the microphone's RMS against -30..-12 dBFS, the headroom
  * to full scale (red under 6 dB) and the room noise below it. */
 function showLevels(l){if(!l)return;const cd=cards[l.mac],el=cd&&cd.el&&cd.el.querySelector('[data-r=lvres]');if(!el)return;
- const head=-l.peak_dbfs,snr=l.rms_dbfs-l.noise_dbfs,mic=$id('mic').value;
+ const head=-l.peak_dbfs,snr=l.rms_dbfs-l.noise_dbfs,mic=$id('mic').value==='inmp441'&&micKind==='inmp441'?'inmp441':'';
  const range=l.rms_dbfs<-30?'below −30: raise the level (or move the microphone closer)':l.rms_dbfs>-12?'above −12: lower the level':'within −30…−12, as REW asks';
  const col=v=>"<b style='color:"+v+"'>";
- el.innerHTML='Check levels at '+l.level_rms_db.toFixed(1)+' dBFS RMS'+(l.estimated?' (estimated from '+l.played_rms_db.toFixed(1)+' dBFS RMS)':'')+': microphone '+col(l.rms_dbfs<-30||l.rms_dbfs>-12?'#f7c46c':'#7ee2a0')+l.rms_dbfs.toFixed(1)+' dBFS RMS</b> ('+range+'), headroom '+
+ el.innerHTML='Pink noise at '+l.level_rms_db.toFixed(1)+' dBFS RMS'+(l.estimated?' (estimated from '+l.played_rms_db.toFixed(1)+' dBFS RMS)':'')+': microphone '+col(l.rms_dbfs<-30||l.rms_dbfs>-12?'#f7c46c':'#7ee2a0')+l.rms_dbfs.toFixed(1)+' dBFS RMS</b> ('+range+'), headroom '+
   col(head<6?'#ff8a80':'#7ee2a0')+head.toFixed(1)+' dB</b>'+(l.clipped?' — clipped':'')+', '+snr.toFixed(0)+' dB above the room noise'+(mic==='inmp441'?', about '+Math.round(l.rms_dbfs+120)+' dB SPL (REW: about 75)':'')+'.';}
-function capShow(cd){const e=cd&&cd.el&&cd.el.querySelector('[data-r=cap]');if(e&&caps[cd.mac]!==undefined&&document.activeElement!==e)e.value=caps[cd.mac];}
-function showCap(){Object.values(cards).forEach(capShow);const l=$id('m-lvl'),m=lvlMax();l.max=m;
- /* The default: the loudest allowed (3 dB under the Test level). */
- if(!lvlTouched&&document.activeElement!==l)l.value=m;else if(+l.value>m)l.value=m;}
-async function setCap(cd){const v=+cd.el.querySelector('[data-r=cap]').value;if(!cd.on||!isFinite(v))return;
+function capShow(cd){const e=cd&&cd.el&&cd.el.querySelector('[data-r=lvv]');if(e)e.textContent=saLevelOf(cd.mac).toFixed(1)+' dBFS RMS';}
+function showCap(){Object.values(cards).forEach(capShow);}
+/* - and +: a dB at a time, -40 to -3 dBFS RMS, kept at once. */
+async function capBy(cd,d){if(!cd.on)return;const v=Math.max(-40,Math.min(-3,Math.round(saLevelOf(cd.mac)+d)));
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cap',mac:cd.mac,cap_db:v})});
-  const d=await r.json();if(!d.success){cdMsg(cd,d.error||'Error','err');return;}caps[cd.mac]=v;showCap();cdMsg(cd,'The limit of this speaker is now '+v.toFixed(1)+' dBFS RMS.','ok');
+  const x=await r.json();if(!x.success){cdMsg(cd,x.error||'Error','err');return;}caps[cd.mac]=v;capShow(cd);mSum();
  }catch(e){cdMsg(cd,'Error','err');}}
-$id('m-lvl').onchange=()=>{lvlTouched=true;const e=$id('m-lvl'),m=lvlMax();if(+e.value>m){e.value=m;msgTo=null;setMsg('Not louder than the Test level ('+m.toFixed(1)+' dBFS RMS).','err');}};
-$id('m-testset').onclick=async()=>{const v=+$id('m-test').value;msgTo=null;
- if(!isFinite(v)||v<-40||v>-6){setMsg('Test level -40 to -6 dBFS peak','err');return;}
- if(testLevel!==null&&v>testLevel&&!confirm('Test signals '+(v-testLevel).toFixed(1)+' dB louder for all speakers ('+testLevel.toFixed(1)+' to '+v.toFixed(1)+' dBFS peak)?'))return;
+/* The level of Calibrate and Test, for all speakers: the scale at the top,
+ * kept on the Streamer when it is let go. Shown as the pink noise's RMS, as
+ * a card's level; the Streamer keeps its peak (the Test level), 12 dB
+ * higher, where the chirps' peaks go. */
+let lvDrag=false;
+const lvTxt=v=>(+v).toFixed(0)+' dBFS RMS';
+function lvShow(){const t=$id('m-test'),v=$id('m-test-v');if(testLevel===null)return;if(!lvDrag)t.value=testLevel-12;v.textContent=lvTxt(t.value);}
+$id('m-test').addEventListener('input',()=>{lvDrag=true;$id('m-test-v').textContent=lvTxt($id('m-test').value);});
+$id('m-test').addEventListener('change',async()=>{const v=+$id('m-test').value+12;lvDrag=false;
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'test_level',level_db:v})});
-  const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return;}testLevel=v;showCap();suSum();setMsg('Test level '+v.toFixed(1)+' dBFS peak, for all speakers.','ok');
- }catch(e){setMsg('Error','err');}};
+  const d=await r.json();if(!d.success){lMsg(d.error||'Error','err');lvShow();return;}testLevel=v;lvShow();lMsg('');poll();
+ }catch(e){lMsg('Error','err');lvShow();}});
 /* REW imports an impulse response as a WAV file: 32-bit float, mono, from
  * 50 ms before the direct sound, 1 s long, scaled to the level played. */
 function exportIR(cd){if(!lastIR||lastIR.mac!==cd.mac)return;
@@ -986,9 +1001,17 @@ function exportIR(cd){if(!lastIR||lastIR.mac!==cd.mac)return;
 function delMeas(cd,key){const m=meas.find(x=>x.mac===cd.mac&&x.key===key);if(!m)return;
  meas=meas.filter(x=>x!==m);cd.gone.add(key);if(m.raw&&cd.st)setSt(cd,'');
  cd.dirty=true;cardGone(cd);}
-function delCard(cd){
- if(!confirm('Delete every measurement of '+roleOf(cd)+' ('+cd.name+') kept '+(store.available?'on the Streamer':'in this browser')+'? Its correction and check go with them; the EQ on the speaker stays.'))return;
- meas.filter(m=>m.mac===cd.mac).forEach(m=>cd.gone.add(m.key));meas=meas.filter(m=>m.mac!==cd.mac);cardReset(cd);cardGone(cd);}
+async function delCard(cd){
+ if(!confirm('Delete '+roleOf(cd)+' ('+cd.name+'): every measurement, its correction, and the Room EQ filters saved on the speaker? Its own high- and low-pass bands, crossover, delays and polarity stay.'))return;
+ /* The speaker's EQ without the correction: only its own high- and
+  * low-pass bands, its outputs at 0 dB, saved. */
+ if(cd.on){msgTo=cd.mac;cdMsg(cd,'Removing its Room EQ filters…');
+  try{const e=await speakerEq(cd.mac,'get'),own=l=>(l||[]).filter(f=>f.enabled&&(f.type==='HP'||f.type==='LP'));
+   const body={enabled:true,channel_mode:e.channel_mode||'stereo',left_preamp_db:0,right_preamp_db:0,left_filters:own(e.left_filters),right_filters:own(e.right_filters)};
+   await speakerEq(cd.mac,'both',body);cd.eq=Object.assign(e,body);eqAllShow();setTimeout(loadSpeakers,800);
+  }catch(x){cdMsg(cd,'Not deleted: its EQ could not be changed ('+x.message+').','err');return;}}
+ meas.filter(m=>m.mac===cd.mac).forEach(m=>cd.gone.add(m.key));meas=meas.filter(m=>m.mac!==cd.mac);cardReset(cd);cardGone(cd);
+ cdMsg(cd,cd.on?'Deleted: its measurements, its correction and its Room EQ filters.':'Deleted. It is not connected: the EQ on the speaker stays.','ok');}
 /* After a deletion: the card kept again, or taken off when it has nothing. */
 function cardGone(cd){
  if(meas.some(m=>m.mac===cd.mac))cardWrite(cd);
@@ -1190,9 +1213,8 @@ function saFor(){
  else t='Subwoofer '+sub.name+' · crossover '+(sub.lowpass_hz?sub.lowpass_hz+' Hz LR4':'Off (where the curves cross)')+' · '+fr.map(s=>TITLE[s.channel]).join(' and ')+(fr.some(s=>s.highpass_hz)?' with the high-pass':' full range')+' · microphone at position 1, the seat'+(saAlignMs!==null?' · aligned: Calibrate keeps its timing to the fronts':'');
  el.textContent=t;go.style.display=sub&&fr.length?'':'none';go.disabled=busy||!(sub&&fr.length)||!!(sa&&sa.run);
 }
-/* The loudest a sweep of this speaker may be: the level set, 3 dB under the
- * Test level, and not above the speaker's limit. */
-function saLevel(mac){let m=+document.getElementById('m-lvl').value;if(testLevel!==null)m=Math.min(m,testLevel-3);if(caps[mac]!==undefined)m=Math.min(m,caps[mac]);return m;}
+/* A speaker's sweep level: its measurement level, set on its card. */
+function saLevel(mac){return saLevelOf(mac);}
 async function saNext(first){
  if(!sa||!sa.run)return;const mac=sa.order[sa.i],s=speakers.find(x=>x.mac===mac),sub=isSub(mac);
  saMsg('Measuring '+(s?TITLE[s.channel]||s.name:mac)+' ('+(sa.i+1)+' of '+sa.order.length+')…');
@@ -1408,7 +1430,7 @@ async function saCompute(){
  const sub=cfg[subMac],dS=(sub.delay_ms||0)/1000,others=list.filter(s=>s.mac!==subMac);
  const maxO=Math.max(0,...others.map(s=>(s.delay_ms||0)/1000));
  A.cur=saLoss(A,0,1);
- if(!A.arr&&!A.wave){saMsg('The sound of the subwoofer or a front does not stand clear of the room noise in this measurement: raise the sweep level (Setup, Advanced) and measure again.','err');return;}
+ if(!A.arr&&!A.wave){saMsg('The sound of the subwoofer or a front does not stand clear of the room noise in this measurement: raise their level (on their cards) and measure again.','err');return;}
  A.best=saPropose(A,dS,maxO);A.limit=A.best.limit;A.bestL=saLoss(A,A.best.d,A.best.pol);
  let nS=Math.round((dS+A.best.d)*1e5)/1e5,shift=0;if(nS<0){shift=-nS;nS=0;}
  const fronts=sa.order.filter(m=>m!==subMac),meanF=fronts.reduce((a,m)=>a+(cfg[m].delay_ms||0)/1000+shift,0)/fronts.length;
@@ -1592,12 +1614,12 @@ async function saTogShow(){
  h+="<p class='help'>The calculated sum uses each speaker's Delay and Level as they are now, so after <b>Apply timing</b> it shows the proposal as applied. "+tg.snr.toFixed(0)+" dB above the room noise.</p>";
  document.getElementById('s-tlist').innerHTML=h;}
 /* ==== What the settings come to, at a glance ==== */
-/* The sweep as it will play, from the Setup's Advanced. */
+/* The sweep as it will play, from the settings' Sweep. */
 function mSum(){const el=$id('m-sum');if(!el)return;
  const len=$id('m-len'),mic=$id('mic'),rep=+$id('m-rep').value;
- el.textContent='EQ off · '+(len.options[len.selectedIndex]||{}).text+' sweep at '+(+$id('m-lvl').value).toFixed(1)+' dBFS RMS (or the speaker\'s limit)'+(rep>1?' · '+rep+' repetitions':'')+
-  ' · '+fmtF(+$id('m-lo').value)+'–'+fmtF(+$id('m-hi').value)+' Hz · '+(mic.options[mic.selectedIndex]||{}).text+' · position '+$id('pos').value;suSum();}
-['m-len','m-lvl','m-rep','m-lo','m-hi','mic'].forEach(id=>$id(id).addEventListener('change',mSum));
+ el.textContent='EQ off · '+(len.options[len.selectedIndex]||{}).text+' sweep at each speaker\'s level'+(rep>1?' · '+rep+' repetitions':'')+
+  ' · '+fmtF(+$id('m-lo').value)+'–'+fmtF(+$id('m-hi').value)+' Hz · '+(mic.options[mic.selectedIndex]||{}).text;suSum();}
+['m-len','m-rep','m-lo','m-hi','mic'].forEach(id=>$id(id).addEventListener('change',mSum));
 /* Target and filters of the card it is docked in: the target and the limits. */
 function cSum(){const v=id=>$id(id),t=v('c-ttype'),tl=v('c-tilt'),lr=v('c-bass');
  /* The subwoofer's target is a straight line: its type, cutoff and room
@@ -1623,7 +1645,7 @@ function restoreSoon(cd){
     if(since){cd.since=since;cd.check={since,biamp:cd.cur.biamp,stage:'done'};showCheck(cd,true);}}}
   finally{cd.quiet=false;}});}
 
-/* ==== Step 2: levels and delays, as Calibrate measures them ==== */
+/* ==== Levels and delays, as Calibrate measures them (at the top) ==== */
 var lRun=false,lHtml='';
 function lMsg(t,c){const m=$id('l-msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'');}
 const SHORT_ROLE=c=>SHORT[c]!==undefined?SHORT[c]:'?';
@@ -1631,6 +1653,8 @@ const roleSort=(a,b)=>{const o=c=>{const i=ORDER.indexOf(c);return i<0?99:i;};re
 /* With a Calibrate result: its proposal, to apply or discard. Without one:
  * what each speaker has now, with - and + for its Level and Delay (as on
  * its tile) and a test tone. */
+/* A speaker in the table: its role, and its name under it, small. */
+const lName=(o,more)=>"<b>"+esc(TITLE[o.channel]||'Speaker')+"</b><div class='lvl-hint' style='margin:0'>"+esc(o.name)+(more?' &middot; '+more:'')+"</div>";
 function lRender(c){
  const has=!!(c&&!c.mic_test&&!c.sweep_run&&!c.levels&&Array.isArray(c.speakers)&&c.speakers.length>0&&(c.state==='done'||c.state==='busy'));
  $id('l-act').style.display=has&&c.state==='done'?'':'none';
@@ -1638,15 +1662,16 @@ function lRender(c){
  if(has)h=c.speakers.map((o,i)=>{const wait=c.state==='busy'&&i+1>=c.step&&!o.measured,cell=v=>wait?(i+1===c.step?'…':'—'):v;
   const pmD=o.spread_ms!==undefined?" <span class='lvl-hint' style='display:inline'>±"+Math.round(o.spread_ms*34.3/2)+" cm</span>":'';
   const pmL=o.level_spread_db!==undefined&&o.trim_db!==undefined?" <span class='lvl-hint' style='display:inline'>±"+(o.level_spread_db/2).toFixed(1)+"</span>":'';
-  return "<tr><td><b>"+esc(SHORT_ROLE(o.channel))+"</b></td><td>"+esc((TITLE[o.channel]||'Speaker')+' · '+o.name)+"</td><td>"+cell(o.distance_m!==undefined?o.distance_m.toFixed(2)+' m'+pmD:'—')+"</td><td>"+cell(fmt(o.delay_ms,o.channel===3?2:1,'ms'))+"</td><td>"+cell(o.trim_db!==undefined?fmt(o.trim_db,1,'dB')+pmL:'—')+"</td><td></td></tr>"+
-   (o.note&&!wait?"<tr><td></td><td class='note' colspan='5'>"+esc(o.note)+"</td></tr>":'')+
-   (o.inverted&&!wait?"<tr><td></td><td class='note' colspan='5'>The chirp came back inverted: either + and − are swapped, or the speaker is a 2-way design with its tweeter wired so. If voices sound thin from it, try swapping.</td></tr>":'');}).join('');
+  return "<tr><td>"+lName(o)+"</td><td>"+cell(o.distance_m!==undefined?o.distance_m.toFixed(2)+' m'+pmD:'—')+"</td><td>"+cell(fmt(o.delay_ms,o.channel===3?2:1,'ms'))+"</td><td>"+cell(o.trim_db!==undefined?fmt(o.trim_db,1,'dB')+pmL:'—')+"</td></tr>"+
+   (o.note&&!wait?"<tr><td class='note' colspan='4'>"+esc(o.note)+"</td></tr>":'')+
+   (o.inverted&&!wait?"<tr><td class='note' colspan='4'>The chirp came back inverted: either + and − are swapped, or the speaker is a 2-way design with its tweeter wired so. If voices sound thin from it, try swapping.</td></tr>":'');}).join('');
  else{const dis=busy?' disabled':'',pm=(s,k,d,lab)=>"<button class='btn sec' type='button' data-pm='"+k+"' data-d='"+d+"' data-mac='"+esc(s.mac)+"' aria-label='"+lab+"'"+dis+">"+(d<0?'&minus;':'+')+"</button>";
-  h=speakers.slice().sort(roleSort).map(s=>"<tr><td><b>"+esc(SHORT_ROLE(s.channel))+"</b></td><td>"+esc((TITLE[s.channel]||'Speaker')+' · '+s.name)+"</td><td>"+(s.distance_m!==undefined?s.distance_m.toFixed(2)+' m':'—')+"</td>"+
+  h=speakers.slice().sort(roleSort).map(s=>"<tr><td>"+lName(s,s.distance_m!==undefined?s.distance_m.toFixed(2)+' m':'distance —')+"<br><button class='btn sec ltest' type='button' data-tone='"+esc(s.mac)+"'"+dis+">&#9654; Test</button></td>"+
    "<td><span class='pmrow'>"+pm(s,'delay',-0.1,'Delay 0.1 ms less')+"<span>"+(s.delay_ms||0).toFixed(2)+" ms</span>"+pm(s,'delay',0.1,'Delay 0.1 ms more')+"</span></td>"+
-   "<td><span class='pmrow'>"+pm(s,'trim',-0.5,'Level 0.5 dB down')+"<span>"+fmt(s.trim_db||0,1,'dB')+"</span>"+pm(s,'trim',0.5,'Level 0.5 dB up')+"</span></td>"+
-   "<td><button class='btn sec' type='button' data-tone='"+esc(s.mac)+"'"+dis+">&#9654; Test</button></td></tr>"+
-   (s.eq_after_cal?"<tr><td></td><td class='note' colspan='5'>Its EQ changed after the last calibration: Calibrate again.</td></tr>":'')).join('')||"<tr><td colspan='6'>No speaker connected.</td></tr>";}
+   "<td><span class='pmrow'>"+pm(s,'trim',-0.5,'Level 0.5 dB down')+"<span>"+fmt(s.trim_db||0,1,'dB')+"</span>"+pm(s,'trim',0.5,'Level 0.5 dB up')+"</span></td></tr>"+
+   (s.eq_after_cal?"<tr><td class='note' colspan='3'>Its EQ changed after the last calibration: Calibrate again.</td></tr>":'')).join('')||"<tr><td colspan='3'>No speaker connected.</td></tr>";}
+ const hd=has?"<tr><th>Speaker</th><th>Distance</th><th>Delay</th><th>Level</th></tr>":"<tr><th>Speaker</th><th>Delay</th><th>Level</th></tr>";
+ if($id('l-head').innerHTML!==hd)$id('l-head').innerHTML=hd;
  if(h!==lHtml){lHtml=h;$id('l-rows').innerHTML=h;}
  $id('l-last').textContent=calT?'Last calibration: '+whenTxt(calT):'Not calibrated from here yet.';
  const after=speakers.filter(s=>s.eq_after_cal).sort(roleSort),w=$id('l-warn');
@@ -1672,7 +1697,7 @@ $id('l-rows').addEventListener('click',async ev=>{const b=ev.target.closest('but
  if(b.dataset.tone){toneGo(b.dataset.tone);return;}
  const s=speakers.find(x=>x.mac===b.dataset.mac);if(!s||!b.dataset.pm)return;const d=+b.dataset.d;let body;
  if(b.dataset.pm==='delay'){const v=Math.round(Math.max(0,Math.min(50,(s.delay_ms||0)+d))*100)/100;
-  if(s.channel===3&&saAlignMs!==null&&!confirm('A delay set by hand ends the subwoofer\'s alignment to the fronts (Step 3): Calibrate then sets its delay by distance. Continue?'))return;
+  if(s.channel===3&&saAlignMs!==null&&!confirm('A delay set by hand ends the subwoofer\'s alignment to the fronts: Calibrate then sets its delay by distance. Continue?'))return;
   body={mac:s.mac,delay_ms:v};}
  else body={mac:s.mac,trim_db:Math.max(-30,Math.min(0,Math.round(((s.trim_db||0)+d)*2)/2))};
  try{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
@@ -1688,10 +1713,10 @@ async function toneGo(mac){if(busy)return;
  }catch(e){lMsg('Error','err');return;}
  setTimeout(poll,500);}
 
-/* ==== Step 3: shown with a subwoofer and a front speaker ==== */
+/* ==== The subwoofer with the fronts: shown with both ==== */
 function step3Show(){const {sub,fr}=saWho(),run=!!(sa&&(sa.run||sa.res));$id('step3').hidden=!(sub&&fr.length)&&!run;
  const w=speakers.some(s=>s.eq_after_cal),e=$id('s-last');e.classList.toggle('warn',w);
- e.textContent='Do this last: after the EQ and Step 2.'+(w?' Step 2 is out of date: an EQ changed after the last calibration.':'');}
+ e.textContent='Do this last: after the EQ and Calibrate.'+(w?' Calibrate is out of date: an EQ changed after the last calibration.':'');}
 
 /* ==== Room EQ on or off: every speaker's EQ, applied, not saved ==== */
 let eqBusy=false;
@@ -2067,7 +2092,7 @@ function showCorrection(cd){
  const fk=f=>(f.t||'PK')+'|'+f.f+'|'+f.g+'|'+f.q,fF=f=>f>=1000?(f/1000).toFixed(2)+' kHz':f.toFixed(1)+' Hz';
  let h="<div class='cnote'>Calculated from "+c.n+" measurement"+(c.n>1?'s':'')+", position"+(c.pos.length>1?'s ':' ')+c.pos.join(', ')+" &middot; "+timeOf(c.t)+"</div>"+
   "<div class='quiet"+(c.quiet<-0.05?' down':'')+"'>With this correction the speaker plays <b>"+dq(c.quiet)+"</b> than before it ("+band+", as Calibrate measures level)."+
-  (Math.abs(c.quiet)>=0.5?" Run <b>Calibrate</b> in Step 2 afterwards, so it matches the others again.":'')+"</div>"+c.ways.map(w=>{
+  (Math.abs(c.quiet)>=0.5?" Run <b>Calibrate</b> (Levels and delays, at the top) afterwards, so it matches the others again.":'')+"</div>"+c.ways.map(w=>{
   const r=w.range[1]>w.range[0]*1.2?'corrects '+Math.round(w.range[0])+'–'+(w.range[1]>=1000?(w.range[1]/1000).toFixed(1)+' kHz':Math.round(w.range[1])+' Hz'):'nothing in range to correct';
   const lk=new Set((cd.locks[w.role]||[]).map(fk)),role=esc(w.role);
   const dev=w.dev?" &middot; expected <b>&plusmn;"+w.dev.rms.toFixed(1)+" dB</b> from the target (at most "+w.dev.max.toFixed(1)+")":'';
@@ -2093,14 +2118,17 @@ async function applyCorrection(cd,action){
  if(action!=='both'){setSt(cd,'applied');return;}
  /* Saved: the card is kept with it (on the Streamer), and the EQ saved. */
  cd.applied={t:Date.now(),left_preamp_db:body.left_preamp_db,right_preamp_db:body.right_preamp_db,left_filters:body.left_filters,right_filters:body.right_filters};
- setSt(cd,'saved',true);cardWrite(cd);setTimeout(loadSpeakers,800);
- if(!confirm('Saved. Measure this speaker now with its new EQ, to compare it with before? Keep the microphone at position '+$id('pos').value+'.'))return;
- startCheck(cd);}
-async function startCheck(cd){const c=cd.cur;if(!c||busy||!cd.on)return;msgTo=cd.mac;
+ setSt(cd,'saved',true);cardWrite(cd);setTimeout(loadSpeakers,800);}
+/* Measure with EQ: the speaker as it plays, at the position it was last
+ * measured at. With a correction applied or saved it is that correction's
+ * check, drawn against what was expected. */
+async function startCheck(cd){if(busy||!cd.on)return;msgTo=cd.mac;
  if(cd.eq&&cd.eq.enabled===false){cdMsg(cd,'Its EQ is off (Room EQ at the top): turn it on first.','err');return;}
- cd.check={since:Date.now(),biamp:c.biamp,stage:'ways',wait:true};
- if(!await startSweep(cd.mac,false,c.biamp,c.biamp)){cd.check=null;return;}
- cdMsg(cd,'Measuring with the new EQ…');}
+ const c=cd.cur,last=meas.filter(m=>m.mac===cd.mac&&m.raw).reduce((a,m)=>!a||m.t>a.t?m:a,null),pos=last?String(last.pos):'1';
+ const bi=isBi(cd)&&!(c&&c.whole),isCheck=!!c&&(cd.st==='saved'||cd.st==='applied');
+ if(isCheck)cd.check={since:Date.now(),biamp:c.biamp,stage:'ways',wait:true};
+ if(!await startSweep(cd.mac,false,bi,bi,cd.channel===3?{lo_hz:15,hi_hz:300}:{},pos)){if(isCheck)cd.check=null;return;}
+ cdMsg(cd,'Measuring with its EQ at position '+pos+'…');}
 /* Locked filters per driver (REW's filter tick): Calculate keeps them and
  * fits the rest around them. Kept with the card. */
 const sameF=f=>x=>(x.t||'')===(f.t||'')&&x.f===f.f&&x.g===f.g&&x.q===f.q;
@@ -2111,7 +2139,8 @@ $id('cards').addEventListener('click',ev=>{
  const b=ev.target.closest('button');if(!b||b.disabled)return;const el=b.closest('.card'),cd=el&&cards[el.dataset.mac];if(!cd)return;
  if(b.dataset.tab){cd.tab=b.dataset.tab;cd.dirty=true;updateCard(cd);alignRender(cd);drawCard(cd);return;}
  if(b.dataset.del){delMeas(cd,b.dataset.del);return;}
- const act={measure:cMeasure,calc:x=>calculate(x),apply:x=>applyCorrection(x,'apply'),save:x=>applyCorrection(x,'both'),check:startCheck,lv:checkLevels,exp:exportIR,cap:setCap,del:delCard,
+ const act={measure:x=>cMeasure(x,+b.dataset.pos),calc:x=>calculate(x),apply:x=>applyCorrection(x,'apply'),save:x=>applyCorrection(x,'both'),check:startCheck,
+  noise:checkLevels,lvdn:x=>capBy(x,-1),lvup:x=>capBy(x,1),exp:exportIR,del:delCard,
   'al-go':alignGo,'al-apply':x=>applyAlign(x,'apply'),'al-save':x=>applyAlign(x,'both'),'al-both':alignBothGo}[b.dataset.a];
  if(act)act(cd);});
 $id('cards').addEventListener('change',ev=>{
@@ -2181,7 +2210,6 @@ $id('st-move').onclick=()=>queue(async()=>{
  else setMsg('Not every speaker could be moved: this browser keeps its measurements. Try again.','err');
  renderCards();});
 async function init(){
- {const p=lsGet('roomeq.pos');if(p&&/^[1-5]$/.test(p))posSet(p);}
  varyUi();cSum();mSum();
  await loadSpeakers();
  poll();

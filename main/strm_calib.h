@@ -133,7 +133,6 @@ typedef struct {
 } strm_cal_sweep_opts_t;
 #define STRM_CAL_LEVEL_MIN_DB10 (-400)
 #define STRM_CAL_LEVEL_MAX_DB10 (-30)  /* REW: -3 dBFS RMS at most */
-#define STRM_CAL_CAP_DEFAULT_DB10 (-120) /* REW's default level: never louder */
 #define STRM_CAL_LEVEL_DEFAULT_DB10 (-180) /* 6 dB below it: quieter to start */
 #define STRM_CAL_REPEATS_MAX 4U
 /* The loudest RMS level the pink noise of Check levels is played at: its
@@ -154,25 +153,26 @@ esp_err_t strm_calib_sweep_start(const uint8_t mac[6], bool raw, bool per_way,
  * ESP_ERR_NOT_SUPPORTED without the player. */
 esp_err_t strm_calib_together_start(const strm_cal_sweep_opts_t *opts);
 /* Check levels: 3 s of pink noise from the speaker at level_db10 (RMS, not
- * above its cap), what the microphone hears in status.levels. */
+ * above its level for Room EQ), what the microphone hears in status.levels. */
 esp_err_t strm_calib_levels_start(const uint8_t mac[6], int16_t level_db10);
-/* The Test level, for all speakers (docs/calibration.md): the
- * loudest peak, in tenths of a dBFS, that any test signal the Streamer plays
- * may reach: the Calibrate chirps, the Room EQ sweep (its RMS then 3 dB
- * lower), Check levels (its noise's peaks) and the check after EQ. Kept in
- * the Streamer's NVS. Relative to each speaker's full scale, so a speaker's
- * own level (a TAS5805M's level setting) scales the tests too. */
+/* The Test level, for all speakers (docs/calibration.md, Levels and delays):
+ * the peak, in tenths of a dBFS, Calibrate's chirps play at (fixed, never
+ * raised by the run) and the test tone's noise peaks reach. Kept in the
+ * Streamer's NVS. Relative to each speaker's full scale, so a speaker's own
+ * level (a TAS5805M's level setting) scales them too. */
 #define STRM_CAL_TEST_MIN_DB10 (-400)
 #define STRM_CAL_TEST_MAX_DB10 (-60)
 #define STRM_CAL_TEST_DEFAULT_DB10 (-180)
 int16_t strm_calib_test_get(void);
 esp_err_t strm_calib_test_set(int16_t db10);
-/* A sine sweep's peak is 3 dB above its RMS: the loudest RMS level a sweep
- * or Check levels may ask for under the Test level. */
-#define STRM_CAL_TEST_RMS_DB10(t) ((int16_t)((t) - 30))
-/* The most a speaker may play for Room EQ (RMS, tenths of a dB), kept in
- * the Streamer's NVS; STRM_CAL_CAP_DEFAULT_DB10 until set. The level used is
- * the lower of this and the Test level. */
+/* The pink noise's RMS whose peaks (4x RMS, +12 dB) reach the Test level t:
+ * the level for all speakers as the page shows it, in the same terms as a
+ * speaker's own level. */
+#define STRM_CAL_TEST_NOISE_DB10(t) ((int16_t)((t) - 120))
+/* A speaker's own level for Room EQ (RMS, tenths of a dB), set on its card
+ * and kept in the Streamer's NVS; until set, the level for all speakers
+ * (STRM_CAL_TEST_NOISE_DB10 of the Test level). Its sweeps and Check levels
+ * play at it, never louder. */
 int16_t strm_calib_cap_get(const uint8_t mac[6]);
 esp_err_t strm_calib_cap_set(const uint8_t mac[6], int16_t cap_db10);
 /* The sweep recording with that id while no run is under way: the

@@ -514,6 +514,15 @@ static esp_err_t calibration_get_handler(httpd_req_t *req) {
   cJSON *r = cJSON_CreateObject();
   cJSON_AddBoolToObject(r, "success", true);
   cJSON_AddBoolToObject(r, "mic_built", st.mic_built);
+  /* Which microphone it was built with (menuconfig follows the board):
+   * the page names it, and estimates dB SPL only for the INMP441. */
+#if defined(CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM) && CONFIG_AIRPLAY_SURROUND_CAL_MIC_PDM
+  cJSON_AddStringToObject(r, "mic", "pdm");
+#elif defined(CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311) && CONFIG_AIRPLAY_SURROUND_CAL_MIC_ES8311
+  cJSON_AddStringToObject(r, "mic", "es8311");
+#elif defined(CONFIG_AIRPLAY_SURROUND_CAL_MIC_INMP441) && CONFIG_AIRPLAY_SURROUND_CAL_MIC_INMP441
+  cJSON_AddStringToObject(r, "mic", "inmp441");
+#endif
   cJSON_AddStringToObject(r, "state", cal_state_name(st.state));
   cJSON_AddBoolToObject(r, "mic_test", st.mic_test);
   cJSON_AddStringToObject(r, "message", st.message);
@@ -637,10 +646,9 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       error = "mac: the speaker's MAC";
     } else {
       /* As REW: length, range, RMS level and repeats; its defaults. */
-      /* The level when none is given: 3 dB under the Test level (RMS), or
-       * the speaker's limit when that is lower. */
-      int16_t dflt = STRM_CAL_TEST_RMS_DB10(strm_calib_test_get());
-      if (!together && dflt > strm_calib_cap_get(mac)) dflt = strm_calib_cap_get(mac);
+      /* The level when none is given: the speaker's own for Room EQ. */
+      const int16_t dflt = together ? STRM_CAL_TEST_NOISE_DB10(strm_calib_test_get())
+                                    : strm_calib_cap_get(mac);
       strm_cal_sweep_opts_t o = {.sweep_ms = 5461, .lo_hz = 20, .hi_hz = 20000,
                                .level_db10 = dflt, .repeats = 1};
       /* Absent = REW's default; present = a number in its type's range, or
@@ -663,7 +671,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       if (e == ESP_ERR_NOT_SUPPORTED) error = together ? "built without the calibration microphone or the player" : "built without the calibration microphone";
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
       else if (e == ESP_ERR_NOT_FOUND) error = together ? "a front speaker and the subwoofer must be connected" : "the speaker is not connected";
-      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit, or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
+      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the speaker's level (on its card), or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
       else if (e == ESP_ERR_INVALID_ARG) error = "length 1-12 s, range 10 Hz - 20 kHz (an octave at least), level -40 to -3 dBFS RMS, repeats 1-4 (3 per driver at most)";
     }
   } else if (strcmp(action, "levels") == 0) {
@@ -679,7 +687,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       if (e == ESP_ERR_NOT_SUPPORTED) error = "built without the calibration microphone";
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
       else if (e == ESP_ERR_NOT_FOUND) error = "the speaker is not connected";
-      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the Test level (RMS 3 dB under it) or the speaker's limit";
+      else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the speaker's level (on its card)";
       else if (e == ESP_ERR_INVALID_ARG) error = "level -40 to -3 dBFS RMS";
     }
   } else if (strcmp(action, "tone") == 0) {
@@ -710,7 +718,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
     } else {
       e = web_json_int(cp, 10.0, INT16_MIN, INT16_MAX, &n)
               ? strm_calib_cap_set(mac, (int16_t)n) : ESP_ERR_INVALID_ARG;
-      if (e == ESP_ERR_INVALID_ARG) error = "limit -40 to -3 dBFS RMS";
+      if (e == ESP_ERR_INVALID_ARG) error = "level -40 to -3 dBFS RMS";
     }
   } else if (strcmp(action, "test_level") == 0) {
     const cJSON *lv = cJSON_GetObjectItem(j, "level_db");

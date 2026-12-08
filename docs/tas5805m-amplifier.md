@@ -176,7 +176,8 @@ into the impedance, not what the board can deliver.
   now louder or quieter than when it was measured.
 - The Streamer's test signals (Calibrate, Room EQ) are relative to each
   speaker's full scale, so a speaker turned down also tests quieter: at
-  50 % about 6 dB. The Streamer's **Test level** caps how loud they get
+  50 % about 6 dB. The level for all speakers (Calibrate) and each
+  speaker's measurement level (Room EQ) set how loud they get
   ([Room calibration](calibration.md#room-calibration)).
 
 ## BTL and PBTL

@@ -48,9 +48,9 @@ the biggest first:
 | | As built |
 |---|---|
 | Sweep | exponential, 128k / **256k** (REW's default) / 512k samples at 48 kHz, 1 s of silence between repeats, as REW |
-| Level | in dBFS **RMS**, as REW states it (a sine sweep's peak is 3 dB higher); the Streamer's Test level caps it ([calibration.md](calibration.md)) |
+| Level | in dBFS **RMS**, as REW states it (a sine sweep's peak is 3 dB higher); each speaker's own, set on its card and kept on the Streamer ([calibration.md](calibration.md#measure)) |
 | Repeats | 1, 2 or 4, averaged in the browser on the complex spectra with each repeat's fractional start (REW: one longer sweep beats more of them) |
-| Check levels | 3 s of pink noise at the sweep's level; the input's RMS against REW's range (−30 to −12 dB) with REW's colours, and an approximate SPL with a 75 dB target |
+| Pink noise | REW's Check levels: 3 s of pink noise at the speaker's level, EQ off; the input's RMS against REW's range (−30 to −12 dB) with REW's colours, and an approximate SPL with a 75 dB target |
 | Window | REW's: 125 ms left, 500 ms right, for all frequencies; FDW optional |
 | Smoothing | REW's: 1/1 … 1/48 octave, **Var** (also for the EQ), Psy and ERB, a Gaussian kernel on the linear FFT bins approximated by a forward and backward IIR, before the 1/48-octave grid |
 | Filters | REW's EQ steps: from the largest deviation from the target, frequency (±10 %), Q and gain optimised, Q up to 5 (10 below 200 Hz with narrow filters), filters under half the flatness target dropped |
