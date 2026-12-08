@@ -149,7 +149,7 @@ Streamer, so every browser shows them; otherwise in the browser.
 | **Surround speaker (5.1 / 7.1)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |
 | **Loudness** | ISO 226 loudness compensation: restores bass and treble at low volume |
 | **Output mode** | **Mono**: both outputs play the speaker's channel full range. **Bi-amp**: one output the tweeter, the other the woofer, through an LR2 / LR4 / LR8 crossover at 800–8000 Hz, with a delay (up to 2 ms) and polarity per output (see [Option B](hardware.md#option-b--dac--any-amplifier)). A subwoofer is Mono only. |
-| **Output filters** | per output a chain of up to **24 biquad filters**: peak, low-pass, high-pass, band-pass, notch, low shelf, high shelf; a curve and sliders with Hz / Q, a headroom check, a **preamp** and a **mute** button |
+| **Output filters** | per output a chain of up to **24 biquad filters**: peak, low-pass, high-pass, band-pass, notch, low shelf, high shelf, computed as REW's Generic equaliser does (RBJ Audio EQ Cookbook: the same frequency, gain and Q give the same curve; a shelf's frequency is its centre, Q 0.71 = 12 dB/octave); a curve and sliders with Hz / Q, a headroom check, a **preamp** and a **mute** button |
 | **Apply & Save** | applies live and stores in flash |
 
 ## Other pages (every board)

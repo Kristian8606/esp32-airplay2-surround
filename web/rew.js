@@ -120,37 +120,41 @@ const opens=document.querySelectorAll('.rew-open-btn'),page=opens.length>0; /* /
  * Equaliser Generic, and Equalizer APO ("Preamp: -6 dB", "Filter 1: ON PK Fc
  * 100 Hz Gain -3 dB Q 2"). A line is a filter only when it starts with
  * "Filter"; its number is not used (REW's restart at 1), "ON None" is an
- * empty slot. REW computes like the RBJ Cookbook, the speaker's biquads are
- * Zölzer's: a peak's Q becomes Q * 10^(|gain|/40) (exact), a 12 dB/octave
- * shelf at the centre frequency f0 becomes the speaker's corner shelf with
- * its prewarped frequency tan(pi f0 / FS) moved by 10^(-|gain|/80) (low) or
- * 10^(+|gain|/80) (high): exact at the page's FS (48 kHz). At 44.1 kHz the
- * small difference is the one any filter has between the two rates. */
-const RBJ_SHELF_Q=Math.SQRT1_2,FS=48000;
+ * empty slot. The speaker computes its filters as REW does (the RBJ
+ * Cookbook), so a filter goes over as it is: the same frequency, gain and
+ * Q. Only a shelf given by its corner ("LS 12dB") moves to its half-gain
+ * centre, tan(pi f / FS) by 10^(|gain|/80) up (low) or down (high), and a
+ * shelf's slope in dB/octave ("LSC 6 dB") becomes its Q (12 dB/octave =
+ * Q 0.71). FS: 48 kHz, as REW's measurements and lossless AirPlay. */
+const FS=48000;
 function rewFilter(type,fc,g,q,bw){
  const T=type.toUpperCase().replace(/\s+/g,' ').replace(/(\d) ?DB\b/,'$1dB');
  const need=(v,n)=>{if(v===null)throw new Error(n+' missing');return v;};
  if(/^(PK|PEQ|MODAL)$/.test(T)){
   need(g,'Gain');
   if(q===null&&bw!==null)q=1/(2*Math.sinh(Math.LN2/2*bw));
-  need(q,'Q');
-  return {type:'PK',frequency_hz:fc,gain_db:g,q:q*Math.pow(10,Math.abs(g)/40)};
+  return {type:'PK',frequency_hz:fc,gain_db:g,q:need(q,'Q')};
  }
  if(T==='LP'||T==='HP')return {type:T,frequency_hz:fc,gain_db:0,q:Math.SQRT1_2};
  if(T==='LPQ'||T==='HPQ')return {type:T.slice(0,2),frequency_hz:fc,gain_db:0,q:q===null?Math.SQRT1_2:q};
  if(T==='NO')return {type:'NOTCH',frequency_hz:fc,gain_db:0,q:need(q,'Q')};
  if(T==='BP')return {type:'BP',frequency_hz:fc,gain_db:0,q:need(q,'Q')};
- let m=T.match(/^(LS|HS)(C)?(?: ([\d.]+)dB)?$/);
+ const m=T.match(/^(LS|HS)(C|Q)?(?: ([\d.]+)dB)?$/);
  if(m){
   need(g,'Gain');
   const low=m[1]==='LS',slope=m[3]!==undefined?parseFloat(m[3]):null;
-  /* "LS 12dB": 12 dB/octave at the corner, the speaker's own shelf. */
-  if(!m[2]&&slope===12)return {type:m[1],frequency_hz:fc,gain_db:g,q:0.71};
-  /* "LS", "LSC", "LSC 12 dB" or Q 0.707: 12 dB/octave at the centre. */
-  if((slope===null||slope===12)&&(q===null||Math.abs(q-RBJ_SHELF_Q)<0.01))
-   {const k=Math.tan(Math.PI*fc/FS)*Math.pow(10,(low?-1:1)*Math.abs(g)/80);
-    return {type:m[1],frequency_hz:FS/Math.PI*Math.atan(k),gain_db:g,q:0.71};}
-  throw new Error('a shelf of '+(slope!==null?slope+' dB/octave':'Q '+q)+' is not supported: the speaker\'s shelves are 12 dB/octave (Q 0.71)');
+  /* "LS 12dB": 12 dB/octave from its corner; "LS 6dB" is first order. */
+  if(!m[2]&&slope!==null){
+   if(slope!==12)throw new Error('a '+slope+' dB/octave shelf from its corner is not supported: the speaker\'s shelves are second order (12 dB/octave, or less by Q)');
+   const k=Math.tan(Math.PI*fc/FS)*Math.pow(10,(low?1:-1)*Math.abs(g)/80);
+   return {type:m[1],frequency_hz:FS/Math.PI*Math.atan(k),gain_db:g,q:Math.SQRT1_2};
+  }
+  /* "LSC 6 dB": the Cookbook's slope S, 1 at 12 dB/octave. */
+  if(slope!==null){
+   if(!(slope>0&&slope<=12))throw new Error('a shelf of '+slope+' dB/octave is not supported: 12 dB/octave at most');
+   const A=Math.pow(10,g/40),S=slope/12;q=1/Math.sqrt((A+1/A)*(1/S-1)+2);
+  }
+  return {type:m[1],frequency_hz:fc,gain_db:g,q:q===null?Math.SQRT1_2:q};
  }
  throw new Error('type '+type.trim()+' is not supported');
 }
@@ -175,24 +179,23 @@ function parseRew(text){
    const o=rewFilter(t[1],fc,g,q,bw);
    if(!(o.frequency_hz>=10&&o.frequency_hz<=20000))throw new Error('Fc '+o.frequency_hz.toFixed(1)+' Hz is outside 10 Hz – 20 kHz');
    if(!(o.gain_db>=-24&&o.gain_db<=24))throw new Error('Gain '+o.gain_db+' dB is outside ±24 dB');
-   if(!(o.q>=0.05&&o.q<=50))throw new Error('Q '+o.q.toFixed(3)+' (as the speaker computes it) is outside 0.05 – 50');
+   if(!(o.q>=0.05&&o.q<=50))throw new Error('Q '+o.q.toFixed(3)+' is outside 0.05 – 50');
    out.filters.push({n,src:{type:t[1].trim(),fc,g,q,bw},f:{enabled:true,type:o.type,frequency_hz:Math.round(o.frequency_hz*100)/100,gain_db:o.gain_db,q:Math.round(o.q*10000)/10000}});
   }catch(x){out.errors.push({n,line,msg:x.message});}
  });
  return out;
 }
-/* The speaker's biquads (audio_eq.c calc_biquad), as roomeq.html bq(). */
-function spkBq(t,f,g,q,fs){const K=Math.tan(Math.PI*f/fs),V=Math.pow(10,Math.abs(g)/20),r2=Math.SQRT2,sv=Math.sqrt(2*V),KK=K*K;let n,b0,b1,b2,a1,a2;
-switch(t){case'LP':n=1/(1+K/q+KK);b0=KK*n;b1=2*b0;b2=b0;a1=2*(KK-1)*n;a2=(1-K/q+KK)*n;break;
-case'HP':n=1/(1+K/q+KK);b0=n;b1=-2*b0;b2=b0;a1=2*(KK-1)*n;a2=(1-K/q+KK)*n;break;
-case'BP':n=1/(1+K/q+KK);b0=K/q*n;b1=0;b2=-b0;a1=2*(KK-1)*n;a2=(1-K/q+KK)*n;break;
-case'NOTCH':n=1/(1+K/q+KK);b0=(1+KK)*n;b1=2*(KK-1)*n;b2=b0;a1=b1;a2=(1-K/q+KK)*n;break;
-case'LS':if(g>=0){n=1/(1+r2*K+KK);b0=(1+sv*K+V*KK)*n;b1=2*(V*KK-1)*n;b2=(1-sv*K+V*KK)*n;a1=2*(KK-1)*n;a2=(1-r2*K+KK)*n;}
- else{n=1/(1+sv*K+V*KK);b0=(1+r2*K+KK)*n;b1=2*(KK-1)*n;b2=(1-r2*K+KK)*n;a1=2*(V*KK-1)*n;a2=(1-sv*K+V*KK)*n;}break;
-case'HS':if(g>=0){n=1/(1+r2*K+KK);b0=(V+sv*K+KK)*n;b1=2*(KK-V)*n;b2=(V-sv*K+KK)*n;a1=2*(KK-1)*n;a2=(1-r2*K+KK)*n;}
- else{n=1/(V+sv*K+KK);b0=(1+r2*K+KK)*n;b1=2*(KK-1)*n;b2=(1-r2*K+KK)*n;a1=2*(KK-V)*n;a2=(V-sv*K+KK)*n;}break;
-default:if(g>=0){n=1/(1+K/q+KK);b0=(1+V*K/q+KK)*n;b1=2*(KK-1)*n;b2=(1-V*K/q+KK)*n;a1=b1;a2=(1-K/q+KK)*n;}else{n=1/(1+V*K/q+KK);b0=(1+K/q+KK)*n;b1=2*(KK-1)*n;b2=(1-K/q+KK)*n;a1=b1;a2=(1-V*K/q+KK)*n;}}
-return[b0,b1,b2,a1,a2];}
+/* The speaker's biquads (audio_eq.c calc_biquad: the RBJ Cookbook, as REW),
+ * as roomeq.html bq(). */
+function spkBq(t,f,g,q,fs){const w=2*Math.PI*f/fs,cs=Math.cos(w),al=Math.sin(w)/(2*q),A=Math.pow(10,g/40),s=2*Math.sqrt(A)*al;let b0,b1,b2,a0,a1,a2;
+switch(t){case'LP':b0=(1-cs)/2;b1=1-cs;b2=b0;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'HP':b0=(1+cs)/2;b1=-1-cs;b2=b0;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'BP':b0=al;b1=0;b2=-al;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'NOTCH':b0=1;b1=-2*cs;b2=1;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'LS':b0=A*(A+1-(A-1)*cs+s);b1=2*A*(A-1-(A+1)*cs);b2=A*(A+1-(A-1)*cs-s);a0=A+1+(A-1)*cs+s;a1=-2*(A-1+(A+1)*cs);a2=A+1+(A-1)*cs-s;break;
+case'HS':b0=A*(A+1+(A-1)*cs+s);b1=-2*A*(A-1+(A+1)*cs);b2=A*(A+1+(A-1)*cs-s);a0=A+1-(A-1)*cs+s;a1=2*(A-1-(A+1)*cs);a2=A+1-(A-1)*cs-s;break;
+default:b0=1+al*A;b1=-2*cs;b2=1-al*A;a0=1+al/A;a1=-2*cs;a2=1-al/A;}
+return[b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];}
 function bqDb(k,f,fs){const w=2*Math.PI*f/fs,c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
  const nr=k[0]+k[1]*c1+k[2]*c2,ni=-(k[1]*s1+k[2]*s2),dr=1+k[3]*c1+k[4]*c2,di=-(k[3]*s1+k[4]*s2);
  return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));}
@@ -350,7 +353,7 @@ function drawImport(){
  tab.hidden=!(parsed&&parsed.filters.length);svg.hidden=tab.hidden;
  if(tab.hidden)return;
  const fmt=(v,d)=>v===null?'—':(+v).toFixed(d);
- tab.innerHTML='<tr><th>Type</th><th>Fc (Hz)</th><th>Gain (dB)</th><th>Q</th><th>Speaker</th></tr>'+parsed.filters.map(x=>'<tr><td>'+e(x.src.type)+'</td><td>'+fmt(x.src.fc,x.src.fc<1000?1:0)+'</td><td>'+fmt(x.src.g,2)+'</td><td>'+(x.src.q!==null?fmt(x.src.q,3):x.src.bw!==null?fmt(x.src.bw,3)+' oct':'—')+'</td><td><small>'+e(x.f.type)+' '+fmt(x.f.frequency_hz,x.f.frequency_hz<1000?1:0)+' Hz'+(x.f.type==='PK'||x.f.type==='LP'||x.f.type==='HP'||x.f.type==='BP'||x.f.type==='NOTCH'?' Q '+fmt(x.f.q,3):'')+'</small></td></tr>').join('')+
+ tab.innerHTML='<tr><th>Type</th><th>Fc (Hz)</th><th>Gain (dB)</th><th>Q</th><th>Speaker</th></tr>'+parsed.filters.map(x=>'<tr><td>'+e(x.src.type)+'</td><td>'+fmt(x.src.fc,x.src.fc<1000?1:0)+'</td><td>'+fmt(x.src.g,2)+'</td><td>'+(x.src.q!==null?fmt(x.src.q,3):x.src.bw!==null?fmt(x.src.bw,3)+' oct':'—')+'</td><td><small>'+e(x.f.type)+' '+fmt(x.f.frequency_hz,x.f.frequency_hz<1000?1:0)+' Hz Q '+fmt(x.f.q,3)+'</small></td></tr>').join('')+
   (parsed.preamp!==null?'<tr><td>Preamp</td><td></td><td>'+fmt(parsed.preamp,1)+'</td><td></td><td></td></tr>':'');
  /* The curve: the filters (and the preamp) as the speaker computes them. */
  const W=600,H=190,L=34,R=8,T=8,B=22,N=240,pts=[];let lo=-6,hi=6;
@@ -372,6 +375,9 @@ async function applyImport(action){
  try{
   const q=(a,b)=>fetch('/api/speakers/eq?mac='+tg.mac+'&action='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):'',cache:'no-store'}).then(async r=>{const t=await r.text();if(!r.ok)throw new Error(t||('HTTP '+r.status));return JSON.parse(t);});
   const eq=await q('get');
+  /* A speaker that computes its filters the earlier way would play them
+   * differently from REW. */
+  if(eq.biquads!=='rbj')throw new Error('update '+tg.name+' first (Settings, Firmware): its firmware computes filters the earlier way, so it would play these differently from REW');
   const bi=eq.output_mode==='biamp',tw=eq.tweeter_output==='right'?'right':'left';
   const outs=!bi||tg.way==='both'?['left','right']:[tg.way==='tweeter'?tw:(tw==='left'?'right':'left')];
   if(bi!==tg.bi)throw new Error('the speaker\'s outputs changed: pick it again');

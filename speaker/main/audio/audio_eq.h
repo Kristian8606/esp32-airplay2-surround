@@ -10,7 +10,7 @@
 extern "C" {
 #endif
 
-#define AUDIO_EQ_CONFIG_VERSION 4U
+#define AUDIO_EQ_CONFIG_VERSION 5U
 #define AUDIO_EQ_MAX_FILTERS_PER_CHANNEL 24U
 
 /* Bi-amp: the crossover between the two amplifier outputs. */
@@ -53,6 +53,12 @@ typedef enum {
   AUDIO_EQ_OUTPUT_COUNT
 } audio_eq_output_mode_t;
 
+/* One band, as REW's Generic equaliser and the RBJ Audio EQ Cookbook define
+ * it (version 5): PK at its centre frequency, Q from the bandwidth between
+ * the half-gain points (centre / Q); LS and HS at their centre (half the
+ * gain), Q 0.71 = 12 dB/octave with no overshoot; LP, HP, BP and NOTCH at
+ * their corner or centre. Saved bands of version 4 and older (other Q and
+ * shelf corners) are converted once, on load, so they sound the same. */
 typedef struct {
   uint8_t enabled;
   uint8_t type;

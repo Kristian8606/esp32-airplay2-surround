@@ -280,6 +280,9 @@ static void eq_output_to_json(const audio_eq_output_config_t *output,
 }
 
 static void eq_config_to_json(const audio_eq_config_t *cfg, cJSON *root) {
+  /* What the bands mean (audio_eq.h): the RBJ Cookbook's, as in REW. A
+   * Streamer page that computes filters checks this before it sends any. */
+  cJSON_AddStringToObject(root, "biquads", "rbj");
   cJSON_AddBoolToObject(root, "enabled", cfg->enabled != 0);
   cJSON_AddStringToObject(
       root, "channel_mode",

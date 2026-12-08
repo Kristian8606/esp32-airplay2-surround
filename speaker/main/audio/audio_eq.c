@@ -192,6 +192,41 @@ typedef struct {
   audio_eq_output_config_t right;
 } audio_eq_config_v3_t;
 
+/* Bands saved before version 5 were computed as in Zolzer's DAFX (Nigel
+ * Redmon's Biquad.h): a peak's Q there is the Cookbook's Q times
+ * 10^(|gain|/40), and a shelf sat at its corner with a fixed 12 dB/octave
+ * slope. The same curves in the Cookbook's terms: a peak's Q divided by
+ * 10^(|gain|/40), exact at any rate; a shelf's
+ * centre, its prewarped frequency tan(pi f / fs) moved by 10^(|gain|/80) up
+ * (low shelf) or down (high shelf), at Q 0.71, exact at 48 kHz (lossless
+ * AirPlay, surround and REW's measurements; at 44.1 kHz within the small
+ * difference any filter has between the two rates). */
+#define OLD_BANDS_RATE_HZ 48000.0
+static void old_bands_to_rbj(audio_eq_output_config_t *o) {
+  for (uint8_t i = 0;
+       i < o->filter_count && i < AUDIO_EQ_MAX_FILTERS_PER_CHANNEL; ++i) {
+    audio_eq_filter_config_t *f = &o->filters[i];
+    const double g = fabs((double)f->gain_db);
+    if (f->type == AUDIO_EQ_FILTER_PK) {
+      const double q = (double)f->q / pow(10.0, g / 40.0);
+      f->q = (float)(q < 0.05 ? 0.05 : q);
+    } else if (f->type == AUDIO_EQ_FILTER_LS ||
+               f->type == AUDIO_EQ_FILTER_HS) {
+      const double up = f->type == AUDIO_EQ_FILTER_LS ? 1.0 : -1.0;
+      const double k = tan(M_PI * (double)f->frequency_hz / OLD_BANDS_RATE_HZ) *
+                       pow(10.0, up * g / 80.0);
+      const double hz = OLD_BANDS_RATE_HZ / M_PI * atan(k);
+      f->frequency_hz = (float)(hz < 10.0 ? 10.0 : hz > 20000.0 ? 20000.0 : hz);
+      f->q = 0.70710678f; /* 1 / sqrt(2) */
+    }
+  }
+}
+
+static void old_config_to_rbj(audio_eq_config_t *cfg) {
+  old_bands_to_rbj(&cfg->left);
+  old_bands_to_rbj(&cfg->right);
+}
+
 static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   if (!out) return ESP_ERR_INVALID_ARG;
   audio_eq_default_config(out);
@@ -219,8 +254,20 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   if (len == sizeof(saved.current) &&
       audio_eq_validate_config(&saved.current)) {
     *out = saved.current;
+  } else if (len == sizeof(saved.current) && saved.current.version == 4U) {
+    /* Same layout, the bands in the earlier terms: converted in RAM on
+     * every load until the next explicit Save writes version 5. */
+    *out = saved.current;
+    out->version = AUDIO_EQ_CONFIG_VERSION;
+    old_config_to_rbj(out);
+    if (!audio_eq_validate_config(out)) {
+      audio_eq_default_config(out);
+      ESP_LOGW(TAG, "Ignoring invalid version-4 EQ config");
+    } else {
+      ESP_LOGI(TAG, "Version-4 EQ config loaded: bands in Cookbook terms");
+    }
   } else if (len == sizeof(saved.v3) && saved.v3.version == 3U) {
-    /* Convert in RAM; the next explicit Save writes version 4. Both
+    /* Convert in RAM; the next explicit Save writes version 5. Both
      * outputs keep playing the full range (mono), as before. */
     audio_eq_default_config(out);
     out->enabled = saved.v3.enabled;
@@ -229,6 +276,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
     out->right_preamp_db = saved.v3.right_preamp_db;
     out->left = saved.v3.left;
     out->right = saved.v3.right;
+    old_config_to_rbj(out);
     if (!audio_eq_validate_config(out)) {
       audio_eq_default_config(out);
       ESP_LOGW(TAG, "Ignoring invalid version-3 EQ config");
@@ -236,7 +284,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
       ESP_LOGI(TAG, "Version-3 EQ config loaded: outputs mono (full range)");
     }
   } else if (len == sizeof(saved.v2) && saved.v2.version == 2U) {
-    /* Convert in RAM; the next explicit Save writes version 4. */
+    /* Convert in RAM; the next explicit Save writes version 5. */
     audio_eq_default_config(out);
     out->enabled = saved.v2.enabled;
     out->channel_mode = saved.v2.channel_mode;
@@ -244,6 +292,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
     out->right_preamp_db = saved.v2.preamp_db;
     out->left = saved.v2.left;
     out->right = saved.v2.right;
+    old_config_to_rbj(out);
     if (!audio_eq_validate_config(out)) {
       audio_eq_default_config(out);
       ESP_LOGW(TAG, "Ignoring invalid version-2 EQ config");
@@ -278,113 +327,94 @@ static bool calc_biquad(audio_eq_filter_type_t type, float frequency_hz,
     return false;
   }
 
-  /* Bilinear-transform biquad equations as in Nigel Redmon's Biquad.h
-   * (EarLevel Engineering). There Fc is pre-normalised as Hz / sample rate;
-   * here it is normalised explicitly with the stream rate, so 44.1 and 48 kHz
-   * are both handled correctly. */
-  const double K = tan(M_PI * (double)frequency_hz / (double)sample_rate);
-  const double V = pow(10.0, fabs((double)peak_gain_db) / 20.0);
-  const double Q = (double)q;
-  double norm = 1.0;
-  double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
+  /* Robert Bristow-Johnson's Audio EQ Cookbook, as REW's Generic equaliser
+   * computes its filters: the same frequency, gain and Q give the same curve
+   * at the same sample rate. Normalised with the stream rate (44.1 or
+   * 48 kHz), in double; a0 is divided out. */
+  const double w0 = 2.0 * M_PI * (double)frequency_hz / (double)sample_rate;
+  const double cs = cos(w0);
+  const double alpha = sin(w0) / (2.0 * (double)q);
+  const double A = pow(10.0, (double)peak_gain_db / 40.0);
+  double b0, b1, b2, a0, a1, a2;
 
   switch (type) {
     case AUDIO_EQ_FILTER_LP:
-      norm = 1.0 / (1.0 + K / Q + K * K);
-      b0 = K * K * norm;
-      b1 = 2.0 * b0;
+      b0 = (1.0 - cs) / 2.0;
+      b1 = 1.0 - cs;
       b2 = b0;
-      a1 = 2.0 * (K * K - 1.0) * norm;
-      a2 = (1.0 - K / Q + K * K) * norm;
+      a0 = 1.0 + alpha;
+      a1 = -2.0 * cs;
+      a2 = 1.0 - alpha;
       break;
 
     case AUDIO_EQ_FILTER_HP:
-      norm = 1.0 / (1.0 + K / Q + K * K);
-      b0 = norm;
-      b1 = -2.0 * b0;
+      b0 = (1.0 + cs) / 2.0;
+      b1 = -(1.0 + cs);
       b2 = b0;
-      a1 = 2.0 * (K * K - 1.0) * norm;
-      a2 = (1.0 - K / Q + K * K) * norm;
+      a0 = 1.0 + alpha;
+      a1 = -2.0 * cs;
+      a2 = 1.0 - alpha;
       break;
 
-    case AUDIO_EQ_FILTER_BP:
-      norm = 1.0 / (1.0 + K / Q + K * K);
-      b0 = (K / Q) * norm;
+    case AUDIO_EQ_FILTER_BP: /* 0 dB at the centre */
+      b0 = alpha;
       b1 = 0.0;
-      b2 = -b0;
-      a1 = 2.0 * (K * K - 1.0) * norm;
-      a2 = (1.0 - K / Q + K * K) * norm;
+      b2 = -alpha;
+      a0 = 1.0 + alpha;
+      a1 = -2.0 * cs;
+      a2 = 1.0 - alpha;
       break;
 
     case AUDIO_EQ_FILTER_NOTCH:
-      norm = 1.0 / (1.0 + K / Q + K * K);
-      b0 = (1.0 + K * K) * norm;
-      b1 = 2.0 * (K * K - 1.0) * norm;
-      b2 = b0;
-      a1 = b1;
-      a2 = (1.0 - K / Q + K * K) * norm;
+      b0 = 1.0;
+      b1 = -2.0 * cs;
+      b2 = 1.0;
+      a0 = 1.0 + alpha;
+      a1 = -2.0 * cs;
+      a2 = 1.0 - alpha;
       break;
 
     case AUDIO_EQ_FILTER_PK:
-      if (peak_gain_db >= 0.0f) {
-        norm = 1.0 / (1.0 + K / Q + K * K);
-        b0 = (1.0 + V * K / Q + K * K) * norm;
-        b1 = 2.0 * (K * K - 1.0) * norm;
-        b2 = (1.0 - V * K / Q + K * K) * norm;
-        a1 = b1;
-        a2 = (1.0 - K / Q + K * K) * norm;
-      } else {
-        norm = 1.0 / (1.0 + V * K / Q + K * K);
-        b0 = (1.0 + K / Q + K * K) * norm;
-        b1 = 2.0 * (K * K - 1.0) * norm;
-        b2 = (1.0 - K / Q + K * K) * norm;
-        a1 = b1;
-        a2 = (1.0 - V * K / Q + K * K) * norm;
-      }
+      b0 = 1.0 + alpha * A;
+      b1 = -2.0 * cs;
+      b2 = 1.0 - alpha * A;
+      a0 = 1.0 + alpha / A;
+      a1 = -2.0 * cs;
+      a2 = 1.0 - alpha / A;
       break;
 
-    case AUDIO_EQ_FILTER_LS:
-      /* Fixed shelf slope as in that Biquad.h (Q is not used). */
-      if (peak_gain_db >= 0.0f) {
-        norm = 1.0 / (1.0 + sqrt(2.0) * K + K * K);
-        b0 = (1.0 + sqrt(2.0 * V) * K + V * K * K) * norm;
-        b1 = 2.0 * (V * K * K - 1.0) * norm;
-        b2 = (1.0 - sqrt(2.0 * V) * K + V * K * K) * norm;
-        a1 = 2.0 * (K * K - 1.0) * norm;
-        a2 = (1.0 - sqrt(2.0) * K + K * K) * norm;
-      } else {
-        norm = 1.0 / (1.0 + sqrt(2.0 * V) * K + V * K * K);
-        b0 = (1.0 + sqrt(2.0) * K + K * K) * norm;
-        b1 = 2.0 * (K * K - 1.0) * norm;
-        b2 = (1.0 - sqrt(2.0) * K + K * K) * norm;
-        a1 = 2.0 * (V * K * K - 1.0) * norm;
-        a2 = (1.0 - sqrt(2.0 * V) * K + V * K * K) * norm;
-      }
+    case AUDIO_EQ_FILTER_LS: {
+      const double s = 2.0 * sqrt(A) * alpha;
+      b0 = A * ((A + 1.0) - (A - 1.0) * cs + s);
+      b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * cs);
+      b2 = A * ((A + 1.0) - (A - 1.0) * cs - s);
+      a0 = (A + 1.0) + (A - 1.0) * cs + s;
+      a1 = -2.0 * ((A - 1.0) + (A + 1.0) * cs);
+      a2 = (A + 1.0) + (A - 1.0) * cs - s;
       break;
+    }
 
-    case AUDIO_EQ_FILTER_HS:
-      /* Fixed shelf slope as in that Biquad.h (Q is not used). */
-      if (peak_gain_db >= 0.0f) {
-        norm = 1.0 / (1.0 + sqrt(2.0) * K + K * K);
-        b0 = (V + sqrt(2.0 * V) * K + K * K) * norm;
-        b1 = 2.0 * (K * K - V) * norm;
-        b2 = (V - sqrt(2.0 * V) * K + K * K) * norm;
-        a1 = 2.0 * (K * K - 1.0) * norm;
-        a2 = (1.0 - sqrt(2.0) * K + K * K) * norm;
-      } else {
-        norm = 1.0 / (V + sqrt(2.0 * V) * K + K * K);
-        b0 = (1.0 + sqrt(2.0) * K + K * K) * norm;
-        b1 = 2.0 * (K * K - 1.0) * norm;
-        b2 = (1.0 - sqrt(2.0) * K + K * K) * norm;
-        a1 = 2.0 * (K * K - V) * norm;
-        a2 = (V - sqrt(2.0 * V) * K + K * K) * norm;
-      }
+    case AUDIO_EQ_FILTER_HS: {
+      const double s = 2.0 * sqrt(A) * alpha;
+      b0 = A * ((A + 1.0) + (A - 1.0) * cs + s);
+      b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * cs);
+      b2 = A * ((A + 1.0) + (A - 1.0) * cs - s);
+      a0 = (A + 1.0) - (A - 1.0) * cs + s;
+      a1 = 2.0 * ((A - 1.0) - (A + 1.0) * cs);
+      a2 = (A + 1.0) - (A - 1.0) * cs - s;
       break;
+    }
 
     default:
       return false;
   }
 
+  if (!isfinite(a0) || a0 == 0.0) return false;
+  b0 /= a0;
+  b1 /= a0;
+  b2 /= a0;
+  a1 /= a0;
+  a2 /= a0;
   if (!isfinite(b0) || !isfinite(b1) || !isfinite(b2) || !isfinite(a1) ||
       !isfinite(a2)) {
     return false;

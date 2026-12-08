@@ -354,23 +354,30 @@ Hz** uses the speaker's own sound up there instead.
   restart (and writes the card to the Streamer). They replace the EQ bands and levels of the outputs; the high-
   and low-pass bands, crossover, polarity and delay stay.
 
-#### A speaker tuned with REW
+#### Room EQ or REW: a card's two tabs
 
-The Streamer notes where a speaker's saved EQ came from whenever Room EQ or
-the REW window saves it (an EQ saved on the speaker's own page is not
-seen). A card shows what the speaker uses:
+A card has two tabs, **Room EQ · microphone** and **REW**: the one the
+speaker uses comes first, marked *in use*, and opens when that changes;
+the other stays behind, a click away. The Streamer notes where a speaker's
+saved EQ came from whenever Room EQ or the REW window saves it (an EQ
+saved on the speaker's own page is not seen).
 
-- **Filters from REW:** the card is small: the speaker, *EQ from REW*, and
-  REW's filters on it (each output's bands, its own high- and low-pass
-  marked *own*, its level) with their curve. Room EQ folds away under
-  **Room EQ with the built-in microphone**, measurements kept; open it to
-  measure with the Streamer's microphone. When REW's filters are saved
-  after the card's correction, that correction is no longer on the
-  speaker and the card lets it go.
-- **Room EQ:** the card as above. **Apply** or **Apply & Save** of its
-  correction over REW's filters replaces them on every output (an output
-  the correction does not set keeps only its own high- and low-pass), so
-  the two never mix; the card then shows Room EQ again.
+- **REW:** the filters from REW on the speaker (each output's bands, its
+  own high- and low-pass marked *own*, its level) and their curve, with
+  **Set up with REW** to import new ones, which replace them. Without any:
+  how to get them.
+- **Room EQ · microphone:** everything above, to measure with the
+  Streamer's microphone.
+
+Only one of the two is ever on the speaker:
+
+- Filters from REW saved: Room EQ's measurements here (those made before)
+  and its correction go; the REW tab comes first.
+- Room EQ's **Apply** or **Apply & Save** over REW's filters replaces them
+  on every output (an output the correction does not set keeps only its
+  own high- and low-pass); the Room EQ tab comes first and the REW tab
+  says there are none. Measurements made in the Room EQ tab while REW was
+  in use stay until then.
 
 #### Check
 
@@ -592,9 +599,9 @@ The bar at the top stays while the mode is on, also with the window closed.*
   clipping, turn the level down in REW or on the Mac.
 - **Timing reference:** none needed. AirPlay (or the USB sound card's 1 s
   buffer) delays the sound, and REW finds the sweep in its recording.
-- **EQ in REW:** **Equaliser: Generic**, peaking filters and shelves at
-  their default slope, at most 24 for an output. Then **Export filter
-  settings as text** and paste it in the window.
+- **EQ in REW:** **Equaliser: Generic**, peaking filters and shelves (with
+  their Q too), at most 24 for an output. Then **Export filter settings as
+  text** and paste it in the window.
 
 ### Steps
 
@@ -653,24 +660,38 @@ REW's filters then go to the marked speaker from the same window:
   after the other) but loses any from elsewhere, such as Room EQ. The
   crossover, polarity and delay stay.
 - Saved, the speaker's card on Calibration & Room EQ says *EQ from REW* and
-  shows the filters and their curve ([A speaker tuned with REW](#a-speaker-tuned-with-rew)).
+  shows the filters and their curve ([Room EQ or REW](#room-eq-or-rew-a-cards-two-tabs)).
 - EQ On or Off stays as it was: press **EQ On** to hear or measure the
   result.
+
+The speaker computes its filters as REW's Generic equaliser does, with the
+formulas of the RBJ Audio EQ Cookbook. A filter goes over with the same
+frequency, gain and Q, and gives the same curve at the same sample rate.
+Between 44.1 and 48 kHz a filter's curve differs a little at high
+frequencies, as in REW: about 0.3 dB for a peak at 12 kHz.
 
 Which filters work (checked with REW 5.31.3: a measurement with the
 imported filters on matches REW's prediction within 0.5 dB):
 
 | REW / Equalizer APO | On the speaker |
 |---|---|
-| `PK`, `Modal`, `PEQ` (Q or BW Oct) | peaking filter. REW's Q is converted to the speaker's: same curve. |
+| `PK`, `Modal`, `PEQ` (Q or BW Oct) | peaking filter, the same Q (BW Oct becomes its Q) |
 | `LP`, `HP`, `LPQ`, `HPQ` | low- and high-pass, 12 dB/octave |
 | `NO`, `BP` (with Q) | notch, band-pass |
-| `LS`, `HS`, `LSC`/`HSC` at 12 dB/octave or Q 0.707, `LS 12dB`, `HS 12dB` | low and high shelf, 12 dB/octave. REW's centre frequency is converted to the speaker's corner: the same curve at 48 kHz, within 0.01 dB. |
-| other shelves (6 dB/octave, another Q), `AP`, `IIR` and the rest | not supported: an error on that line |
+| `LS`, `HS` | low and high shelf at its centre (half the gain), Q 0.71: 12 dB/octave with no overshoot |
+| `LSC`/`HSC`, `LSQ`/`HSQ` (Q, or a slope up to 12 dB/octave) | shelf at its centre, the same Q. A slope becomes its Q, as the Cookbook's S (12 dB/octave = 1). |
+| `LS 12dB`, `HS 12dB` | shelf from its corner. Moved to its centre, the same curve at 48 kHz within 0.01 dB. |
+| `LS 6dB`, `HS 6dB` (first order), `AP`, `IIR` and the rest | not supported: an error on that line |
 
 An output takes 24 bands at most, the high- and low-pass bands it keeps
-included. In REW, **Generic** with peaking filters (and shelves at their
-default slope) is what fits.
+included. In REW, **Generic** is what fits.
+
+A speaker updated to this firmware converts the EQ it had saved once, as it
+starts. A peak gets its Q in the Cookbook's terms, and a shelf moves to its
+centre. Both sound the same as before, so the numbers on its EQ page may
+change. Room EQ cards kept on the Streamer are converted the same way when
+the page reads them. A speaker with older firmware takes no filters from
+Room EQ or REW until it is updated.
 
 
 ## Measuring sync

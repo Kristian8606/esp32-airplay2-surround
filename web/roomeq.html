@@ -195,9 +195,11 @@ details.more>summary{font-size:12px}
 .cpos .ok{color:#7ee2a0}
 .ondev svg.graph{max-width:560px}
 /* A speaker on REW's filters: Room EQ folded until opened. */
-.card.rewmode:not(.rqopen) .rq{display:none!important}
-.rqtog{margin-top:14px;width:100%}
-.card.rewmode .ondev{margin-top:0;border-top:0;padding-top:0}
+.card[data-ct=rw] .rq,.card[data-ct=rq] .rw{display:none!important}
+.srctabs{margin-top:14px;width:100%}
+.srctabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.srctabs .use{font-size:10px;color:#7ee2a0;text-transform:uppercase;letter-spacing:1px}
+.rwl .btn{margin-top:12px}
 .lscale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .lscale input{flex:1;min-width:160px;max-width:420px;accent-color:var(--accent)}
 .su-lab{font-size:13px;font-weight:600}
@@ -352,10 +354,22 @@ function encCurve(a){const n=a.length,b=new Uint8Array(2*n);
 function decCurve(s){const t=atob(s||''),n=t.length>>1,o=new Array(n);
  for(let i=0;i<n;i++){let q=t.charCodeAt(2*i)|(t.charCodeAt(2*i+1)<<8);if(q>=32768)q-=65536;o[i]=q===-32768?-Infinity:q/100;}return o;}
 function measPack(m){const o={};MEAS_KEEP.forEach(k=>{if(m[k]!==undefined)o[k]=m[k];});o.m0=encCurve(m.mags[0]);if(m.mags[4])o.m4=encCurve(m.mags[4]);return o;}
-function cardPack(cd,ms,t){return {v:1,mac:cd.mac,name:cd.name,channel:cd.channel,t,meas:ms.map(measPack),copts:cd.copts||null,level:typeof cd.level==='number'?cd.level:null,
+/* Cards packed before the speakers' biquads became the RBJ Cookbook's (no
+ * bq:'rbj') hold peaks and shelves in the earlier terms: converted as a
+ * speaker converts what it saved (audio_eq.c old_bands_to_rbj), so their
+ * locks and saved EQ stay the same curves. */
+function oldToRbj(t,f,g,q){const a=Math.abs(g||0);
+ if(t==='LS'||t==='HS'){const k=Math.tan(Math.PI*f/48000)*Math.pow(10,(t==='LS'?1:-1)*a/80);return {f:Math.max(10,Math.min(20000,48000/Math.PI*Math.atan(k))),q:Math.SQRT1_2};}
+ if(!t||t==='PK')return {f,q:Math.max(0.05,q/Math.pow(10,a/40))};
+ return {f,q};}
+function cardToRbj(rec){
+ Object.values(rec.locks&&typeof rec.locks==='object'?rec.locks:{}).forEach(l=>(Array.isArray(l)?l:[]).forEach(x=>{if(!x)return;const r=oldToRbj(x.t,+x.f,+x.g,+x.q);x.f=r.f;x.q=r.q;}));
+ const a=rec.applied;if(a)['left_filters','right_filters'].forEach(k=>(Array.isArray(a[k])?a[k]:[]).forEach(x=>{if(!x)return;const r=oldToRbj(x.type,+x.frequency_hz,+x.gain_db,+x.q);x.frequency_hz=r.f;x.q=r.q;}));}
+function cardPack(cd,ms,t){return {v:1,bq:'rbj',mac:cd.mac,name:cd.name,channel:cd.channel,t,meas:ms.map(measPack),copts:cd.copts||null,level:typeof cd.level==='number'?cd.level:null,
  locks:cd.locks||{},what:cd.what||'ways',st:cd.st||'',since:cd.since||null,applied:cd.applied||null};}
 function cardUnpack(rec){
  if(!rec||rec.v!==1||typeof rec.mac!=='string')return null;
+ if(rec.bq!=='rbj')cardToRbj(rec);
  const ms=(Array.isArray(rec.meas)?rec.meas:[]).filter(o=>o&&o.m0).map(o=>{const m={};MEAS_KEEP.forEach(k=>{if(o[k]!==undefined)m[k]=o[k];});
   m.mac=rec.mac;m.name=rec.name;m.channel=rec.channel;m.mags=[decCurve(o.m0),null,null,null,o.m4?decCurve(o.m4):null];return m;});
  return {mac:rec.mac,name:rec.name||rec.mac,channel:rec.channel,t:rec.t||0,copts:rec.copts&&typeof rec.copts==='object'?rec.copts:null,level:typeof rec.level==='number'?rec.level:null,
@@ -727,7 +741,8 @@ function renderCards(){
 function cardMake(cd){
  const el=document.createElement('div');el.className='card';el.id='spk-'+cd.mac;el.dataset.mac=cd.mac;cd.gid='g-'+cd.mac.replace(/:/g,'');
  el.innerHTML="<div class='cl'><div class='cname' data-r='name'></div><div class='cdev' data-r='dev'></div><div class='chips' data-r='chips'></div><div class='cinfo' data-r='info'></div>"+
-  "<button class='btn sec rqtog' type='button' data-a='rqtog' hidden></button><div class='rq'>"+
+  "<div class='pick srctabs' data-r='srctabs' role='tablist' aria-label='How this speaker is corrected'></div>"+
+  "<div class='rw rwl' data-r='rwl'></div><div class='rq'>"+
   "<div class='clab'>Measurement level</div><div class='crow'><span class='pmrow'><button class='btn sec' type='button' data-a='lvdn' aria-label='1 dB quieter'>&minus;</button><span data-r='lvv'>&mdash;</span><button class='btn sec' type='button' data-a='lvup' aria-label='1 dB louder'>+</button></span><button class='btn sec' type='button' data-a='noise'>&#9654; Pink noise</button></div>"+
   "<div class='lvl-hint' data-r='lvres' style='font-size:12px'></div>"+
   "<div class='clab'>Measure at position, EQ off</div><div class='crow'><span class='cpos'><button class='btn sec' type='button' data-a='measure' data-pos='1'>1</button><button class='btn sec' type='button' data-a='measure' data-pos='2'>2</button><button class='btn sec' type='button' data-a='measure' data-pos='3'>3</button><button class='btn sec' type='button' data-a='measure' data-pos='4'>4</button></span>"+
@@ -737,7 +752,7 @@ function cardMake(cd){
   "<details class='adv more rq' data-r='more'><summary>More: target and filters, Export for REW, Delete</summary><div data-r='tools'></div>"+
   "<div class='adv-h' style='margin-top:16px'>This speaker</div><div class='actions' style='margin-top:0'><button class='btn sec' type='button' data-a='exp'>Export for REW</button><button class='btn sec' type='button' data-a='del'>Delete</button></div>"+
   "<div class='lvl-hint'>Delete: its measurements, its correction and the Room EQ filters on the speaker.</div></details></div>"+
-  "<div class='cr'><details class='adv ondev' data-r='ondev' hidden><summary data-r='ondevs'>EQ on the speaker</summary><div data-r='ondevb'></div></details><div class='rq'><div class='pick ctabs' data-r='tabs' hidden><button type='button' data-tab='whole'>Whole speaker</button><button type='button' data-tab='drivers'>Drivers</button></div>"+
+  "<div class='cr'><div class='rw ondev' data-r='ondev'><div data-r='ondevb'></div></div><div class='rq'><div class='pick ctabs' data-r='tabs' hidden><button type='button' data-tab='whole'>Whole speaker</button><button type='button' data-tab='drivers'>Drivers</button></div>"+
   "<svg class='graph' id='"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet'></svg><div class='keys' data-r='keys'></div><div class='legend small' data-r='legend'></div>"+
   "<div data-r='filters'></div><div data-r='align'></div></div></div>";
  cd.el=el;cd.dirty=true;if(io)io.observe(el);alignRender(cd);capShow(cd);return el;}
@@ -750,8 +765,14 @@ function updateCard(cd){
  const rew=cd.spk&&cd.spk.eq_src==='rew'&&(st==='none'||st==='meas');
  /* Its EQ from REW: the card shows REW's filters; Room EQ (the built-in
   * microphone) folds away until opened. */
- const rewMode=!!(cd.spk&&cd.spk.eq_src==='rew');el.classList.toggle('rewmode',rewMode);el.classList.toggle('rqopen',!!cd.rqOpen);
- const tg=el.querySelector("[data-a='rqtog']");tg.hidden=!rewMode;tg.innerHTML='Room EQ with the built-in microphone '+(cd.rqOpen?'&#9662;':'&#9656;');
+ /* Two tabs: Room EQ with the microphone, and REW. The one the speaker uses
+  * comes first and opens when that changes; the other stays behind. */
+ const src=cd.spk?cd.spk.eq_src||'':'';
+ if(cd.ctab===undefined||src!==cd.srcSeen){cd.srcSeen=src;cd.ctab=src==='rew'?'rw':'rq';}
+ el.dataset.ct=cd.ctab;
+ const tab=(t,lab,use)=>"<button type='button' data-ctab='"+t+"' role='tab' aria-selected='"+(cd.ctab===t)+"'"+(cd.ctab===t?" class='on'":'')+">"+lab+(use?"<span class='use'>in use</span>":'')+"</button>";
+ const tabs=src==='rew'?tab('rw','REW',true)+tab('rq','Room EQ &middot; microphone',false):tab('rq','Room EQ &middot; microphone',src==='roomeq')+tab('rw','REW',false);
+ const tb2=q('srctabs');if(tb2.innerHTML!==tabs)tb2.innerHTML=tabs;
  q('chips').innerHTML="<span class='chip "+(rew?'st-ok':ST_CLS[st])+"'>"+esc(rew?'EQ from REW':stText(cd,st))+"</span>"+(s&&s.eq_after_cal?"<span class='chip st-warn'>EQ changed after the last calibration</span>":'');
  /* What it plays with now, and what is measured. */
  const fmtDb=v=>(v>0?'+':'')+(+v).toFixed(1)+' dB';let h='';
@@ -796,40 +817,44 @@ function cardButtons(cd){
 const SRC_TXT={rew:'from REW',roomeq:'from Room EQ',cleared:'its own high- and low-pass only (deleted)'};
 /* REW's filters saved after this card's correction: that correction is no
  * longer on the speaker, so the card lets it go (its measurements stay). */
-function rewOver(cd){const s=cd.spk;
- if(!s||s.eq_src!=='rew'||!s.eq_t||!(cd.cur||cd.st||cd.applied)||s.eq_t<=(cd.applied?cd.applied.t:0))return false;
- Object.assign(cd,{cur:null,check:null,applied:null,restored:true});setSt(cd,'');
- const f=cd.el&&cd.el.querySelector('[data-r=filters]');if(f)f.innerHTML='';cd.dirty=true;return true;}
+function rewOver(cd){const s=cd.spk;if(!s||s.eq_src!=='rew'||!s.eq_t)return false;
+ /* Measured before REW's filters were saved: gone; measured since (in the
+  * Room EQ tab, to switch back) stays. */
+ const old=meas.filter(m=>m.mac===cd.mac&&m.t<s.eq_t),stale=!!(cd.applied&&cd.applied.t<s.eq_t);
+ const left=meas.some(m=>m.mac===cd.mac&&m.raw&&m.t>=s.eq_t);
+ if(!old.length&&!stale&&!((cd.cur||cd.st)&&!left))return false;
+ old.forEach(m=>cd.gone.add(m.key));meas=meas.filter(m=>!(m.mac===cd.mac&&m.t<s.eq_t));
+ if(stale||!left){Object.assign(cd,{cur:null,check:null,applied:null,restored:true});setSt(cd,'',true);
+  const f=cd.el&&cd.el.querySelector('[data-r=filters]');if(f)f.innerHTML='';}
+ cd.dirty=true;cardGone(cd);return true;}
 /* An output's EQ in dB on the grid: its bands as the speaker computes them
- * (bq, and band-pass and notch as audio_eq.c) and its level. */
+ * (bq) and its level. */
 function eqOutDb(fl,pre){const o=new Float64Array(GCOUNT).fill(pre||0);
- (fl||[]).forEach(f=>{if(!f.enabled)return;const t=f.type,F=+f.frequency_hz,g=+f.gain_db||0,q=+f.q||0.707;let k;
-  if(t==='BP'||t==='NOTCH'){const K=Math.tan(Math.PI*F/FS),KK=K*K,n=1/(1+K/q+KK);k=t==='BP'?[K/q*n,0,-K/q*n,2*(KK-1)*n,(1-K/q+KK)*n]:[(1+KK)*n,2*(KK-1)*n,(1+KK)*n,2*(KK-1)*n,(1-K/q+KK)*n];}
-  else k=bq(t,F,g,q);
+ (fl||[]).forEach(f=>{if(!f.enabled)return;const k=bq(f.type,+f.frequency_hz,+f.gain_db||0,+f.q||0.707);
   for(let j=0;j<GCOUNT;j++)o[j]+=magDb(k,j);});
  return o;}
 function onDevRender(cd){
- const el=cd.el;if(!el)return;const box=el.querySelector('[data-r=ondevb]'),sum=el.querySelector('[data-r=ondevs]'),det=el.querySelector('[data-r=ondev]');
- const e=cd.eq,s=cd.spk;if(!e||!cd.on||!s||s.eq_src!=='rew'){det.hidden=true;return;}det.hidden=false;
- const key=JSON.stringify([e.enabled,e.left_filters,e.right_filters,e.left_preamp_db,e.right_preamp_db,e.output_mode,e.tweeter_output,s&&s.eq_src,s&&s.eq_t]);
- if(key===cd.onKey)return;const first=cd.onKey===undefined;cd.onKey=key;
+ const el=cd.el;if(!el)return;const box=el.querySelector('[data-r=ondevb]'),left=el.querySelector('[data-r=rwl]');
+ const e=cd.eq,s=cd.spk,rew=!!(e&&s&&s.eq_src==='rew');
+ const key=JSON.stringify([rew,cd.on,e&&[e.enabled,e.left_filters,e.right_filters,e.left_preamp_db,e.right_preamp_db,e.output_mode,e.tweeter_output],s&&s.eq_t]);
+ if(key===cd.onKey)return;cd.onKey=key;
+ const win=cd.on?"<button class='btn"+(rew?' sec':'')+"' type='button' data-a='rewwin'>Set up with REW</button>":'';
+ if(!rew){left.innerHTML="<div class='cinfo'>No filters from REW on this speaker.</div>"+win+"<div class='lvl-hint'>Measure it with REW on a Mac and import its filters in the window: saved, they replace the Room EQ correction, and its measurements here go.</div>";
+  box.innerHTML="<div class='cempty' style='margin-top:0'>Filters imported from REW show here, with their curve.</div>";return;}
  const bi=e.output_mode==='biamp',tw=e.tweeter_output==='right'?'right':'left';
  const same=JSON.stringify(e.left_filters)===JSON.stringify(e.right_filters)&&e.left_preamp_db===e.right_preamp_db;
  const outs=bi?[[tw,'Tweeter ('+tw+' output)'],[tw==='left'?'right':'left','Woofer ('+(tw==='left'?'right':'left')+' output)']]:same?[['left','Both outputs']]:[['left','Left output'],['right','Right output']];
  const n=['left','right'].filter(o=>bi||!same||o==='left').reduce((a,o)=>a+(e[o+'_filters']||[]).filter(f=>f.enabled&&f.type!=='HP'&&f.type!=='LP').length,0);
- const src='';
- sum.textContent='Filters from REW on the speaker: '+(e.enabled===false?'off (Room EQ at the top), ':'')+(n?n+' filter'+(n===1?'':'s'):'no filters')+(src?' · '+src:'')+(s&&s.eq_t?', '+whenTxt(s.eq_t):'');
+ left.innerHTML="<div class='cinfo'><b>"+(n?n+' filter'+(n===1?'':'s'):'No filters')+"</b> from REW"+(s.eq_t?', saved '+whenTxt(s.eq_t):'')+(e.enabled===false?'<br>Its EQ is off now (Room EQ at the top).':'')+"</div>"+win+"<div class='lvl-hint'>To change them, import new ones in the window: they replace these. Room EQ with the microphone instead: its tab, then Apply &amp; Save.</div>";
  const fF=f=>f>=1000?(f/1000).toFixed(2)+' kHz':(+f).toFixed(1)+' Hz';
  box.innerHTML=outs.map(([o,lab])=>{const fl=(e[o+'_filters']||[]).filter(f=>f.enabled);
   return "<div class='out'><h3>"+lab+"<small>level "+((+e[o+'_preamp_db']||0)>0?'+':'')+(+e[o+'_preamp_db']||0).toFixed(1)+" dB</small></h3><div class='twrap'><table class='ftab'><tr><th>#</th><th>Type</th><th>Fc</th><th>Gain (dB)</th><th>Q</th></tr>"+
-   (fl.length?fl.map((f,i)=>{const own=f.type==='HP'||f.type==='LP';return "<tr"+(own?" class='keep'":'')+"><td>"+(i+1)+"</td><td>"+esc(f.type)+"</td><td>"+fF(+f.frequency_hz)+"</td><td"+(own?'':" class='"+((+f.gain_db)<0?'cut':'boost')+"'")+">"+(own?'own':((+f.gain_db)>0?'+':'')+(+f.gain_db).toFixed(1))+"</td><td>"+(f.type==='LS'||f.type==='HS'?'—':(+f.q).toFixed(2))+"</td></tr>";}).join(''):"<tr><td colspan='5'>no bands</td></tr>")+"</table></div></div>";}).join('')+
+   (fl.length?fl.map((f,i)=>{const own=f.type==='HP'||f.type==='LP';return "<tr"+(own?" class='keep'":'')+"><td>"+(i+1)+"</td><td>"+esc(f.type)+"</td><td>"+fF(+f.frequency_hz)+"</td><td"+(own?'':" class='"+((+f.gain_db)<0?'cut':'boost')+"'")+">"+(own?'own':((+f.gain_db)>0?'+':'')+(+f.gain_db).toFixed(1))+"</td><td>"+(+f.q).toFixed(2)+"</td></tr>";}).join(''):"<tr><td colspan='5'>no bands</td></tr>")+"</table></div></div>";}).join('')+
   "<svg class='graph' id='eq"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:10px'></svg>";
  const series=outs.map(([o,lab],i)=>{const v=eqOutDb(e[o+'_filters'],e[o+'_preamp_db']),pts=[];for(let g=0;g<GCOUNT;g++){const f=gridF(g);if(f>=20&&f<=20000)pts.push([f,v[g]]);}
   return {pts,color:i?WAYCOL.woofer:bi?WAYCOL.tweeter:WAYCOL.full,width:2,name:lab};});
  rgDraw('eq'+cd.gid,series,{span:30,lo:20,hi:20000});
- /* Open when its EQ comes from REW (the card's own correction is not on
-  * it then), as soon as that is so. */
- const src2=s?s.eq_src||'':'';if(first||src2!==cd.onSrc){cd.onSrc=src2;det.open=src2==='rew';}}
+}
 /* The row of chips: a dot in the colour of each card's state. */
 function drawChips(){
  $id('spk-chips').innerHTML=cardList().map(cd=>{const s=cardState(cd),rew=cd.spk&&cd.spk.eq_src==='rew'&&(s==='none'||s==='meas'),dc=!cd.on?'off':cd.spk&&cd.spk.eq_after_cal?'warn':s==='saved'||rew?'ok':s==='none'?'':'act';
@@ -1797,16 +1822,17 @@ $id('eq-all').onclick=async()=>{const s=eqAllState();if(!s||eqBusy)return;const 
  * boost is allowed and the dip is broad), each refined by a coordinate
  * search, and all of them refined together at the end. */
 const FS=48000,TR=Array.from({length:GCOUNT},(_,g)=>{const w=2*Math.PI*gridF(g)/FS;return[Math.cos(w),Math.sin(w),Math.cos(2*w),Math.sin(2*w)];});
-/* The speaker's biquads (audio_eq.c calc_biquad, as on its EQ page). */
-function bq(t,f,g,q){const K=Math.tan(Math.PI*f/FS),V=Math.pow(10,Math.abs(g)/20),r2=Math.SQRT2,sv=Math.sqrt(2*V),KK=K*K;let n,b0,b1,b2,a1,a2;
-switch(t){case'LP':n=1/(1+K/q+KK);b0=KK*n;b1=2*b0;b2=b0;a1=2*(KK-1)*n;a2=(1-K/q+KK)*n;break;
-case'HP':n=1/(1+K/q+KK);b0=n;b1=-2*b0;b2=b0;a1=2*(KK-1)*n;a2=(1-K/q+KK)*n;break;
-case'LS':if(g>=0){n=1/(1+r2*K+KK);b0=(1+sv*K+V*KK)*n;b1=2*(V*KK-1)*n;b2=(1-sv*K+V*KK)*n;a1=2*(KK-1)*n;a2=(1-r2*K+KK)*n;}
- else{n=1/(1+sv*K+V*KK);b0=(1+r2*K+KK)*n;b1=2*(KK-1)*n;b2=(1-r2*K+KK)*n;a1=2*(V*KK-1)*n;a2=(1-sv*K+V*KK)*n;}break;
-case'HS':if(g>=0){n=1/(1+r2*K+KK);b0=(V+sv*K+KK)*n;b1=2*(KK-V)*n;b2=(V-sv*K+KK)*n;a1=2*(KK-1)*n;a2=(1-r2*K+KK)*n;}
- else{n=1/(V+sv*K+KK);b0=(1+r2*K+KK)*n;b1=2*(KK-1)*n;b2=(1-r2*K+KK)*n;a1=2*(KK-V)*n;a2=(V-sv*K+KK)*n;}break;
-default:if(g>=0){n=1/(1+K/q+KK);b0=(1+V*K/q+KK)*n;b1=2*(KK-1)*n;b2=(1-V*K/q+KK)*n;a1=b1;a2=(1-K/q+KK)*n;}else{n=1/(1+V*K/q+KK);b0=(1+K/q+KK)*n;b1=2*(KK-1)*n;b2=(1-K/q+KK)*n;a1=b1;a2=(1-V*K/q+KK)*n;}}
-return[b0,b1,b2,a1,a2];}
+/* The speaker's biquads (audio_eq.c calc_biquad, as on its EQ page): the
+ * RBJ Audio EQ Cookbook, as REW computes, at 48 kHz. */
+function bq(t,f,g,q){const w=2*Math.PI*f/FS,cs=Math.cos(w),al=Math.sin(w)/(2*q),A=Math.pow(10,g/40),s=2*Math.sqrt(A)*al;let b0,b1,b2,a0,a1,a2;
+switch(t){case'LP':b0=(1-cs)/2;b1=1-cs;b2=b0;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'HP':b0=(1+cs)/2;b1=-1-cs;b2=b0;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'BP':b0=al;b1=0;b2=-al;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'NOTCH':b0=1;b1=-2*cs;b2=1;a0=1+al;a1=-2*cs;a2=1-al;break;
+case'LS':b0=A*(A+1-(A-1)*cs+s);b1=2*A*(A-1-(A+1)*cs);b2=A*(A+1-(A-1)*cs-s);a0=A+1+(A-1)*cs+s;a1=-2*(A-1+(A+1)*cs);a2=A+1+(A-1)*cs-s;break;
+case'HS':b0=A*(A+1+(A-1)*cs+s);b1=-2*A*(A-1+(A+1)*cs);b2=A*(A+1+(A-1)*cs-s);a0=A+1-(A-1)*cs+s;a1=2*(A-1-(A+1)*cs);a2=A+1-(A-1)*cs-s;break;
+default:b0=1+al*A;b1=-2*cs;b2=1-al*A;a0=1+al/A;a1=-2*cs;a2=1-al/A;}
+return[b0/a0,b1/a0,b2/a0,a1/a0,a2/a0];}
 function magDb(k,j){const c=TR[j],nr=k[0]+k[1]*c[0]+k[2]*c[2],ni=-(k[1]*c[1]+k[2]*c[3]),dr=1+k[3]*c[0]+k[4]*c[2],di=-(k[3]*c[1]+k[4]*c[3]);return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di));}
 function respOf(t,f,g,q,from,to){const k=bq(t,f,g,q),r=new Float64Array(GCOUNT);for(let j=from;j<=to;j++)r[j]=magDb(k,j);return r;}
 const gi=f=>Math.max(0,Math.min(GCOUNT-1,Math.round(GN*Math.log2(f/G0))));
@@ -1862,9 +1888,9 @@ function fitFilters(S,T,lo,hi,o,maxf,cap,all,fixed){
  /* As in REW: a filter's frequency stays within 10% of where it was
   * placed, and a boost is never narrow (Q at most 3). */
  const clampF=fl=>{
-  /* A shelf: its own gain range (boosts still within cap), its corner up
-   * to an octave either way; Q does not apply to it. */
-  if(fl.t){const sp=2;fl.f=Math.max(lo,fl.f0/sp,Math.min(hi,fl.f0*sp,fl.f));fl.g=Math.max(-fl.range,Math.min(Math.min(fl.range,cap),fl.g));fl.q=0.71;return fl;}
+  /* A shelf: its own gain range (boosts still within cap), its centre up
+   * to an octave either way, Q 0.71 (12 dB/octave, no overshoot). */
+  if(fl.t){const sp=2;fl.f=Math.max(lo,fl.f0/sp,Math.min(hi,fl.f0*sp,fl.f));fl.g=Math.max(-fl.range,Math.min(Math.min(fl.range,cap),fl.g));fl.q=Math.SQRT1_2;return fl;}
   const l=lim(fl.f);fl.f=Math.max(lo,fl.f0/1.1,Math.min(hi,fl.f0*1.1,fl.f));fl.g=Math.max(l.gmin,Math.min(l.gmax,fl.g));
   fl.q=Math.max(l.qmin,Math.min(fl.g>0?Math.min(3,l.qmax):l.qmax,fl.q));return fl;};
  const optimise=(fl,base)=>{let best=cost(base,respOf(fl.t||'PK',fl.f,fl.g,fl.q,a,b)),sf=Math.pow(2,1/12),sq=1.3,sg=1;
@@ -1883,8 +1909,10 @@ function fitFilters(S,T,lo,hi,o,maxf,cap,all,fixed){
   const g0=t==='LS'?a:b,g1=t==='LS'?Math.min(b,a+GN/2):Math.max(a,b-GN/2),from=Math.min(g0,g1),to=Math.max(g0,g1);
   let sg=0,ok=true,m=0;for(let g=from;g<=to;g++){const e=S[g]-T[g],sn=Math.sign(e);if(keep[g]||!sn||(sg&&sn!==sg)){ok=false;break;}sg=sn;m+=e;}
   if(!ok||filters.length>=maxf)return;m/=(to-from+1);if(Math.abs(m)<o.flat/2||(m<0&&(cap<=0||all<=0)))return;
-  const f0=t==='LS'?gridF(to):gridF(from);
-  const fl=clampF({t,range,f:f0,f0,g:-m,q:0.71});const base=sum(-1),before=cost(base),after=optimise(fl,base);
+  /* The span's inner end is where the shelf starts to turn; its half-gain
+   * centre lies 10^(|gain|/80) further in, toward the middle of the range. */
+  const ins=Math.pow(10,Math.abs(m)/80),f0=t==='LS'?gridF(to)*ins:gridF(from)/ins;
+  const fl=clampF({t,range,f:f0,f0,g:-m,q:Math.SQRT1_2});const base=sum(-1),before=cost(base),after=optimise(fl,base);
   if(after<before*0.97&&Math.abs(fl.g)>=o.flat/2){fl.r=respOf(t,fl.f,fl.g,fl.q,0,GCOUNT-1);filters.push(fl);}};
  if(o.ls)shelfAt('LS',o.ls);
  if(o.hs)shelfAt('HS',o.hs);
@@ -2154,7 +2182,7 @@ function showCorrection(cd){
   const dev=w.dev?" &middot; expected <b>&plusmn;"+w.dev.rms.toFixed(1)+" dB</b> from the target (at most "+w.dev.max.toFixed(1)+")":'';
   return "<div class='out'><h3>"+name(w)+"<small>"+outName(w)+" &middot; "+(c.ways.length>1?dq(w.quiet)+" &middot; ":'')+"level "+(w.preamp>0?'+':'')+w.preamp.toFixed(1)+" dB &middot; "+r+dev+"</small></h3><div class='twrap'>"+
    "<table class='ftab'><tr><th>#</th><th>Type</th><th>Fc</th><th>Gain (dB)</th><th>Q</th><th title='Locked: kept as it is when calculating again'><label class='lkall'>Lock <input type='checkbox' data-lkall='"+role+"'"+(w.filters.length&&w.filters.every(f=>lk.has(fk(f))||f.locked)?' checked':'')+(cd.on?'':' disabled')+" aria-label='Lock all filters'></label></th></tr>"+
-   (w.filters.length?w.filters.map((f,i)=>"<tr><td>"+(i+1)+"</td><td>"+(f.t||'PK')+"</td><td>"+fF(f.f)+"</td><td class='"+(f.g<0?'cut':'boost')+"'>"+(f.g>0?'+':'')+f.g.toFixed(1)+"</td><td>"+(f.t?'—':f.q.toFixed(2))+"</td><td><input type='checkbox' data-lk='"+role+"' data-i='"+i+"'"+(lk.has(fk(f))||f.locked?' checked':'')+(cd.on?'':' disabled')+" aria-label='Lock filter "+(i+1)+"'></td></tr>").join(''):"<tr><td colspan='6'>no filters needed</td></tr>")+
+   (w.filters.length?w.filters.map((f,i)=>"<tr><td>"+(i+1)+"</td><td>"+(f.t||'PK')+"</td><td>"+fF(f.f)+"</td><td class='"+(f.g<0?'cut':'boost')+"'>"+(f.g>0?'+':'')+f.g.toFixed(1)+"</td><td>"+f.q.toFixed(2)+"</td><td><input type='checkbox' data-lk='"+role+"' data-i='"+i+"'"+(lk.has(fk(f))||f.locked?' checked':'')+(cd.on?'':' disabled')+" aria-label='Lock filter "+(i+1)+"'></td></tr>").join(''):"<tr><td colspan='6'>no filters needed</td></tr>")+
    w.keep.map(f=>"<tr class='keep'><td></td><td>"+f.type+"</td><td>"+fF(f.frequency_hz)+"</td><td>kept</td><td>"+(+f.q).toFixed(2)+"</td><td></td></tr>").join('')+"</table></div></div>";}).join('');
  if(rows.length){const off=rows.some(r=>r.p>1);
   h+="<div class='out"+(off?' warn':'')+"'><h3>Check<small>measured with the new EQ"+(cd.since?' '+whenTxt(cd.since):'')+"</small></h3>"+rows.map(r=>"<p class='help' style='margin-top:6px'><b>"+name(r.w)+"</b>: &plusmn;"+r.t.toFixed(1)+" dB from the target (at most "+r.mt.toFixed(1)+"), expected &plusmn;"+(r.w.dev?r.w.dev.rms.toFixed(1):'?')+" dB &middot; "+r.p.toFixed(1)+" dB from what was expected.</p>").join('')+
@@ -2163,8 +2191,11 @@ function showCorrection(cd){
  cd.dirty=true;drawCard(cd);}
 async function applyCorrection(cd,action){
  const c=cd.cur;if(!c||!cd.on)return;msgTo=cd.mac;
+ /* A speaker that computes its filters the earlier way would play these
+  * differently from what the page shows. */
+ if(!c.eq||c.eq.biquads!=='rbj'){cdMsg(cd,'Update this speaker first (Settings, Firmware): its firmware computes filters the earlier way, so it would play these differently.','err');return;}
  if(action==='both'&&!confirm('Save this correction on '+roleOf(cd)+'? It replaces the EQ bands and levels of its outputs (their high- and low-pass bands stay).'))return;
- const pk=w=>w.keep.map(f=>({enabled:true,type:f.type,frequency_hz:f.frequency_hz,gain_db:f.gain_db,q:f.q})).concat(w.filters.map(f=>({enabled:true,type:f.t||'PK',frequency_hz:f.f,gain_db:f.g,q:f.t?0.71:f.q})));
+ const pk=w=>w.keep.map(f=>({enabled:true,type:f.type,frequency_hz:f.frequency_hz,gain_db:f.gain_db,q:f.q})).concat(w.filters.map(f=>({enabled:true,type:f.t||'PK',frequency_hz:f.f,gain_db:f.g,q:f.t?Math.SQRT1_2:f.q})));
  const e=c.eq,body={enabled:true,channel_mode:e.channel_mode||'stereo',left_preamp_db:e.left_preamp_db||0,right_preamp_db:e.right_preamp_db||0,left_filters:e.left_filters||[],right_filters:e.right_filters||[]};
  const touched=new Set();
  c.ways.forEach(w=>{const outs=w.out<0?['left','right']:[w.out===0?'left':'right'];outs.forEach(s=>{body[s+'_filters']=pk(w);body[s+'_preamp_db']=w.preamp;touched.add(s);});});
@@ -2178,7 +2209,7 @@ async function applyCorrection(cd,action){
  if(action!=='both'){setSt(cd,'applied');return;}
  /* Saved: the card is kept with it (on the Streamer), and the EQ saved. */
  cd.applied={t:Date.now(),left_preamp_db:body.left_preamp_db,right_preamp_db:body.right_preamp_db,left_filters:body.left_filters,right_filters:body.right_filters};
- if(cd.spk){cd.spk.eq_src='roomeq';cd.spk.eq_t=cd.applied.t;cd.eqT=cd.applied.t;}cd.rqOpen=false;
+ if(cd.spk){cd.spk.eq_src='roomeq';cd.spk.eq_t=cd.applied.t;cd.eqT=cd.applied.t;}
  setSt(cd,'saved',true);cardWrite(cd);setTimeout(loadSpeakers,800);}
 /* Measure with EQ: the speaker as it plays, at the position it was last
  * measured at. With a correction applied or saved it is that correction's
@@ -2199,7 +2230,8 @@ function lockSet(cd,role,f,on){cd.locks[role]=(cd.locks[role]||[]).filter(x=>!sa
 $id('cards').addEventListener('click',ev=>{
  const b=ev.target.closest('button');if(!b||b.disabled)return;const el=b.closest('.card'),cd=el&&cards[el.dataset.mac];if(!cd)return;
  if(b.dataset.tab){cd.tab=b.dataset.tab;cd.dirty=true;updateCard(cd);alignRender(cd);drawCard(cd);return;}
- if(b.dataset.a==='rqtog'){cd.rqOpen=!cd.rqOpen;cd.dirty=true;updateCard(cd);return;}
+ if(b.dataset.ctab){cd.ctab=b.dataset.ctab;cd.dirty=true;updateCard(cd);return;}
+ if(b.dataset.a==='rewwin'){const o=document.querySelector('.header .rew-open-btn');if(o)o.click();return;}
  if(b.dataset.del){delMeas(cd,b.dataset.del);return;}
  const act={measure:x=>cMeasure(x,+b.dataset.pos),calc:x=>calculate(x),apply:x=>applyCorrection(x,'apply'),save:x=>applyCorrection(x,'both'),check:startCheck,
   noise:checkLevels,lvdn:x=>capBy(x,-1),lvup:x=>capBy(x,1),exp:exportIR,del:delCard,
