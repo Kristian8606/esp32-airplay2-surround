@@ -199,6 +199,17 @@ int64_t strm_calib_applied_t(void);
 bool strm_calib_speaker_cal(const uint8_t mac[6], float *distance_m, bool *eq_after);
 /* A speaker's EQ was saved (Room EQ's Apply & Save, a REW import). */
 void strm_calib_note_eq_saved(const uint8_t mac[6]);
+/* Where a speaker's saved EQ came from, as the page that saved it says
+ * (docs/calibration.md, The EQ on the speaker): kept in NVS with the
+ * page's time (ms since 1970). An EQ saved on the speaker's own page is not
+ * seen. */
+#define STRM_EQ_SRC_NONE    0U /* unknown */
+#define STRM_EQ_SRC_ROOMEQ  1U /* Room EQ's correction */
+#define STRM_EQ_SRC_REW     2U /* filters imported from REW */
+#define STRM_EQ_SRC_CLEARED 3U /* Room EQ's Delete: its own high- and low-pass only */
+void strm_calib_note_eq_source(const uint8_t mac[6], uint8_t src, int64_t t);
+/* false: never noted. */
+bool strm_calib_eq_source(const uint8_t mac[6], uint8_t *src, int64_t *t);
 /* Test tone (Room EQ, Step 2): CAL_NOISE_S of Check levels' pink noise from
  * mac through its EQ and with its Level, nothing recorded. level_db10: RMS,
  * INT16_MIN for the loudest Check levels allows (also the most). The sender's

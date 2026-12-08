@@ -11,7 +11,7 @@
  * and a calibration does not start while it is on.
  *
  * GET /api/rew: the state. POST /api/rew (admin password):
- *   {"action":"start"}                      nobody plays yet, EQ on
+ *   {"action":"start"}                      nobody plays yet, EQ off
  *   {"action":"select","mac":"..","way":"full|woofer|tweeter"}
  *   {"action":"select","mac":""}            nobody plays
  *   {"action":"set","eq_on":true,"invert_tweeter":false}

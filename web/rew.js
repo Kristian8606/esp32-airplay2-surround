@@ -45,6 +45,13 @@ const css=`
 .rew-sw{display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .rew-sw[hidden]{display:none}
 .rew-sw input{width:18px;height:18px;accent-color:var(--accent,#8b7bff);flex:none}
+.rew-eqrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rew-eqrow small{flex:1;min-width:180px;color:var(--muted,#8d8d93);font-size:12px;line-height:1.5}
+.rew-dlg .rew-eqb{display:inline-flex;align-items:center;gap:8px;padding:9px 18px}
+.rew-eqb .rew-led{width:8px;height:8px;border-radius:50%;background:#3a3a3f}
+.rew-dlg .rew-eqb.on{background:var(--text,#f4f4f5);color:var(--bg,#000);border-color:transparent}
+.rew-eqb.on .rew-led{background:#30d158;box-shadow:0 0 8px rgba(48,209,88,.8)}
+.rew-bihint{margin-top:8px;text-align:center}
 .rew-sw small{color:var(--muted,#8d8d93);font-size:12px}
 .rew-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
 .rew-act .rew-msg{flex:1;min-width:120px;font-size:12px;color:var(--muted,#8d8d93)}
@@ -236,7 +243,8 @@ function buildWin(){
   "<div class='rew-mix'></div>"+
   "<div class='rew-sel'></div>"+
   "<div class='rew-ways' role='group' aria-label='Driver' hidden><button type='button' data-w='full'>Whole</button><button type='button' data-w='woofer'>Woofer</button><button type='button' data-w='tweeter'>Tweeter</button></div>"+
-  "<div class='rew-sws'><label class='rew-sw'><input type='checkbox' class='rew-eq'><span>EQ while measuring <small>(off: no filters and preamp; the crossover, polarity and delay stay)</small></span></label>"+
+  "<div class='rew-bihint rew-hint' hidden>A bi-amp speaker: <b>Whole</b>, and its filters to <b>both drivers</b>, corrects it as you hear it; Woofer or Tweeter one driver alone.</div>"+
+  "<div class='rew-sws'><div class='rew-eqrow'><button type='button' class='rew-b rew-eqb' aria-pressed='false'><i class='rew-led'></i><span class='rew-eqt'>EQ on</span></button><small>Off: the speaker without its filters and level, to measure it for new ones; the crossover, polarity and delay stay.</small></div>"+
   "<label class='rew-sw rew-inv-l' hidden><input type='checkbox' class='rew-inv'><span>Invert the tweeter <small>(only while this mode is on)</small></span></label></div>"+
   "<div class='rew-imp' hidden><div class='rew-imp-h'>Filters from REW <small class='rew-imp-to'></small></div>"+
   "<p>Paste REW's <b>Export filter settings as text</b> (Equaliser <b>Generic</b>) or an Equalizer APO file. They replace this output's EQ bands; its high- and low-pass bands, the crossover, polarity and delay stay. A Preamp line sets the output's level.</p>"+
@@ -257,7 +265,7 @@ function buildWin(){
  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!ov.hidden)closeWin();});
  ov.querySelector('.rew-stop').onclick=()=>post({action:'stop'}).then(()=>{if(!state.active)closeWin();});
  ov.querySelectorAll('.rew-ways button').forEach(b=>b.onclick=()=>{if(state.mac)post({action:'select',mac:state.mac,way:b.dataset.w});});
- ov.querySelector('.rew-eq').onchange=ev=>post({action:'set',eq_on:ev.target.checked});
+ ov.querySelector('.rew-eqb').onclick=()=>post({action:'set',eq_on:!state.eq_on});
  ov.querySelector('.rew-inv').onchange=ev=>post({action:'set',invert_tweeter:ev.target.checked});
  const tin=ov.querySelector('.rew-in'),file=ov.querySelector('.rew-file');
  tin.addEventListener('input',()=>drawImport());
@@ -304,7 +312,9 @@ function drawWin(){
  const ways=ov.querySelector('.rew-ways');ways.hidden=!bi;
  ways.querySelectorAll('button').forEach(b=>{const on=b.dataset.w===state.way;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
  ov.querySelector('.rew-inv-l').hidden=!bi;
- ov.querySelector('.rew-eq').checked=!!state.eq_on;ov.querySelector('.rew-inv').checked=!!state.invert_tweeter;
+ const eqb=ov.querySelector('.rew-eqb');eqb.classList.toggle('on',!!state.eq_on);eqb.setAttribute('aria-pressed',state.eq_on?'true':'false');
+ ov.querySelector('.rew-eqt').textContent=state.eq_on?'EQ on':'EQ off';ov.querySelector('.rew-inv').checked=!!state.invert_tweeter;
+ ov.querySelector('.rew-bihint').hidden=!bi;
  ov.querySelector('.rew-mc').hidden=!state.multichannel;
  const cl=ov.querySelector('.rew-clip');cl.hidden=!state.clips;
  if(state.clips)cl.textContent='Clipping: '+state.clips+' samples above full scale'+(state.clip_peak_db?' (peak +'+state.clip_peak_db.toFixed(1)+' dB)':'')+'. Turn the level down in REW or on the Mac.';
@@ -320,7 +330,7 @@ function importTarget(){
  return {mac:state.mac,name:(TITLE[sp.channel]?TITLE[sp.channel]+' · ':'')+(sp.name||sp.ip),bi,way};
 }
 function targetText(tg){return tg.way==='both'?(tg.bi?'both drivers':'both outputs'):tg.way+' output';}
-let parsed=null,impKey='';
+let parsed=null,impKey='',rewDone={}; /* rewDone: speakers given REW filters in this window */
 function drawImport(){
  const box=ov.querySelector('.rew-imp'),tg=state.active&&state.mac?importTarget():null;
  /* Another speaker or driver: its own file, nothing of the last one. */
@@ -357,7 +367,7 @@ function drawImport(){
 function impMsg(t,c){const m=ov.querySelector('.rew-imp-msg');m.textContent=t;m.className='rew-imp-msg'+(c?' '+c:'');}
 async function applyImport(action){
  const tg=importTarget();if(!tg||!parsed||!parsed.filters.length)return;
- if(action==='both'&&!confirm('Save these filters on '+tg.name+'? They replace the EQ bands'+(parsed.preamp!==null?' and the level':'')+' of '+(tg.way==='both'?'both outputs':'its '+tg.way+' output')+'; the high- and low-pass bands, the crossover, polarity and delay stay.'))return;
+ if(action==='both'&&!confirm('Save these filters on '+tg.name+'? They replace the EQ bands and the level of '+(tg.way==='both'?(tg.bi?'both drivers':'both outputs'):'its '+tg.way)+(tg.way!=='both'?' (and any not from REW on the other driver)':'')+'; its own high- and low-pass bands, the crossover, polarity and delay stay.'))return;
  impMsg('Sending…');
  try{
   const q=(a,b)=>fetch('/api/speakers/eq?mac='+tg.mac+'&action='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):'',cache:'no-store'}).then(async r=>{const t=await r.text();if(!r.ok)throw new Error(t||('HTTP '+r.status));return JSON.parse(t);});
@@ -366,16 +376,23 @@ async function applyImport(action){
   const outs=!bi||tg.way==='both'?['left','right']:[tg.way==='tweeter'?tw:(tw==='left'?'right':'left')];
   if(bi!==tg.bi)throw new Error('the speaker\'s outputs changed: pick it again');
   const body={enabled:true,channel_mode:eq.channel_mode||'stereo',left_preamp_db:eq.left_preamp_db||0,right_preamp_db:eq.right_preamp_db||0,left_filters:eq.left_filters||[],right_filters:eq.right_filters||[]};
+  const own=o=>(eq[o+'_filters']||[]).filter(f=>f.enabled&&(f.type==='HP'||f.type==='LP'));
+  /* New filters replace the old: an output they go to keeps only its own
+   * high- and low-pass bands, its level the Preamp line's or 0 dB. On a
+   * bi-amp speaker the other driver keeps filters from REW (one driver
+   * imported after the other); filters from anywhere else (Room EQ) go,
+   * so the two never mix. */
+  const sp=speakers.find(x=>x.mac===tg.mac),fromRew=rewDone[tg.mac]||(sp&&sp.eq_src==='rew');
+  ['left','right'].forEach(o=>{if(outs.includes(o)||fromRew)return;body[o+'_filters']=own(o);body[o+'_preamp_db']=0;});
   outs.forEach(o=>{
-   const keep=(eq[o+'_filters']||[]).filter(f=>f.enabled&&(f.type==='HP'||f.type==='LP'));
+   const keep=own(o);
    if(keep.length+parsed.filters.length>24)throw new Error(parsed.filters.length+' filters and '+keep.length+' high/low-pass bands kept: more than the 24 of an output');
    body[o+'_filters']=keep.concat(parsed.filters.map(x=>x.f));
-   if(parsed.preamp!==null)body[o+'_preamp_db']=parsed.preamp;
+   body[o+'_preamp_db']=parsed.preamp!==null?parsed.preamp:0;
   });
-  await q(action,body);
-  impMsg(action==='both'?'Applied and saved on the speaker.':'Applied (not saved: a restart brings back the saved EQ).','ok');
-  /* Measure the result with REW: the EQ has to play. */
-  if(!state.eq_on){await post({action:'set',eq_on:true});impMsg(ov.querySelector('.rew-imp-msg').textContent+' EQ while measuring is on now.','ok');}
+  await q(action+(action==='both'?'&src=rew&t='+Date.now():''),body);
+  rewDone[tg.mac]=true;
+  impMsg((action==='both'?'Applied and saved on the speaker.':'Applied (not saved: a restart brings back the saved EQ).')+(state.eq_on?'':' To hear or measure them, EQ on.'),'ok');
  }catch(x){impMsg('Not applied: '+(x.message||x),'err');}
 }
 async function openWin(){

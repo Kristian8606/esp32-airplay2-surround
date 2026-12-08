@@ -97,6 +97,14 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
       cJSON_AddNumberToObject(o, "distance_m", roundf(dist * 100.0f) / 100.0f);
       cJSON_AddBoolToObject(o, "eq_after_cal", eq_after);
     }
+    /* Where its saved EQ came from (Room EQ, REW, cleared) and when. */
+    uint8_t eq_src = STRM_EQ_SRC_NONE;
+    int64_t eq_t = 0;
+    if (strm_calib_eq_source(sp->mac, &eq_src, &eq_t)) {
+      static const char *const names[] = {"", "roomeq", "rew", "cleared"};
+      cJSON_AddStringToObject(o, "eq_src", names[eq_src <= STRM_EQ_SRC_CLEARED ? eq_src : 0]);
+      if (eq_t > 0) cJSON_AddNumberToObject(o, "eq_t", (double)eq_t);
+    }
     if (sp->status_valid) {
       const surround_status_t *st = &sp->status;
       /* The speaker's amplifier (TAS5805M builds): silent with an error,
@@ -759,10 +767,13 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
 
 static esp_err_t speaker_eq_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
-  char q[96], mac_s[40] = "", action[8] = "get";
+  char q[128], mac_s[40] = "", action[8] = "get", src_s[8] = "", t_s[20] = "";
   if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK) {
     (void)httpd_query_key_value(q, "mac", mac_s, sizeof(mac_s));
     (void)httpd_query_key_value(q, "action", action, sizeof(action));
+    /* Saved from where (rew, roomeq, cleared) and when (the page's ms). */
+    (void)httpd_query_key_value(q, "src", src_s, sizeof(src_s));
+    (void)httpd_query_key_value(q, "t", t_s, sizeof(t_s));
   }
   /* The query is not URL-decoded: a ':' may come as %3A. */
   for (char *r = mac_s, *w = mac_s;; ++r, ++w) {
@@ -853,8 +864,16 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
     httpd_resp_set_status(req, "502 Bad Gateway");
     return httpd_resp_sendstr(req, "The speaker did not answer");
   }
-  /* Saved: the levels Calibrate set may be out of date for this speaker. */
-  if (status == 200 && strcmp(action, "both") == 0) strm_calib_note_eq_saved(mac);
+  /* Saved: the levels Calibrate set may be out of date for this speaker,
+   * and where its EQ came from. */
+  if (status == 200 && strcmp(action, "both") == 0) {
+    strm_calib_note_eq_saved(mac);
+    const uint8_t src = strcmp(src_s, "rew") == 0       ? STRM_EQ_SRC_REW
+                        : strcmp(src_s, "roomeq") == 0  ? STRM_EQ_SRC_ROOMEQ
+                        : strcmp(src_s, "cleared") == 0 ? STRM_EQ_SRC_CLEARED
+                                                        : STRM_EQ_SRC_NONE;
+    if (src != STRM_EQ_SRC_NONE) strm_calib_note_eq_source(mac, src, strtoll(t_s, NULL, 10));
+  }
   char st[40];
   snprintf(st, sizeof(st), "%d %s", status, status == 200 ? "OK" : "Speaker");
   httpd_resp_set_status(req, st);

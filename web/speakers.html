@@ -738,7 +738,9 @@ function rqWhen(t){const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString([], 
 function rqShow(){const c=rqCal,box=document.getElementById('rq');if(!c)return;
  box.style.display=c.mic_built?'':'none';if(!c.mic_built)return;
  const on=rqSpk.filter(s=>s.channel!==undefined),p=[];
- if(rqStore&&rqStore.available){const n=on.filter(s=>(rqStore.items||[]).some(i=>i.mac===s.mac&&i.saved)).length;p.push('EQ saved on '+n+' of '+on.length+' speaker'+(on.length===1?'':'s'));}
+ /* EQ saved from Room EQ or REW: the Streamer notes where each came from. */
+ const saved=on.filter(s=>s.eq_src==='roomeq'||s.eq_src==='rew'||(rqStore&&(rqStore.items||[]).some(i=>i.mac===s.mac&&i.saved)));
+ if(saved.length||(rqStore&&rqStore.available)){const r=saved.filter(s=>s.eq_src==='rew').length;p.push('EQ saved on '+saved.length+' of '+on.length+' speaker'+(on.length===1?'':'s')+(r?' ('+r+' from REW)':''));}
  p.push(c.applied_t?'calibrated '+rqWhen(c.applied_t):'no calibration recorded');
  if(c.state==='busy')p.push('measuring now');
  const t=p.join(' · ');document.getElementById('rq-line').textContent=t.charAt(0).toUpperCase()+t.slice(1);

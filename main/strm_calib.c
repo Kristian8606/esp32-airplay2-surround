@@ -1530,6 +1530,8 @@ typedef struct {
   bool found;
   uint8_t e;
   uint16_t cm;
+  uint8_t src; /* where its EQ came from (o<mac>), STRM_EQ_SRC_NONE unknown */
+  int64_t src_t; /* and when (w<mac>) */
 } cal_rec_t;
 static cal_rec_t s_rec[CAL_REC_MAX];
 static int s_nrec, s_rec_next;
@@ -1539,31 +1541,64 @@ static void rec_forget(void) {
   s_rec_next = 0;
 }
 
+/* A speaker's record from NVS, kept in s_rec (the oldest goes). */
+static const cal_rec_t *rec_load(const uint8_t mac[6]) {
+  cal_rec_t r = {.found = false};
+  memcpy(r.mac, mac, 6);
+  nvs_handle_t h;
+  if (nvs_open(CAL_CAP_NS, NVS_READONLY, &h) == ESP_OK) {
+    char key[16];
+    spk_key('d', mac, key);
+    r.found = nvs_get_u16(h, key, &r.cm) == ESP_OK;
+    spk_key('e', mac, key);
+    (void)nvs_get_u8(h, key, &r.e);
+    spk_key('o', mac, key);
+    (void)nvs_get_u8(h, key, &r.src);
+    spk_key('w', mac, key);
+    (void)nvs_get_i64(h, key, &r.src_t);
+    nvs_close(h);
+  }
+  const int k = s_nrec < CAL_REC_MAX ? s_nrec++ : (s_rec_next++ % CAL_REC_MAX);
+  s_rec[k] = r;
+  return &s_rec[k];
+}
+
 bool strm_calib_speaker_cal(const uint8_t mac[6], float *distance_m, bool *eq_after) {
   if (!mac) return false;
   const cal_rec_t *c = NULL;
   for (int i = 0; i < s_nrec && !c; ++i) {
     if (memcmp(s_rec[i].mac, mac, 6) == 0) c = &s_rec[i];
   }
-  if (!c) {
-    cal_rec_t r = {.found = false};
-    memcpy(r.mac, mac, 6);
-    nvs_handle_t h;
-    if (nvs_open(CAL_CAP_NS, NVS_READONLY, &h) == ESP_OK) {
-      char key[16];
-      spk_key('d', mac, key);
-      r.found = nvs_get_u16(h, key, &r.cm) == ESP_OK;
-      spk_key('e', mac, key);
-      (void)nvs_get_u8(h, key, &r.e);
-      nvs_close(h);
-    }
-    const int k = s_nrec < CAL_REC_MAX ? s_nrec++ : (s_rec_next++ % CAL_REC_MAX);
-    s_rec[k] = r;
-    c = &s_rec[k];
-  }
+  if (!c) c = rec_load(mac);
   if (distance_m) *distance_m = c->cm / 100.0f;
   if (eq_after) *eq_after = c->found && c->e != 0;
   return c->found;
+}
+
+bool strm_calib_eq_source(const uint8_t mac[6], uint8_t *src, int64_t *t) {
+  if (!mac) return false;
+  const cal_rec_t *c = NULL;
+  for (int i = 0; i < s_nrec && !c; ++i) {
+    if (memcmp(s_rec[i].mac, mac, 6) == 0) c = &s_rec[i];
+  }
+  if (!c) c = rec_load(mac);
+  if (src) *src = c->src;
+  if (t) *t = c->src_t;
+  return c->src != STRM_EQ_SRC_NONE;
+}
+
+void strm_calib_note_eq_source(const uint8_t mac[6], uint8_t src, int64_t t) {
+  nvs_handle_t h;
+  if (!mac || src > STRM_EQ_SRC_CLEARED || nvs_open(CAL_CAP_NS, NVS_READWRITE, &h) != ESP_OK)
+    return;
+  char key[16];
+  spk_key('o', mac, key);
+  esp_err_t err = nvs_set_u8(h, key, src);
+  spk_key('w', mac, key);
+  if (err == ESP_OK) err = nvs_set_i64(h, key, t > 0 ? t : 0);
+  if (err == ESP_OK) (void)nvs_commit(h);
+  nvs_close(h);
+  rec_forget();
 }
 
 void strm_calib_note_eq_saved(const uint8_t mac[6]) {

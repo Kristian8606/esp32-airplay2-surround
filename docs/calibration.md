@@ -354,6 +354,24 @@ Hz** uses the speaker's own sound up there instead.
   restart (and writes the card to the Streamer). They replace the EQ bands and levels of the outputs; the high-
   and low-pass bands, crossover, polarity and delay stay.
 
+#### A speaker tuned with REW
+
+The Streamer notes where a speaker's saved EQ came from whenever Room EQ or
+the REW window saves it (an EQ saved on the speaker's own page is not
+seen). A card shows what the speaker uses:
+
+- **Filters from REW:** the card is small: the speaker, *EQ from REW*, and
+  REW's filters on it (each output's bands, its own high- and low-pass
+  marked *own*, its level) with their curve. Room EQ folds away under
+  **Room EQ with the built-in microphone**, measurements kept; open it to
+  measure with the Streamer's microphone. When REW's filters are saved
+  after the card's correction, that correction is no longer on the
+  speaker and the card lets it go.
+- **Room EQ:** the card as above. **Apply** or **Apply & Save** of its
+  correction over REW's filters replaces them on every output (an output
+  the correction does not set keeps only its own high- and low-pass), so
+  the two never mix; the card then shows Room EQ again.
+
 #### Check
 
 **Measure with EQ** measures the speaker as it plays, at the position it
@@ -541,9 +559,9 @@ The bar at the top stays while the mode is on, also with the window closed.*
 |---|---|
 | **The bar** *REW: only … plays* | at the top of `/speakers` and `/roomeq` while the mode is on: which speaker plays, which driver, EQ off or the tweeter flipped. **Open** brings the window back, **Exit** ends the mode. |
 | **Hint** | the output to choose in REW: *AirPlay to* the Streamer's name |
-| **Room map** | the same map as on the speakers page. Click a speaker: only it plays, lit, the others grey and silent (still in the stream and in sync). Click another: the mode moves to it at once. Click the lit one again: none plays. A mono-mix speaker is a button under the map. |
-| **Whole / Woofer / Tweeter** | a bi-amp speaker only: both drivers through the crossover, or one of them, the other output silent |
-| **EQ while measuring** | on: the speaker as it plays, with its EQ bands and levels. Off: without them, for a measurement to make new filters from. The crossover, polarity and delay always stay. |
+| **Room map** | the same map as on the speakers page (the window has its own, so it opens the same from Calibration & Room EQ). Click a speaker: only it plays, lit, the others grey and silent (still in the stream and in sync). Click another: the mode moves to it at once. Click the lit one again: none plays. A mono-mix speaker is a button under the map. |
+| **Whole / Woofer / Tweeter** | a bi-amp speaker only: both drivers through the crossover, or one of them, the other output silent. **Whole**, and its filters to both drivers, corrects the speaker as it is heard, both drivers together: the simple way. |
+| **EQ On / EQ Off** | a button that shows which it is; the mode starts with **EQ Off**. Off: the speaker without its EQ bands and levels, for a measurement to make new filters from. On: as it plays, to check them. The crossover, polarity and delay always stay. It changes only when you press it. |
 | **Invert the tweeter** | a bi-amp speaker only: flips the tweeter while the mode is on, nothing saved. With both drivers playing it shows the dip at the crossover, which helps to find their delay with REW's RTA. |
 | **Filters from REW** | REW's filters for the marked speaker or driver (below) |
 | **Warnings** | a 5.1 or 7.1 stream (the speaker plays its own channel, not L+R), and clipping: samples above full scale, with the peak |
@@ -585,8 +603,8 @@ The bar at the top stays while the mode is on, also with the window closed.*
    plays, the others stay silent but in sync. Click another and the mode
    moves to it; click the marked one again and none plays. A bi-amp speaker
    gets **Whole / Woofer / Tweeter**.
-3. Turn **EQ while measuring** off to measure the speaker for new
-   filters, or leave it on to check the result. **Invert the tweeter**
+3. The mode starts with **EQ Off**: measure the speaker for new filters.
+   **EQ On** checks the result. **Invert the tweeter**
    flips it only while the mode is on, to hear or measure the dip at the
    crossover.
 4. Make the filters in REW and import them (below).
@@ -628,11 +646,16 @@ REW's filters then go to the marked speaker from the same window:
     tweeter;
   - a speaker with one full-range output pair: to both outputs.
 - **Apply** plays them now and **Apply & Save** also keeps them, as in
-  Room EQ. They replace that output's EQ bands; its high- and low-pass
-  bands, the crossover, polarity and delay stay. A `Preamp` line sets the
-  output's level (−24 to 0 dB); without one the level stays.
-- After Apply, **EQ while measuring** is switched on, so the next REW
-  measurement shows the result.
+  Room EQ. New filters replace the old, never beside them: an output they
+  go to keeps only its own high- and low-pass bands, and its level is the
+  `Preamp` line's (−24 to 0 dB) or 0 dB. On a bi-amp speaker given one
+  driver's filters, the other driver keeps filters from REW (imported one
+  after the other) but loses any from elsewhere, such as Room EQ. The
+  crossover, polarity and delay stay.
+- Saved, the speaker's card on Calibration & Room EQ says *EQ from REW* and
+  shows the filters and their curve ([A speaker tuned with REW](#a-speaker-tuned-with-rew)).
+- EQ On or Off stays as it was: press **EQ On** to hear or measure the
+  result.
 
 Which filters work (checked with REW 5.31.3: a measurement with the
 imported filters on matches REW's prediction within 0.5 dB):

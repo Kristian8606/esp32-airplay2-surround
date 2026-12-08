@@ -198,13 +198,13 @@ Not part of the shared core (`main/web_streamer.c`,
 
 | Method, URI | Admin | Answer |
 |---|---|---|
-| GET `/api/speakers` | — | every speaker; with a calibration applied also `distance_m` (from it) and `eq_after_cal` (its EQ saved since) |
+| GET `/api/speakers` | — | every speaker; with a calibration applied also `distance_m` (from it) and `eq_after_cal` (its EQ saved since); `eq_src` (`roomeq`, `rew`, `cleared`) and `eq_t`: where its saved EQ came from, and when |
 | GET `/api/calibration` | — | the state of a measurement, the Test level and every speaker's measurement level (`caps`); `mic`: the microphone it was built with (`inmp441`, `pdm`, `es8311`); `applied_t`: when Calibrate was last applied (ms since 1970, from the browser) |
 | POST `/api/calibration` `{"action":"apply","t":…}` | yes | applies Calibrate's proposal; `t` is kept with each applied speaker's distance, and its `eq_after_cal` cleared |
 | POST `/api/calibration` `{"action":"test_level","level_db":…}` | yes | the level for all speakers, its peak (dBFS, −40 to −6; the page shows the noise's RMS, 12 dB under it): Calibrate's chirps play at it, never raised by the run, and Test's noise peaks reach it |
 | POST `/api/calibration` `{"action":"cap","mac":…,"cap_db":…}` | yes | a speaker's measurement level (dBFS RMS, −40 to −3; until set, the Test level's noise RMS, 12 dB under it): its sweeps and pink noise play at it, never louder; `caps` in GET lists them |
 | POST `/api/calibration` `{"action":"tone","mac":…}` | yes | Test: 3 s of pink noise from that speaker through its EQ, its peaks at the level for all speakers, plus its Level; refused while a measurement runs or the REW mode is on |
-| POST `/api/speakers/eq?mac=…&action=both` | yes | as before; when it succeeds, that speaker's `eq_after_cal` is set |
+| POST `/api/speakers/eq?mac=…&action=both[&src=…&t=…]` | yes | as before; when it succeeds, that speaker's `eq_after_cal` is set, and `src` (`roomeq`, `rew`, `cleared`) with `t` (the page's ms) is kept as where its EQ came from |
 | GET `/api/roomeq/store` | — | `{available, slot_bytes, slots, items: [{mac, bytes, t, saved}]}`; `available` false without room (an S3 with 8 MB) |
 | GET `/api/roomeq/store?mac=…` | — | the speaker's card (JSON), or 404 |
 | POST `/api/roomeq/store?mac=…&t=…[&saved=1]` | yes | the card as the body (at most `slot_bytes`, else 413); written to flash in the background |

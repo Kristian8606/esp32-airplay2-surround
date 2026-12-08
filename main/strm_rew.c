@@ -221,7 +221,9 @@ static esp_err_t rew_handler(httpd_req_t *req) {
       if (!s_st.active) {
         memset(&s_st, 0, sizeof(s_st));
         s_st.active = true;
-        s_st.eq_on = true; /* the speaker as it plays; off from the window */
+        /* EQ off: REW measures a speaker for new filters (on from the
+         * window, to check them) */
+        s_st.eq_on = false;
       }
       if (cJSON_IsBool(eq)) s_st.eq_on = cJSON_IsTrue(eq);
       if (cJSON_IsBool(inv)) s_st.invert = cJSON_IsTrue(inv);
