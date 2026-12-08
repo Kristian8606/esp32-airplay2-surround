@@ -37,12 +37,15 @@ bit for bit where the file allows, instead of the whole stream.
 | L / R | L / R, bit for bit, ALAC at the file's depth | L / R | L / R |
 | C | not started | C | C |
 | LFE | `0.5(L+R)`, ALAC 24 | LFE, with the LFE gain | same |
-| Ls / Rs | not started | Ls / Rs (BL/BR in a 5.1 FLAC) | Ls / Rs (SL/SR) |
-| Lrs / Rrs | not started | not started | Lrs / Rrs (BL/BR) |
+| Ls / Rs (Surround) | not started | Ls / Rs (BL/BR in a 5.1 FLAC) | Ls / Rs (BL/BR) |
+| Lrs / Rrs (Top) | not started | not started | Lrs / Rrs (SL/SR) |
 | Mono mix | `0.5(L+R)`, ALAC 24 | mean of the non-LFE channels, ALAC 24 | same |
 
 - A mono file: M to L and R, and M to the subwoofer and the mono mix
   (`0.5(M+M) = M`), all bit for bit.
+- A 7.1 file is laid out as an Apple TV sends 7.1 (its 5.1.2 render): the
+  rear pair on Surround, the side pair on Top, bit for bit (the Apple TV
+  plays the sides about 3.5 dB lower).
 - Only 1, 2, 6 (5.1) and 8 (7.1) channels; other layouts are skipped with a
   message.
 - `0.5(L+R)` is exact in 24 bits for a 16-bit file; for a 24-bit file half
@@ -150,9 +153,9 @@ real time**, with little room to catch up.
   to 4 MiB): stsd (the ALAC cookie, AAC's AudioSpecificConfig from esds,
   MP3), stts, stsc, stsz, stco/co64, mdhd. Each sample goes straight to
   `esp_audio_dec`; AAC gets an ADTS header from the player. ALAC 5.1 is
-  C L R Ls Rs LFE; 8 channels are C Lc Rc L R Ls Rs LFE, with Lc/Rc to
-  Lrs/Rrs (Apple's `afconvert` drops the rear channels of a 7.1 ALAC, so
-  7.1 ALAC is experimental).
+  C L R Ls Rs LFE; 8 channels are C Lc Rc L R Ls Rs LFE, with Lc/Rc (7.1's
+  rears) to Ls/Rs and Ls/Rs (its sides) to Lrs/Rrs (Apple's `afconvert`
+  drops the rear channels of a 7.1 ALAC, so 7.1 ALAC is experimental).
 - **MP3 and AAC (ADTS)**: the simple decoder. MP3's Xing/Info tag gives the
   exact length and the seek TOC. 5.1/7.1 AAC is refused: the channel order
   of `esp_aac_dec` is not checked.

@@ -310,7 +310,7 @@ offers these (`supportedFormats`: `audioStream` bit 18, `bufferStream` bits
 | 22 | 0x400000 | 103 | AAC, 44100, 2, 24, 1024 |
 | 23 | 0x800000 | 103 | AAC, 48000, 2, 24, 1024 [log] |
 | 39 | 0x8000000000 | 103 | AAC, 48000, 2, 24, 1024 (5.1) |
-| 40 | 0x10000000000 | 103 | AAC, 48000, 2, 24, 1024 (7.1) [log] |
+| 40 | 0x10000000000 | 103 | AAC, 48000, 2, 24, 1024 (8 channels: the Apple TV's 5.1.2 render, called 7.1 by AirPlay) [log] |
 
 The channel count given to the engine is 2 also for 5.1 and 7.1 (the
 decoder finds the channels in the stream) [log]. A format not in the table:

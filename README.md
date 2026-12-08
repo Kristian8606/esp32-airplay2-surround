@@ -12,14 +12,14 @@
 
 # ESP32 AirPlay 2 Surround Streamer
 
-**Wireless 5.1 / 7.1 surround sound from an Apple TV, built from low-cost
+**Wireless 5.1 and Dolby Atmos 5.1.2 surround sound from an Apple TV, built from low-cost
 ESP32 boards: one Streamer (an ESP32-S3, or an ESP32-P4 for the most
 features), and one ESP32-S3 per speaker.**
 
 The Apple TV sees **one AirPlay 2 speaker: the Streamer**. The Streamer takes
 the complete surround stream and passes it on, unchanged, to up to **eight
 speaker boards** over your Wi-Fi. Every speaker decodes **only its own
-channel** (Front Left, Centre, Subwoofer, Rear Right, …) and plays it through
+channel** (Front Left, Centre, Subwoofer, Top Right, …) and plays it through
 any amplifier and speaker you like. All speakers share one clock taken from
 the Wi-Fi access point itself, so they play each sample at the same moment.
 No cables between the speakers, no AV receiver, one web page for the whole
@@ -27,9 +27,11 @@ system.
 
 **Surround and sync**
 
-- 🎬 **5.1 and 7.1 AAC** from an Apple TV: films and series from the Apple TV
-  apps, and Apple Music Dolby Atmos when the track comes in surround (the
-  Apple TV picks the format per track; some "Atmos" tracks arrive as stereo).
+- 🎬 **5.1 and 5.1.2 AAC** from an Apple TV. The Apple TV renders Dolby Atmos
+  itself into 5.1.2, with two height channels (Top L/R), and sends 7.1 the
+  same way: films and series from the Apple TV apps, and Apple Music Dolby
+  Atmos when the track comes in surround (the Apple TV picks the format per
+  track; some "Atmos" tracks arrive as stereo).
 - 🎵 **Stereo** from any AirPlay 2 sender: ALAC 44.1 kHz/16-bit and
   **lossless 48 kHz/24-bit**, AAC 44.1 / 48 kHz. A stereo song plays on the
   front pair and the subwoofer, as on an AV receiver.
@@ -39,7 +41,7 @@ system.
   point's beacon timer (TSF). No extra hardware, no cables.
 - 🔀 **Format changes on the fly**: the Apple TV can switch between stereo and
   surround from track to track; the speakers follow without reconnecting.
-- ⚡ About **a third of one CPU core** per speaker for 7.1, thanks to a patched
+- ⚡ About **a third of one CPU core** per speaker for 5.1.2, thanks to a patched
   Fraunhofer FDK AAC decoder that synthesises just one channel.
 
 **More sources**
@@ -118,7 +120,7 @@ system.
 
 > [!NOTE]
 > **The project is under active development.** A Streamer and five speakers
-> (front pair, centre, side pair) play 5.1 and 7.1 from an Apple TV and
+> (front pair, centre, surround pair) play 5.1 and 5.1.2 from an Apple TV and
 > stereo from an iPhone, each speaker its own channel, audibly in sync.
 > Features, defaults and wiring may still change, and this README is updated
 > with every change. See [Limitations](docs/troubleshooting.md#limitations).
@@ -224,8 +226,9 @@ The Apple TV sends surround sound over AirPlay 2 only to a receiver that says
 it accepts it. The Streamer says so, receives the whole multichannel stream
 and shares it with the speakers:
 
-1. **The Streamer is the only AirPlay receiver.** It announces 5.1 and 7.1, so
-   the Apple TV sends it the full multichannel stream. mDNS, HAP pairing,
+1. **The Streamer is the only AirPlay receiver.** It announces 5.1 and
+   8-channel AAC, so the Apple TV sends it the full multichannel stream (its
+   own 5.1.2 render of Dolby Atmos and 7.1). mDNS, HAP pairing,
    RTSP and the Apple TV's PTP clock all run there.
 2. **It forwards, it does not decode.** Every instruction from the Apple TV
    (format, key, start, flush, pause, volume, timing) is passed to the
@@ -267,7 +270,7 @@ speakers and add the rest later.
          ┌──────────┬────────┴─┬────────────┴┬────────────┐
          ▼          ▼          ▼             ▼            ▼
        ESP32      ESP32      ESP32         ESP32        ESP32    (… up to 8)
-      Front L    Front R    Centre       Subwoofer    Rear L/R
+      Front L    Front R    Centre       Subwoofer    Top L/R
          │          │          │             │            │
         amp        amp        amp           amp          amp
          │          │          │             │            │
@@ -297,14 +300,14 @@ network.
 
 ### What each speaker plays
 
-| Source | Front L / R | Centre | Subwoofer | Side / Rear | Mono mix |
+| Source | Front L / R | Centre | Subwoofer | Surround / Top | Mono mix |
 |---|---|---|---|---|---|
-| **7.1** (e.g. Apple Music Dolby Atmos) | own channel | own channel | LFE channel | own channel | all except LFE |
-| **5.1** (films, series) | own channel | own channel | LFE channel | Side L/R; Rear silent | all except LFE |
+| **5.1.2** (Dolby Atmos and 7.1, as the Apple TV sends them) | own channel | own channel | LFE channel | Surround: the surrounds (7.1's rears); Top: the heights (7.1's sides) | all except LFE |
+| **5.1** (films, series) | own channel | own channel | LFE channel | Surround L/R; Top silent (Atmos heights come from the surrounds) | all except LFE |
 | **Stereo** (music, YouTube) | left / right | silent | mix of L and R | silent | mix of L and R |
 
 With stereo the subwoofer plays the bass below its crossover and the front
-pair hands that bass over to it; with 5.1 and 7.1 every channel plays full
+pair hands that bass over to it; with 5.1 and 5.1.2 every channel plays full
 range and the subwoofer plays the LFE channel direct. How and why:
 [Subwoofer and bass](#subwoofer-and-bass).
 
@@ -361,8 +364,8 @@ Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
 | System | Boards | Positions |
 |---|---|---|
-| 5.1 | 1 Streamer + 6 speakers | Front L, Front R, Centre, Subwoofer, Side L, Side R |
-| 7.1 | 1 Streamer + 8 speakers | the 5.1 positions + Rear L, Rear R |
+| 5.1 | 1 Streamer + 6 speakers | Front L, Front R, Centre, Subwoofer, Surround L, Surround R |
+| 5.1.2 (Dolby Atmos) | 1 Streamer + 8 speakers | the 5.1 positions + Top L, Top R |
 | Start small | 1 Streamer + 2–3 speakers | e.g. Front L + Front R (+ Centre) |
 
 A channel without a speaker is simply not played. The **centre carries most
@@ -370,7 +373,7 @@ of the dialogue**, so build it early.
 
 ### Sender and network
 
-- An **Apple TV** for 5.1 / 7.1 (surround is sent only by the Apple TV; an
+- An **Apple TV** for 5.1 / 5.1.2 (surround is sent only by the Apple TV; an
   iPhone, iPad or Mac sends stereo, which the speakers play as well).
 - A **2.4 GHz Wi-Fi** network with good coverage at every speaker (the
   ESP32-S3 and the P4 board's ESP32-C6 have no 5 GHz radio).
@@ -554,7 +557,7 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
    are not listed there; they follow the Streamer.
 6. **Play** something in surround (a film, or an Apple Music Dolby Atmos
    track). The speakers page shows what every speaker plays right now, e.g.
-   *AAC · 48 kHz · 24-bit · 7.1 · plays: Front Left*. That format is what the
+   *AAC · 48 kHz · 24-bit · 5.1.2 · plays: Front Left*. That format is what the
    Apple TV really sends: if it shows *Stereo*, the track or app offered only
    stereo.
 
@@ -584,12 +587,12 @@ over Wi-Fi ([Updates](docs/install.md#6-updates)); the speakers update from the 
 | Front Left / Right (L / R) | ~30° left / right of the screen | main pair; music and effects |
 | Centre (C) | above or below the screen | most of the dialogue |
 | Subwoofer (LFE) | anywhere low, often near a corner | the low-frequency effects channel; with stereo, the L+R mix |
-| Side Left / Right (Ls / Rs) | beside the listener, ~90–110° | the surround pair of 5.1 |
-| Rear Left / Right (Lrs / Rrs) | behind the listener, ~135–150° | 7.1 only; silent with a 5.1 stream, which has no rear channels |
+| Surround Left / Right (Ls / Rs) | beside or a little behind the listener, ~100–120° | the surrounds of 5.1 and Atmos, and 7.1's rear channels |
+| Top Left / Right (Ltm / Rtm) | on the ceiling, above or a little in front of the listener, or high on the side walls | the Atmos heights and 7.1's side channels (the Apple TV sends both as 5.1.2); silent with 5.1. Without ceiling speakers, place them beside the listener, ~90° |
 | Mono mix | anywhere | every channel except LFE in one speaker; uses the most CPU |
 
 > [!IMPORTANT]
-> With 5.1 / 7.1 the **Subwoofer** plays only the LFE channel (the extra bass
+> With 5.1 / 5.1.2 the **Subwoofer** plays only the LFE channel (the extra bass
 > effects of films), **not** the bass of the other speakers. There is no bass
 > management, so the front speakers should reproduce reasonable bass on their
 > own. With music the LFE channel is often silent; with films it is busy.
@@ -640,15 +643,15 @@ the two partly cancel (a hole of about −7 dB).
 The fronts go back to **full range by themselves**, with a 20 ms crossfade
 and no click, when there is nothing to hand the bass to: while no subwoofer is connected (or it has been silent for
 about 4 s, for example switched off), while its crossover is **Off**, and
-while a 5.1 / 7.1 source plays. The **Bass** row of every front tile says
+while a 5.1 / 5.1.2 source plays. The **Bass** row of every front tile says
 what it does now and why (*High-pass 80 Hz*, *Full range · no subwoofer*,
-*Full range (5.1/7.1)*).
+*Full range (5.1/5.1.2)*).
 
 With the high-pass the deepest bass comes from one speaker instead of three.
 If the bass now seems weaker, turn up the subwoofer's amplifier, or turn the
 fronts' **Level** down a little.
 
-#### 5.1 and 7.1: the LFE plays direct
+#### 5.1 and 5.1.2: the LFE plays direct
 
 With a film every speaker plays its own channel full range, and the
 subwoofer plays the **LFE** channel (low-frequency effects: explosions,
@@ -657,7 +660,7 @@ rumble) **without the crossover**. The film's mix already limits the LFE to
 the top of the effects away. The subwoofer's tile shows *LFE direct, no
 crossover* while it plays.
 
-**LFE gain (5.1/7.1)**: 5.1 and 7.1 mix their LFE channel 10 dB lower than
+**LFE gain (5.1/5.1.2)**: 5.1 and 5.1.2 mix their LFE channel 10 dB lower than
 the other channels, and a receiver adds those 10 dB back. **+10 dB** is the
 standard; 0 or +5 dB for less rumble. Stereo is never boosted, and a limiter
 keeps boosted peaks from clipping.

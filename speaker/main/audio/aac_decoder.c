@@ -278,14 +278,17 @@ static int mc_count(const CStreamInfo *si, AUDIO_CHANNEL_TYPE type) {
  * five fronts + two backs: front #0 = C, #1/#2 and #3/#4 = two pairs. ISO
  * calls #1/#2 "left/right centre" and #3/#4 L/R; in practice (Apple's
  * kAudioChannelLayoutTag_AAC_7_1_B, Nero, FFmpeg and other receivers)
- * #1/#2 are L/R, #3/#4 the side pair and the backs the rear pair. We follow
- * that: in the first test the #1/#2 pair carried the most energy of an
- * upmixed stereo song, as main L/R should. Configuration 12 (7.1 with rear
- * surrounds, ISO amendment) is reported as three fronts + four backs: backs
- * #0/#1 are the side pair, #2/#3 the rear pair.
+ * #1/#2 are L/R. We follow that: in the first test the #1/#2 pair carried
+ * the most energy of an upmixed stereo song, as main L/R should. Measured
+ * with Dolby's Atmos test tones and our own channel tests, an Apple TV's
+ * 8-channel stream is its 5.1.2 render (L R C LFE Ls Rs Ltm Rtm): #3/#4 are
+ * the surround pair (5.1 surrounds, 7.1 rears, Atmos surrounds) and the
+ * backs the top pair (Atmos heights, 7.1 sides). Configuration 12 (7.1 with
+ * rear surrounds, ISO amendment) is reported as three fronts + four backs:
+ * backs #0/#1 go to the surround pair, #2/#3 to the top pair.
  *
  * A speaker whose channel is not in the stream stays silent (-1), e.g. the
- * rear pair with 5.1: every channel plays only on its own speaker. */
+ * top pair with 5.1: every channel plays only on its own speaker. */
 static void mc_build_speaker_map(aac_decoder_t *d, const CStreamInfo *si) {
   int8_t *m = d->mc_speaker_channel;
   for (int s = 0; s < AAC_SPEAKER_COUNT; ++s) m[s] = -1;
@@ -302,23 +305,23 @@ static void mc_build_speaker_map(aac_decoder_t *d, const CStreamInfo *si) {
   m[AAC_SPEAKER_L] = (int8_t)mc_find(si, ACT_FRONT, lr);
   m[AAC_SPEAKER_R] = (int8_t)mc_find(si, ACT_FRONT, lr + 1);
   m[AAC_SPEAKER_LFE] = (int8_t)mc_find(si, ACT_LFE, 0);
-  int rear = -1; /* back index of the rear pair, -1 = none in the stream */
+  int top = -1; /* back index of the top pair, -1 = none in the stream */
   if (sides >= 2) {
     m[AAC_SPEAKER_LS] = (int8_t)mc_find(si, ACT_SIDE, 0);
     m[AAC_SPEAKER_RS] = (int8_t)mc_find(si, ACT_SIDE, 1);
-    if (backs >= 2) rear = 0;
+    if (backs >= 2) top = 0;
   } else if (fronts >= lr + 4) { /* 7.1 in configuration 7 */
     m[AAC_SPEAKER_LS] = (int8_t)mc_find(si, ACT_FRONT, lr + 2);
     m[AAC_SPEAKER_RS] = (int8_t)mc_find(si, ACT_FRONT, lr + 3);
-    if (backs >= 2) rear = 0;
+    if (backs >= 2) top = 0;
   } else if (backs >= 2) { /* 5.1, or 7.1 in configuration 12 */
     m[AAC_SPEAKER_LS] = (int8_t)mc_find(si, ACT_BACK, 0);
     m[AAC_SPEAKER_RS] = (int8_t)mc_find(si, ACT_BACK, 1);
-    if (backs >= 4) rear = 2;
+    if (backs >= 4) top = 2;
   }
-  if (rear >= 0) {
-    m[AAC_SPEAKER_LRS] = (int8_t)mc_find(si, ACT_BACK, rear);
-    m[AAC_SPEAKER_RRS] = (int8_t)mc_find(si, ACT_BACK, rear + 1);
+  if (top >= 0) {
+    m[AAC_SPEAKER_LRS] = (int8_t)mc_find(si, ACT_BACK, top);
+    m[AAC_SPEAKER_RRS] = (int8_t)mc_find(si, ACT_BACK, top + 1);
   }
   d->mc_lfe_index = m[AAC_SPEAKER_LFE];
   d->mc_channels = si->numChannels;
@@ -602,9 +605,9 @@ void aac_decoder_report_last_run(void) {
 
 const char *aac_speaker_name(int speaker) {
   static const char *const names[AAC_SPEAKER_COUNT] = {
-      "Front Left (L)",  "Front Right (R)", "Centre (C)",
-      "Subwoofer (LFE)", "Side Left (Ls)",  "Side Right (Rs)",
-      "Rear Left (Lrs)", "Rear Right (Rrs)"};
+      "Front Left (L)",     "Front Right (R)",     "Centre (C)",
+      "Subwoofer (LFE)",    "Surround Left (Ls)",  "Surround Right (Rs)",
+      "Top Left (Ltm)",     "Top Right (Rtm)"};
   return (speaker >= 0 && speaker < AAC_SPEAKER_COUNT) ? names[speaker]
                                                        : "Mono mix";
 }

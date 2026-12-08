@@ -24,13 +24,11 @@
 - **Playout servo:** each speaker holds its own playout within ±0.4 ms; two
   speakers differ by 0.1–0.3 ms. That is inaudible as an echo but could be
   tightened for a perfectly fixed stereo centre.
-- **No bass management**: with 5.1 / 7.1 the Subwoofer plays only LFE.
-- The **7.1 Front / Side naming** is not yet confirmed (see
-  [Channels](technical.md#channels)).
-- **Mono mix** decodes all channels and may not keep up with 7.1.
+- **No bass management**: with 5.1 / 5.1.2 the Subwoofer plays only LFE.
+- **Mono mix** decodes all channels and may not keep up with 5.1.2.
 - A switch between 44.1 and 48 kHz has a short silence while I2S is
   reconfigured.
-- **Rear and side channels are often nearly silent in music**; they come
+- **Surround and top channels are often nearly silent in music**; they come
   alive with films and Atmos mixes.
 - **USB player** (experimental): on an ESP32-S3 Streamer a file heavier
   than about 5 Mbit/s (WAV 5.1 / 7.1) stops to buffer every few seconds,
@@ -96,7 +94,7 @@ Every board streams its log to `http://<board-ip>/logs`. Useful lines:
 | `CMD start_buffered: ESP_OK, audio port …` | speaker | a forwarded instruction run locally |
 | `sender time from the Streamer: gm=…` | speaker | the speaker has the Apple TV's clock |
 | `audio_status: AAC \| 48000 Hz \| … sync=+0.06ms \| i2s=-51ppm …` | speaker | playback, its sync error and I2S correction |
-| `NOW PLAYING \| AAC-LC \| 48000 Hz \| 24-bit (F24) \| 7.1 (8ch) \| Front Right (R)` | speaker | the channel actually played |
+| `NOW PLAYING \| AAC-LC \| 48000 Hz \| 24-bit (F24) \| 7.1 (8ch) \| Front Right (R)` | speaker | the channel actually played (an Apple TV's 8 channels are its 5.1.2 render) |
 | `stereo sources: silent (role Centre (C))` | speaker | what this role plays from a stereo song |
 | `MC CPU … avg …% of one core` | speaker | decoding time per frame |
 | `strm_usb: drive mounted at /usb: 8.1 GB, …` | Streamer | the USB stick is in and read |

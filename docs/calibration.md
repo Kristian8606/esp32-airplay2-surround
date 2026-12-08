@@ -535,7 +535,7 @@ subwoofer's delay set by hand, its crossover, **Front speakers** (High-pass
 or Full range), or which speaker is the subwoofer. The **Bass** window says
 so before you save such a change. Align again after moving the subwoofer.
 
-The delay found holds for films too: in 5.1 and 7.1 the LFE skips the
+The delay found holds for films too: in 5.1 and 5.1.2 the LFE skips the
 low-pass and the fronts skip the high-pass, and the two filters delay
 alike (an LR4 low-pass and high-pass have the same phase at every
 frequency), so the timing between them stays. With the fronts on **Full
@@ -571,7 +571,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
 | **EQ On / EQ Off** | a button that shows which it is; the mode starts with **EQ Off**. Off: the speaker without its EQ bands and levels, for a measurement to make new filters from. On: as it plays, to check them. The crossover, polarity and delay always stay. It changes only when you press it. |
 | **Invert the tweeter** | a bi-amp speaker only: flips the tweeter while the mode is on, nothing saved. With both drivers playing it shows the dip at the crossover, which helps to find their delay with REW's RTA. |
 | **Filters from REW** | REW's filters for the marked speaker or driver (below) |
-| **Warnings** | a 5.1 or 7.1 stream (the speaker plays its own channel, not L+R), and clipping: samples above full scale, with the peak |
+| **Warnings** | a 5.1 or 5.1.2 stream (the speaker plays its own channel, not L+R), and clipping: samples above full scale, with the peak |
 | **Close / Exit REW mode** | Close only hides the window, the mode stays on; Exit ends it |
 
 ### REW settings
@@ -622,7 +622,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
    Nothing of the mode is saved: roles, EQ, polarity, loudness and LFE gain
    come back as they were.
 
-A 5.1 or 7.1 stream plays each speaker's own channel, not L+R: play stereo
+A 5.1 or 5.1.2 stream plays each speaker's own channel, not L+R: play stereo
 from REW. Calibration and Room EQ do not start while the mode is on.
 
 A good order for a bi-amp speaker: the EQ of each driver (Woofer, then

@@ -70,7 +70,7 @@ saved".
 | `out_lat_us` | i32 | output latency in µs |
 | `loud_en` | u8 | loudness on (1) / off (0) |
 | `loud_ref` | i32 | loudness reference offset in dB |
-| `mc_speaker` | i32 | 5.1/7.1 speaker index, −1 = mono mix |
+| `mc_speaker` | i32 | 5.1/5.1.2 speaker index, −1 = mono mix |
 | `sur_trim` | i32 | surround level trim, tenths of a dB |
 | `sur_delay` | i32 | surround extra delay in µs |
 

@@ -5,9 +5,10 @@
  * do the same for Apple streams today (spk_link.c apply_stereo_route,
  * aac_decoder.c); this header does not change them.
  *
- * Roles are aac_speaker_t: -1 mono mix, 0 L, 1 R, 2 C, 3 LFE, 4 Ls, 5 Rs,
- * 6 Lrs, 7 Rrs. Source channels are in the same internal order, so a role's
- * own channel has the role's index. A mono source is in slot 0 (L). */
+ * Roles are aac_speaker_t: -1 mono mix, 0 L, 1 R, 2 C, 3 LFE, 4 Ls, 5 Rs
+ * (Surround L/R), 6 Lrs, 7 Rrs (Top L/R; the API keeps the names Lrs/Rrs).
+ * Source channels are in the same internal order, so a role's own channel
+ * has the role's index. A mono source is in slot 0 (L). */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -28,8 +29,8 @@ typedef struct {
   uint8_t channel; /* SURROUND_SIG_CHANNEL: source slot */
 } surround_sig_t;
 
-/* source_channels: 1, 2, 6 (5.1) or 8 (7.1); present: bit n set when slot
- * n carries a channel (5.1 has no Lrs/Rrs). */
+/* source_channels: 1, 2, 6 (5.1) or 8 (7.1, laid out as 5.1.2); present:
+ * bit n set when slot n carries a channel (5.1 has no Lrs/Rrs). */
 static inline surround_sig_t surround_role_signal(int role, int source_channels,
                                                   uint8_t present) {
   const surround_sig_t none = {SURROUND_SIG_NONE, 0};

@@ -187,7 +187,7 @@ try { dir = localStorage.getItem('playerDir') || '/'; } catch (e) {}
 let deepMode = false, deep = null;
 try { deepMode = localStorage.getItem('playerDeep') === '1'; } catch (e) {}
 const ROLE_IX = { mix: -1, L: 0, R: 1, C: 2, LFE: 3, Ls: 4, Rs: 5, Lrs: 6, Rrs: 7 };
-const ROLE_NAME = { mix: 'Mono mix', L: 'Left', R: 'Right', C: 'Centre', LFE: 'Subwoofer', Ls: 'Side L', Rs: 'Side R', Lrs: 'Rear L', Rrs: 'Rear R' };
+const ROLE_NAME = { mix: 'Mono mix', L: 'Left', R: 'Right', C: 'Centre', LFE: 'Subwoofer', Ls: 'Surround L', Rs: 'Surround R', Lrs: 'Top L', Rrs: 'Top R' };
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss; };
 const baseName = u => { const n = (u || '').split('/').pop() || u || ''; return n.replace(/\.[^.]+$/, ''); };
 const folderOf = u => { const p = (u || '').replace(/^usb:/, '').split('/'); p.pop(); return p.join('/'); };

@@ -13,11 +13,12 @@ stream; the speakers decode whatever the Streamer passes on:
 | Buffered TCP (type 103) | ALAC 16-bit | 44.1 kHz | 2 | 352 |
 | Buffered TCP (type 103) | ALAC 24-bit (lossless) | 48 kHz | 2 | 352 |
 | Buffered TCP (type 103) | AAC-LC | 44.1 / 48 kHz | 2 | 1024 |
-| Buffered TCP (type 103) | AAC-LC | 48 kHz | **6 (5.1) / 8 (7.1)** | 1024 |
+| Buffered TCP (type 103) | AAC-LC | 48 kHz | **6 (5.1) / 8 (5.1.2)** | 1024 |
 
 - **The Apple TV decides the format** from the formats the Streamer announces
   and, for each track, from what the content offers. An "Atmos" label in
-  Apple Music does not guarantee a 7.1 stream; some tracks arrive as stereo.
+  Apple Music does not guarantee a surround stream; some tracks arrive as
+  stereo.
   YouTube sends stereo only.
 - **Format changes mid-stream.** Every audio packet carries its format in the
   RTP SSRC. A speaker switches codec, channels, bit depth or rate per packet,
@@ -28,31 +29,41 @@ stream; the speakers decode whatever the Streamer passes on:
 
 ## Channels
 
-5.1 and 7.1 arrive as AAC-LC with channel configuration 6 or 7. A speaker
-reads the channel labels of every stream and finds its role **by name**, so
-one setting works for 5.1 and 7.1 and survives format changes.
+5.1 and 5.1.2 arrive as AAC-LC with channel configuration 6 or 7. A
+speaker reads the channel labels of every stream and finds its role **by
+name**, so one setting works for both and survives format changes.
 
 | Stream | Channel order (AAC elements) |
 |---|---|
 | 5.1 (config 6) | C · L R · Ls Rs · LFE |
-| 7.1 (config 7) | C · L R · Ls Rs (side) · Lrs Rrs (rear) · LFE |
+| 5.1.2 (config 7) | C · L R · Ls Rs (surround) · Ltm Rtm (top) · LFE |
 
-Every channel plays only on its own speaker. A 5.1 stream has no rear
-channels, so with 5.1 the Rear speakers are silent; a 7.1 set of speakers
+The 8-channel stream is the Apple TV's own **5.1.2 render**: it decodes
+Dolby Atmos itself and sends the bed and two height channels. Measured with
+Dolby's Atmos test tones and our own channel tests:
+
+| In the source | Comes out on |
+|---|---|
+| Atmos surrounds, 5.1 surrounds | Surround L/R, at full level |
+| Atmos heights | Top L/R, at full level |
+| 7.1 rear pair | Surround L/R, at full level |
+| 7.1 side pair | Top L/R, about 3.5 dB lower |
+
+AirPlay calls this format "7.1" (bit 40), and other receivers read it as
+7.1. With only 5.1 announced, the Apple TV sends Atmos as its 5.1 core: the
+heights are then mixed into the surrounds. A Dolby Digital Plus 7.1 track
+without Atmos arrives as 5.1 too (its main format is 5.1): its side and
+rear channels come mixed in the surrounds, and Top L/R are silent.
+
+Every channel plays only on its own speaker. A 5.1 stream has no top
+channels, so with 5.1 the Top speakers are silent; a 5.1.2 set of speakers
 plays 5.1 content on the other six.
-
-> [!NOTE]
-> **7.1 naming.** The names above follow Apple's 7.1 order (first pair
-> front, second pair side, back pair rear). The ISO reading of configuration 7
-> names the first pairs differently. A listening test with a 7.1 channel
-> test signal is in progress; if Front and Side turn out swapped, a setting
-> will be added and this README updated.
 
 ## Stereo sources
 
 With a stereo stream every speaker decodes both channels and takes what its
 role needs: **Front L / R** play left / right, **Subwoofer** and **Mono mix**
-play (L + R) / 2, **Centre, Side and Rear** stay silent. 5.1 and 7.1 streams
+play (L + R) / 2, **Centre, Surround and Top** stay silent. 5.1 and 5.1.2 streams
 are never touched by this.
 
 ## Decoding and signal path (on each speaker)
@@ -225,12 +236,12 @@ once.
 
 ## Performance and memory
 
-| | Streamer | Speaker (one channel of 7.1) |
+| | Streamer | Speaker (one channel of 5.1.2) |
 |---|---|---|
 | CPU | relays AirPlay without decoding (not yet measured); decodes and encodes only for the web radio and the USB player | ~31–34 % of one core (measured on a rear speaker) |
 | Audio buffer | 4 MiB relay buffer in PSRAM (8 MiB on the ESP32-P4) | 6 MB compressed stream buffer in PSRAM |
 | Decode task stack | — | 20 KiB in PSRAM (deepest use ~11 KiB) |
-| Free PSRAM during 7.1 | — | ~400 KiB |
+| Free PSRAM during 5.1.2 | — | ~400 KiB |
 | Firmware image | ~2.1 MB on the ESP32-S3, ~3.4 MB on the ESP32-P4 (web radio and USB player included) | ~1.86 MB (no AirPlay receiver code) |
 
 | Board | Core 0 | Core 1 |

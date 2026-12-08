@@ -1329,12 +1329,13 @@ static bool dec_layout(player_t *p, const esp_audio_simple_dec_info_t *info, uin
       return false;
     }
     /* ALAC's own channel order (Apple's ALAC channel layouts): 5.1 = C L R
-     * Ls Rs LFE; 8 channels = C Lc Rc L R Ls Rs LFE, where Lc/Rc go to the
-     * rear pair (Lrs/Rrs): Apple's afconvert leaves 7.1's rears out of ALAC
+     * Ls Rs LFE; 8 channels = C Lc Rc L R Ls Rs LFE, where Lc/Rc carry
+     * 7.1's rear pair: Apple's afconvert leaves 7.1's rears out of ALAC
      * altogether, so an 8-channel ALAC file comes from other tools that put
-     * them there (ffmpeg's 7.1 wide). */
+     * them there (ffmpeg's 7.1 wide). As an Apple TV plays 7.1, the rears
+     * go to Surround (Ls/Rs) and the sides to Top (Lrs/Rrs). */
     static const int8_t alac6[6] = {2, 0, 1, 4, 5, 3};
-    static const int8_t alac8[8] = {2, 6, 7, 0, 1, 4, 5, 3};
+    static const int8_t alac8[8] = {2, 4, 5, 0, 1, 6, 7, 3};
     const bool alac = p->kind == KIND_M4A && strcmp(p->m4a_codec, "alac") == 0;
     switch (w->channels) {
       case 1: w->slot[0] = 0; w->layout = 1; break;
@@ -3488,9 +3489,10 @@ bool strm_player_button(uint8_t command) {
 bool strm_player_lane_status(int role, int *channels, int *output_channel, char *label,
                            size_t label_len) {
   /* the speaker's names (aac_speaker_name), so the page reads both alike */
-  static const char *const names[] = {"Mono mix",        "Front Left (L)", "Front Right (R)",
-                                      "Centre (C)",      "Subwoofer (LFE)", "Side Left (Ls)",
-                                      "Side Right (Rs)", "Rear Left (Lrs)", "Rear Right (Rrs)"};
+  static const char *const names[] = {
+      "Mono mix",           "Front Left (L)",      "Front Right (R)",
+      "Centre (C)",         "Subwoofer (LFE)",     "Surround Left (Ls)",
+      "Surround Right (Rs)", "Top Left (Ltm)",     "Top Right (Rtm)"};
   if (role < -1 || role + 1 >= PL_LANES || role + 1 >= (int)(sizeof(names) / sizeof(names[0])) ||
       !atomic_load(&s_owns))
     return false;

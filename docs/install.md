@@ -70,7 +70,7 @@ the same menus; some options matter for one firmware only:
 |---|---|---|
 | **Surround Build Role** | the role (set by the folder: leave it); the Streamer board (it sets the default pins); a fixed Streamer address for networks that filter mDNS; the sync test pulse; the calibration microphone (INMP441 or PDM) and its pins | both |
 | **AirPlay Receiver** | setup Wi-Fi name and password; HomeKit, setup code, manufacturer, artwork; playback buttons (for AirPlay and the USB player) and AirPlay model (the icon senders show) | Wi-Fi both, the rest Streamer |
-| **Multichannel Experiment** | 5.1 / 7.1 on or off, default speaker position | both |
+| **Multichannel Experiment** | 5.1 / 5.1.2 on or off, default speaker position | both |
 | **I2S Playout** | BCLK / LRCK / DATA / MCLK GPIOs, output latency of your DAC, wired latency test; web admin password | speakers (password both) |
 | **Amplifier Power Control** | amplifier enable GPIO and level | speakers |
 | **RGB Audio/VU LED** | LED on/off and GPIO | both |

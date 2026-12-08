@@ -26,6 +26,7 @@ a{color:var(--accent);text-decoration:none}
 .node .dot{width:44px;height:44px;border-radius:50%;border:1px dashed rgba(255,255,255,.22);color:#5d5d63;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;background:#08080a;transition:all .25s;position:relative}
 .node .who{font-size:10px;color:var(--muted);max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:12px}
 .node.on{cursor:pointer}
+.node .dot.top{outline:1px dashed rgba(255,255,255,.28);outline-offset:4px}
 .node.on .dot{border:1px solid rgba(255,255,255,.75);color:#fff}
 .node.live .dot{border:none;color:#fff;background:#141418;box-shadow:0 0 0 2px var(--accent,#8b5cff),0 0 22px var(--accent-glow,rgba(139,92,255,.55))}
 .node.dup .dot{box-shadow:0 0 0 2px #f5a524}
@@ -293,22 +294,23 @@ select:disabled,input:disabled{opacity:.45}
  </div></div></div>
 </div>
 <div class='grid' id='list'><div class='panel empty'>Loading...</div></div>
-<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 7.1 play each channel on its own speaker only: with 5.1 the rear pair is silent, and with 7.1 the rear channels are not heard if there is no rear speaker. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> with a stereo source the subwoofer plays the mix below it (24 dB/octave), and with <b>Front speakers</b> on High-pass at crossover (the default) the front pair gets the matching high-pass, so the bass below it comes from the subwoofer alone and the two add up flat; Full range keeps the fronts' bass. 5.1/7.1 play every channel full range and the LFE direct. <b>Polarity:</b> 180° when the subwoofer and the fronts cancel around the crossover. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/7.1 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Streamer.</div>
+<div class='panel help'><b>Stereo</b> plays on the front pair and the subwoofer only; centre and surrounds stay silent. 5.1 and 5.1.2 play each channel on its own speaker only. An Apple TV sends Dolby Atmos and 7.1 as 5.1.2: the surround pair gets the surrounds (7.1's rears), the top pair the heights (7.1's sides); with 5.1 the top pair is silent and Atmos heights come from the surrounds. A channel with no speaker is not heard. Without ceiling speakers, place Top L/R beside the listener. <b>Level:</b> lower the louder speakers, 0 dB is the loudest. <b>Delay:</b> play later; 1 m of extra distance to the listener is about 2.9 ms, so delay the closer speakers. <b>Crossover:</b> with a stereo source the subwoofer plays the mix below it (24 dB/octave), and with <b>Front speakers</b> on High-pass at crossover (the default) the front pair gets the matching high-pass, so the bass below it comes from the subwoofer alone and the two add up flat; Full range keeps the fronts' bass. 5.1/5.1.2 play every channel full range and the LFE direct. <b>Polarity:</b> 180° when the subwoofer and the fronts cancel around the crossover. Remove a low-pass from the subwoofer's own EQ when you use it, or the bass is cut twice. <b>LFE gain:</b> 5.1/5.1.2 mix their LFE channel 10 dB low and a receiver adds the 10 dB back; +10 dB is the standard, stereo is never boosted. A limiter keeps boosted peaks from clipping at high volume. Set the subwoofer's level with music so it matches the other speakers. The <b>EQ</b> is set on each speaker's own page. A speaker shows up here by itself once it is on the same Wi-Fi as the Streamer.</div>
 </div><script>
 function updatePlaybackRange(range){
  const min=Number(range.min), span=Number(range.max)-min;
  const percent=span>0 ? (range.valueAsNumber-min)/span*100 : 0;
  range.style.setProperty('--range-fill',percent+'%');
 }
-const ROLES=[[-1,'Mono mix'],[0,'Front Left (L)'],[1,'Front Right (R)'],[2,'Centre (C)'],[3,'Subwoofer (LFE)'],[4,'Side Left (Ls)'],[5,'Side Right (Rs)'],[6,'Rear Left (Lrs)'],[7,'Rear Right (Rrs)']];
+const ROLES=[[-1,'Mono mix'],[0,'Front Left (L)'],[1,'Front Right (R)'],[2,'Centre (C)'],[3,'Subwoofer (LFE)'],[4,'Surround Left (Ls)'],[5,'Surround Right (Rs)'],[6,'Top Left (Ltm)'],[7,'Top Right (Rtm)']];
 /* The tile is named after the role it plays; the device name stays below. */
 const LOWPASS=[0,80,100,120,150];
 const LFEGAIN=[0,5,10];
-const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Side Left',5:'Side Right',6:'Rear Left',7:'Rear Right'};
+const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Surround Left',5:'Surround Right',6:'Top Left',7:'Top Right'};
 function title(ch,fallback){return ch!==undefined&&TITLE[ch]?TITLE[ch]:fallback;}
-const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'RL',7:'RR'};
-/* Room positions in % of the room box (top view, screen at the top). */
-const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,56],[5,92,56],[6,24,90],[7,76,90]];
+const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'TL',7:'TR'};
+/* Room positions in % of the room box (top view, screen at the top). Top
+ * L/R hang over the seat: their dots have a dashed ring. */
+const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,74],[5,92,74],[6,36,44],[7,64,44]];
 const cards={},nodes={};
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function key(mac){return mac.replace(/:/g,'');}
@@ -316,7 +318,7 @@ function short(ch){return ch===undefined?'?':SHORT[ch]||'?';}
 function buildRoom(){
  const room=document.getElementById('room');
  SPOTS.forEach(([ch,x,y])=>{const n=document.createElement('div');n.className='node';n.style.left=x+'%';n.style.top=y+'%';
-  n.innerHTML="<div class='dot'>"+short(ch)+"</div><div class='who'></div>";room.appendChild(n);nodes[ch]={el:n,who:n.querySelector('.who'),dot:n.querySelector('.dot'),keys:[]};
+  n.innerHTML="<div class='dot"+(ch>5?' top':'')+"'>"+short(ch)+"</div><div class='who'></div>";room.appendChild(n);nodes[ch]={el:n,who:n.querySelector('.who'),dot:n.querySelector('.dot'),keys:[]};
   n.onclick=()=>{const k=nodes[ch].keys[0];if(k)focusCard(k);};});
 }
 function focusCard(k){const c=cards[k];if(!c)return;c.el.scrollIntoView({behavior:'smooth',block:'center'});c.el.classList.add('flash');setTimeout(()=>c.el.classList.remove('flash'),1200);}
@@ -349,7 +351,7 @@ function bassInfo(s){
   return (mc?'LFE direct, no crossover':s.lowpass_hz?'Low-pass '+s.lowpass_hz+' Hz':'No crossover')+(s.invert?' · 180°':'');
  }
  if(s.channel!==0&&s.channel!==1&&s.channel!==-1||s.highpass_hz===undefined)return null;
- if(mc)return 'Full range (5.1/7.1)';
+ if(mc)return 'Full range (5.1/5.1.2)';
  if(s.highpass_hz)return 'High-pass '+s.highpass_hz+' Hz';
  return 'Full range'+(bassCtx.subHz===null?' · no subwoofer':bassCtx.subHz===0?' · crossover off':!bassCtx.frontHp?' · set on the subwoofer':'');
 }
@@ -367,7 +369,7 @@ function bassBuild(){
   "<div class='bd-row'><label for='bd-lp'>Crossover (stereo)</label><select id='bd-lp'>"+LOWPASS.map(v=>"<option value='"+v+"'>"+lpName(v)+"</option>").join('')+"</select><div class='bd-hint' id='bd-lp-h'></div></div>"+
   "<div class='bd-row'><span class='bd-lab'>Front speakers (stereo)</span><div class='bd-seg' role='group' aria-label='Front speakers'><button type='button' data-fh='1'>High-pass at crossover</button><button type='button' data-fh='0'>Full range</button></div><div class='bd-hint' id='bd-fh-h'></div></div>"+
   "<div class='bd-row'><span class='bd-lab'>Polarity</span><div class='bd-seg' role='group' aria-label='Polarity'><button type='button' data-inv='0'>0°</button><button type='button' data-inv='1'>180°</button></div><div class='bd-hint'>180° when the bass around the crossover sounds thin: the subwoofer stands farther away than the fronts, or its amplifier is late. Keep the one that sounds fuller from your seat.</div></div>"+
-  "<div class='bd-row'><label for='bd-lg'>LFE gain (5.1/7.1)</label><select id='bd-lg'>"+LFEGAIN.map(v=>"<option value='"+v+"'>"+(v?'+'+v+' dB':'0 dB')+"</option>").join('')+"</select><div class='bd-hint'>With films the LFE channel plays direct, with no crossover. +10 dB is the standard.</div></div>"+
+  "<div class='bd-row'><label for='bd-lg'>LFE gain (5.1/5.1.2)</label><select id='bd-lg'>"+LFEGAIN.map(v=>"<option value='"+v+"'>"+(v?'+'+v+' dB':'0 dB')+"</option>").join('')+"</select><div class='bd-hint'>With films the LFE channel plays direct, with no crossover. +10 dB is the standard.</div></div>"+
   "<div class='bd-hint' id='bd-al' hidden></div>"+
   "<div class='bd-act'><span class='msg' id='bd-msg'></span><button type='button' class='bd-c'>Close</button><button type='button' class='bd-save'>Save</button></div></div>";
  document.body.appendChild(bd);
@@ -394,7 +396,7 @@ function bassDraw(){
   'With stereo the subwoofer plays the mix of L and R below '+st.lp+' Hz (24 dB/octave). Pick about 1.5 times the lowest frequency your fronts play well.';
  bd.querySelectorAll('[data-fh]').forEach(b=>{b.classList.toggle('on',!off&&(b.dataset.fh==='1')===st.fh);b.disabled=off;});
  bdQ('#bd-fh-h').textContent=off?'Crossover Off: the front speakers play full range.':
-  st.fh?'The front speakers get a matching '+st.lp+' Hz high-pass and add up flat with the subwoofer. They play full range again while the subwoofer is offline, and with 5.1/7.1.':
+  st.fh?'The front speakers get a matching '+st.lp+' Hz high-pass and add up flat with the subwoofer. They play full range again while the subwoofer is offline, and with 5.1/5.1.2.':
   'The front speakers keep their bass and the subwoofer adds to it.';
  bd.querySelectorAll('[data-inv]').forEach(b=>b.classList.toggle('on',(b.dataset.inv==='1')===st.inv));
  /* Room EQ's alignment holds for the crossover and front setting it was
@@ -416,7 +418,8 @@ async function bassSave(){
 }
 function bassClose(){bd.hidden=true;const c=bdCard;bdCard=null;if(c)c.bassB.focus();}
 function rate(hz){return hz%1000?(hz/1000).toFixed(1)+' kHz':(hz/1000)+' kHz';}
-function layout(n){return n==8?['7.1','c-71']:n==6?['5.1','c-51']:n==2?['Stereo','c-st']:n==1?['Mono','c-mono']:[n+' ch','c-mono'];}
+/* An Apple TV's 8 channels (AAC) are its 5.1.2 render; a USB player's are a 7.1 file. */
+function layout(n,codec){return n==8?[/aac/i.test(codec||'')?'5.1.2':'7.1','c-71']:n==6?['5.1','c-51']:n==2?['Stereo','c-st']:n==1?['Mono','c-mono']:[n+' ch','c-mono'];}
 /* What a role plays from a stereo source (same table as spk_link.c):
  * front pair left/right, subwoofer and mono mix the mix, the rest silent. */
 function stereoRoute(role){
@@ -442,7 +445,7 @@ function playInfo(p,role){
  else{const s=stereoRoute(role);r.what=s==='silent'?'Silent in stereo':'Plays '+s;}
  const f=[p.codec||'?',p.sample_rate?rate(p.sample_rate):''];
  if(p.bits)f.push(p.bits+'-bit');
- f.push(layout(p.channels)[0],p.stream==='realtime'?'Realtime':'Buffered');
+ f.push(layout(p.channels,p.codec)[0],p.stream==='realtime'?'Realtime':'Buffered');
  if(!p.playing)f.push('paused');
  r.fmt=f.filter(Boolean).join(' · ');
  if(p.sync_ms!==undefined){const a=Math.abs(p.sync_ms);r.sync=(p.sync_ms>=0?'+':'')+p.sync_ms.toFixed(2)+' ms';r.syncC=a<0.5?'ok':a<2?'wa':'bad';r.i2s=(p.i2s_ppm>=0?'+':'')+p.i2s_ppm+' ppm';}
@@ -572,7 +575,7 @@ airPoll();
 function updateNow(list){
  const p=(list.find(s=>s.playback&&s.playback.active&&s.playback.playing)||list.find(s=>s.playback&&s.playback.active)||{}).playback;
  let t='—';
- if(p){const l=layout(p.channels)[0];t=[p.codec,p.sample_rate?rate(p.sample_rate):'',l].filter(Boolean).join(' · ')+(p.playing?'':' (paused)');}
+ if(p){const l=layout(p.channels,p.codec)[0];t=[p.codec,p.sample_rate?rate(p.sample_rate):'',l].filter(Boolean).join(' · ')+(p.playing?'':' (paused)');}
  document.getElementById('now-fmt').textContent=t;
  npP=p;npT=t;drawNp();
  const roles=new Set(list.filter(s=>s.channel>=0).map(s=>s.channel));

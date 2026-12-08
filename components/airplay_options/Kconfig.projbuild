@@ -409,18 +409,19 @@ menu "AirPlay Receiver"
             shows from it. AudioAccessory6,1 = HomePod (2nd generation),
             the HomePod icon. A name Apple does not know gives a generic
             speaker icon. Changing it may change how a sender treats the
-            receiver: check that 5.1 / 7.1 still arrives.
+            receiver: check that 5.1 / 5.1.2 still arrives.
 endmenu
 
 menu "Multichannel Experiment"
 
     config AIRPLAY_MULTICHANNEL
-        bool "Receive 5.1/7.1 AAC and play one channel"
+        bool "Receive 5.1/5.1.2 AAC and play one channel"
         default y
         help
-            EXPERIMENT. Also advertise AAC-LC 48 kHz 5.1 and 7.1 for buffered
-            audio and play a single channel of such a stream on both I2S
-            slots (decoded with Fraunhofer FDK AAC). Stereo AAC and realtime
+            EXPERIMENT. Also advertise AAC-LC 48 kHz 5.1 and 8 channels for
+            buffered audio (an Apple TV sends 5.1.2 in them, its render of
+            Dolby Atmos and 7.1) and play a single channel of such a stream
+            on both I2S slots (decoded with Fraunhofer FDK AAC). Stereo AAC and realtime
             (type 96) ALAC still play normally. Buffered stereo supports
             AAC at 44.1/48 kHz and ALAC at 44.1 kHz/16-bit or 48 kHz/24-bit.
             I2S follows the input rate, with a short silence at each switch.
@@ -430,36 +431,35 @@ menu "Multichannel Experiment"
         depends on AIRPLAY_MULTICHANNEL
         default AIRPLAY_MC_SPEAKER_L
         help
-            Which speaker of the 5.1/7.1 stream goes to this speaker's
+            Which speaker of the 5.1 or 5.1.2 stream goes to this speaker's
             output (the same signal on both I2S slots, L = R). This is only
             the default: the Streamer's Speakers page (Role) changes it live
             and the speaker remembers the choice across reboots.
 
             The speaker is found by name, not by a fixed channel number, so
-            the same setting works for 5.1 and 7.1. For 7.1, Apple TV sends
-            AAC channel configuration 7: C, pair, pair, pair, LFE. The names
-            below follow the 7.1 order C L R Ls Rs Lrs Rrs LFE (Apple's
-            AAC_7_1_B; FFmpeg and other receivers read configuration 7 the
-            same way); the ISO reading of configuration 7 would instead call
-            the first pair "front centre" and the second pair L/R. Check
-            with a 7.1 speaker test; if Front L/R and Side L/R come out
-            swapped, that is why.
+            the same setting works for 5.1 and 5.1.2. An Apple TV's
+            8-channel stream (format 40) is its own 5.1.2 render of Dolby
+            Atmos and 7.1: AAC channel configuration 7, C, L/R, the surround
+            pair, the top pair, LFE (measured with Dolby's Atmos test tones).
+            7.1's rear pair comes in the surround pair, its side pair in the
+            top pair.
 
-            Typical 7.1 placement (listener in the middle, facing the TV):
-              Front L/R  ~ 30 deg left/right of the screen
-              Centre     under/over the screen
-              Side L/R   ~ 90-110 deg, beside the listener
-              Rear L/R   ~ 135-150 deg, behind the listener
-              LFE        subwoofer (low-frequency effects, < ~120 Hz)
+            Typical placement (listener in the middle, facing the TV):
+              Front L/R     ~ 30 deg left/right of the screen
+              Centre        under/over the screen
+              Surround L/R  ~ 100-120 deg, beside or a little behind
+              Top L/R       on the ceiling, above or a little in front of
+                            the listener (or beside the listener, ~90 deg,
+                            without ceiling speakers)
+              LFE           subwoofer (low-frequency effects, < ~120 Hz)
             Every channel plays only on its own speaker: with 5.1 the stream
-            has no rear channels, so Rear L/R are silent; with 7.1 and no
-            rear speakers the rear channels are not heard.
+            has no top channels, so Top L/R are silent (Atmos heights are
+            then in the surrounds).
 
         config AIRPLAY_MC_SPEAKER_L
             bool "Front Left (L)"
             help
-                Main left speaker, ~30 deg left of the screen. In a 7.1
-                stream from Apple TV: the first channel pair, left.
+                Main left speaker, ~30 deg left of the screen.
         config AIRPLAY_MC_SPEAKER_R
             bool "Front Right (R)"
             help
@@ -476,24 +476,25 @@ menu "Multichannel Experiment"
                 only the extra bass effects, not the bass of the other
                 speakers.
         config AIRPLAY_MC_SPEAKER_LS
-            bool "Side Left (Ls)"
+            bool "Surround Left (Ls)"
             help
-                Left surround, beside the listener (~90-110 deg). In 5.1
-                this is the (only) left surround speaker.
+                Left surround, beside or a little behind the listener
+                (~100-120 deg). Also 7.1's left rear channel.
         config AIRPLAY_MC_SPEAKER_RS
-            bool "Side Right (Rs)"
+            bool "Surround Right (Rs)"
             help
-                Right surround, beside the listener (~90-110 deg).
+                Right surround, beside or a little behind the listener
+                (~100-120 deg). Also 7.1's right rear channel.
         config AIRPLAY_MC_SPEAKER_LRS
-            bool "Rear Left (Lrs)"
+            bool "Top Left (Ltm)"
             help
-                Left rear surround, behind the listener (~135-150 deg).
-                7.1 only; a 5.1 stream plays Side Left here.
+                Left height speaker, on the ceiling. Dolby Atmos heights
+                and 7.1's left side channel; silent with 5.1.
         config AIRPLAY_MC_SPEAKER_RRS
-            bool "Rear Right (Rrs)"
+            bool "Top Right (Rtm)"
             help
-                Right rear surround, behind the listener (~135-150 deg).
-                7.1 only; a 5.1 stream plays Side Right here.
+                Right height speaker, on the ceiling. Dolby Atmos heights
+                and 7.1's right side channel; silent with 5.1.
         config AIRPLAY_MC_SPEAKER_MIX
             bool "Mono mix of all speakers (no LFE)"
             help

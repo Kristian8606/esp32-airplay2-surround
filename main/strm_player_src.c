@@ -504,8 +504,10 @@ static uint32_t le32(const uint8_t *p) {
 #define SPK_SL 0x200U
 #define SPK_SR 0x400U
 
-/* Internal slots: 0 L, 1 R, 2 C, 3 LFE, 4 Ls, 5 Rs, 6 Lrs, 7 Rrs. The
- * file's channels come in the order of the mask's bits. */
+/* Internal slots: 0 L, 1 R, 2 C, 3 LFE, 4 Ls, 5 Rs (Surround L/R), 6 Lrs,
+ * 7 Rrs (Top L/R). The file's channels come in the order of the mask's
+ * bits. A 7.1 file is laid out as an Apple TV renders 7.1 into its 5.1.2
+ * (format 40): the back pair on Surround, the side pair on Top. */
 static bool map_channels(wav_info_t *w) {
   const uint32_t m = w->mask;
   int8_t bit_slot[11];
@@ -522,7 +524,7 @@ static bool map_channels(wav_info_t *w) {
   } else if (w->channels == 6 && (m == 0x3FU || m == 0x60FU)) {
     w->layout = 6; /* 5.1 with back or side surrounds: both are Ls/Rs */
   } else if (w->channels == 8 && m == 0x63FU) {
-    w->layout = 8; /* 7.1: sides are Ls/Rs, backs Lrs/Rrs */
+    w->layout = 8; /* 7.1: backs are Ls/Rs, sides Lrs/Rrs (Top) */
   } else {
     return false;
   }
@@ -530,14 +532,14 @@ static bool map_channels(wav_info_t *w) {
   bit_slot[1] = 1;  /* FR */
   bit_slot[2] = 2;  /* FC */
   bit_slot[3] = 3;  /* LFE */
-  bit_slot[9] = 4;  /* SL */
-  bit_slot[10] = 5; /* SR */
+  bit_slot[4] = 4;  /* BL */
+  bit_slot[5] = 5;  /* BR */
   if (w->layout == 8) {
-    bit_slot[4] = 6; /* BL */
-    bit_slot[5] = 7; /* BR */
+    bit_slot[9] = 6;  /* SL on Top L, as an Apple TV plays 7.1 */
+    bit_slot[10] = 7; /* SR */
   } else {
-    bit_slot[4] = 4; /* 5.1 back pair as Ls/Rs */
-    bit_slot[5] = 5;
+    bit_slot[9] = 4;  /* 5.1 side pair as Ls/Rs */
+    bit_slot[10] = 5;
   }
   int ch = 0;
   w->present = 0;
@@ -584,7 +586,7 @@ esp_err_t flac_parse(const uint8_t *buf, size_t len, wav_info_t *w, uint64_t *to
     return ESP_ERR_NOT_SUPPORTED;
   }
   static const int8_t k6[6] = {0, 1, 2, 3, 4, 5};       /* BL/BR as Ls/Rs */
-  static const int8_t k8[8] = {0, 1, 2, 3, 6, 7, 4, 5}; /* BL/BR = Lrs/Rrs, SL/SR = Ls/Rs */
+  static const int8_t k8[8] = {0, 1, 2, 3, 4, 5, 6, 7}; /* BL/BR = Ls/Rs, SL/SR = Top */
   const int8_t *map = NULL;
   switch (w->channels) {
     case 1: w->slot[0] = 0; w->layout = 1; break;

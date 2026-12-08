@@ -97,6 +97,7 @@ button.eq-btn{background:none;font-family:inherit;cursor:pointer}
 .rew-dlg .node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:96px}
 .rew-dlg .node .dot{width:50px;height:46px;border-radius:14px;border:1px dashed rgba(255,255,255,.22);color:#5d5d63;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;background:#08080a;transition:all .25s;position:relative}
 .rew-dlg .node .who{font-size:10px;color:var(--muted,#8d8d93);max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:12px}
+.rew-dlg .node .dot.top{outline:1px dashed rgba(255,255,255,.28);outline-offset:4px}
 .rew-dlg .node.on .dot{border:1px solid rgba(255,255,255,.75);color:#fff}
 .rew-dlg .node.live .dot{border:none;color:#fff;background:#141418;box-shadow:0 0 0 2px var(--accent,#8b5cff),0 0 22px var(--accent-glow,rgba(139,92,255,.55))}
 @media(max-width:560px){.rew-dlg{padding:16px;border-radius:18px}.rew-h h2{font-size:19px}.rew-ways button{padding:8px 12px}.rew-dlg .node{width:70px}.rew-dlg .node .dot{width:36px;height:36px;font-size:11px}.rew-dlg .node .who{font-size:9px;max-width:70px}}
@@ -106,9 +107,9 @@ const st=document.createElement('style');st.textContent=css;document.head.append
 const WAYS={full:'whole speaker',woofer:'woofer',tweeter:'tweeter'};
 /* The roles and where they sit on the map: the window's own, as the
  * Speakers page has them, so any page can open it. */
-const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Side Left',5:'Side Right',6:'Rear Left',7:'Rear Right'};
-const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'RL',7:'RR'};
-const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,56],[5,92,56],[6,24,90],[7,76,90]];
+const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Surround Left',5:'Surround Right',6:'Top Left',7:'Top Right'};
+const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'TL',7:'TR'};
+const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,74],[5,92,74],[6,36,44],[7,64,44]];
 const short=ch=>ch===undefined?'?':SHORT[ch]||'?';
 const SEAT="<svg viewBox='0 0 24 24' role='img' aria-label='Your seat'><path d='M6 10V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3'/><path d='M4 13a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v4H4z'/><path d='M6 17v2M18 17v2'/></svg>";
 const e=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -240,7 +241,7 @@ function buildWin(){
  ov.innerHTML="<div class='rew-dlg' role='dialog' aria-modal='true' aria-labelledby='rew-t'>"+
   "<div class='rew-h'><h2 id='rew-t'>Set up with REW</h2><button type='button' class='rew-x' aria-label='Close'>&times;</button></div>"+
   "<p class='rew-hint'>In REW: output <b>AirPlay to <span class='rew-strm'></span></b>. Channel L or R (L+R plays 6 dB louder and clips from about -6 dBFS). No timing reference is needed. Only the speaker you click plays; the others stay silent. <b>Start with the volume low</b>: REW and the phone's volume set the level here, not the Streamer's Test level.</p>"+
-  "<div class='rew-warn rew-mc' hidden>A 5.1 or 7.1 stream is playing: the marked speaker plays its own channel, not L+R. Play stereo from REW.</div>"+
+  "<div class='rew-warn rew-mc' hidden>A surround stream is playing: the marked speaker plays its own channel, not L+R. Play stereo from REW.</div>"+
   "<div class='rew-warn rew-clip' hidden></div>"+
   "<div class='room rew-room'><div class='floor'></div><div class='ring'></div><div class='screen'></div><div class='seat' title='You'>"+SEAT+"</div></div>"+
   "<div class='rew-mix'></div>"+
@@ -260,7 +261,7 @@ function buildWin(){
  document.body.appendChild(ov);
  const room=ov.querySelector('.rew-room');
  SPOTS.forEach(([ch,x,y])=>{const n=document.createElement('div');n.className='node';n.style.left=x+'%';n.style.top=y+'%';
-  n.innerHTML="<div class='dot'>"+short(ch)+"</div><div class='who'></div>";room.appendChild(n);
+  n.innerHTML="<div class='dot"+(ch>5?' top':'')+"'>"+short(ch)+"</div><div class='who'></div>";room.appendChild(n);
   nodes[ch]={el:n,who:n.querySelector('.who'),dot:n.querySelector('.dot'),macs:[]};
   n.onclick=()=>clickRole(ch);});
  ov.querySelector('.rew-x').onclick=closeWin;ov.querySelector('.rew-c').onclick=closeWin;

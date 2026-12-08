@@ -57,6 +57,10 @@ receiver.
 | m3u / m3u8 playlists | from the stick or a web server; up to 500 songs |
 | Mono, stereo, 5.1, 7.1 | 44.1 / 48 kHz, and hi-res 88.2 / 96 / 176.4 / 192 kHz |
 
+A 7.1 file plays as an Apple TV plays 7.1: its rear pair on the **Surround**
+speakers, its side pair on the **Top** speakers, so a speaker plays the same
+channel from both.
+
 Not played: 32-bit and floating-point WAV, Ogg, Opus, WMA and DSD. A file
 the player cannot play just shows a message, and the next song starts.
 

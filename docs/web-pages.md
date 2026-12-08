@@ -61,16 +61,16 @@ Below it, one tile per connected speaker, side by side:
 
 | Field | What it does |
 |---|---|
-| **Role** | which channel it plays: Front Left … Rear Right, or Mono mix |
+| **Role** | which channel it plays: Front Left … Top Right, or Mono mix |
 | **Level (dB)** | trim from −30 to 0 dB; turn the louder speakers down, the quietest stays at 0 dB |
 | **Delay (ms)** | 0–50 ms; about **2.9 ms per metre** a speaker is closer to the listener than the farthest one |
 | **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](../README.md#subwoofer-and-bass)) |
-| **Crossover (stereo)** | subwoofer only: Off, 80, 100, 120 (default) or 150 Hz, a 24 dB/oct Linkwitz-Riley low-pass for stereo sources; the LFE of 5.1/7.1 plays direct |
+| **Crossover (stereo)** | subwoofer only: Off, 80, 100, 120 (default) or 150 Hz, a 24 dB/oct Linkwitz-Riley low-pass for stereo sources; the LFE of 5.1/5.1.2 plays direct |
 | **Polarity** | subwoofer only: 0° or 180°, when the subwoofer and the fronts cancel around the crossover |
 | **Front speakers (stereo)** | subwoofer only: **High-pass at crossover** (default) gives the front pair and a mono mix speaker the matching 24 dB/oct high-pass, so they add up flat with the subwoofer; **Full range** keeps their bass. They play full range by themselves while no subwoofer is connected, its crossover is Off, or the source is 5.1/7.1 |
-| **LFE gain (5.1/7.1)** | subwoofer only: 0, +5 or +10 dB on the LFE channel of surround streams |
-| **Live status** | coloured tags: format, rate and bits (`AAC · 48 kHz · 24-bit`), layout (`7.1`, `5.1`, `Stereo`), the channel actually played, buffered or realtime stream, playout sync and I2S correction, buffer fill, TSF quality |
-| **Bass** | subwoofer and fronts: the crossover in use (*Low-pass 120 Hz*, *LFE direct, no crossover* with 5.1/7.1, *· 180°* with the polarity flipped), a front's *High-pass 120 Hz* or *Full range* and why |
+| **LFE gain (5.1/5.1.2)** | subwoofer only: 0, +5 or +10 dB on the LFE channel of surround streams |
+| **Live status** | coloured tags: format, rate and bits (`AAC · 48 kHz · 24-bit`), layout (`5.1.2`, `5.1`, `Stereo`; `7.1` for a USB player's 7.1 file), the channel actually played, buffered or realtime stream, playout sync and I2S correction, buffer fill, TSF quality |
+| **Bass** | subwoofer and fronts: the crossover in use (*Low-pass 120 Hz*, *LFE direct, no crossover* with 5.1/5.1.2, *· 180°* with the polarity flipped), a front's *High-pass 120 Hz* or *Full range* and why |
 | **Wi-Fi** | the access point's signal as the speaker hears it: bars beside the status and a row with dBm, green from −65 dBm up (strong, good), yellow to −72 (fair), red below (weak); it comes with the speaker's status every 2 s and the page shows it every 3 s, no extra request. A speaker with older firmware shows — until the Streamer updates it |
 | **Links** | the speaker's own page and its **EQ**; on the subwoofer also **Bass** |
 | **Amplifier line** | only when the speaker reports it: a red outline and *Amplifier problem: the speaker is silent* (its TAS5805M did not answer, or a fault), or a yellow *temperature warning*, with **Set amplifier** to its Amplifier card |
@@ -88,7 +88,7 @@ calibration microphone.
 
 **Firmware.** The panel under Calibration & Room EQ updates the Streamer and its
 speakers ([Updates](install.md#6-updates)). Its title shows the state while
-it is closed (*All up to date*, *Updating Rear Left…*). The **Streamer** row
+it is closed (*All up to date*, *Updating Top Left…*). The **Streamer** row
 shows the build it runs, with **Choose .bin** and **Update Streamer**; the
 **Speakers** row shows the speaker firmware the Streamer holds and the build
 of every speaker, with **Choose .bin** and **Update speakers**. A row takes
@@ -146,7 +146,7 @@ Streamer, so every browser shows them; otherwise in the browser.
 
 | Card | What it does |
 |---|---|
-| **Surround speaker (5.1 / 7.1)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |
+| **Surround speaker (5.1 / 5.1.2)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |
 | **Loudness** | ISO 226 loudness compensation: restores bass and treble at low volume |
 | **Output mode** | **Mono**: both outputs play the speaker's channel full range. **Bi-amp**: one output the tweeter, the other the woofer, through an LR2 / LR4 / LR8 crossover at 800–8000 Hz, with a delay (up to 2 ms) and polarity per output (see [Option B](hardware.md#option-b--dac--any-amplifier)). A subwoofer is Mono only. |
 | **Output filters** | per output a chain of up to **24 biquad filters**: peak, low-pass, high-pass, band-pass, notch, low shelf, high shelf, computed as REW's Generic equaliser does (RBJ Audio EQ Cookbook: the same frequency, gain and Q give the same curve; a shelf's frequency is its centre, Q 0.71 = 12 dB/octave); a curve and sliders with Hz / Q, a headroom check, a **preamp** and a **mute** button |
