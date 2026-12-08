@@ -2,8 +2,8 @@
  * Streamer as /rew.js.
  *  - Every page that loads it: while the mode is on, a bar at the top
  *    ("REW: only <name> plays") with Exit.
- *  - /speakers (it has .rew-open-btn buttons): the "Set up with REW" window, the same
- *    room map as the page. Click a speaker: only it plays; click it again:
+ *  - A page with .rew-open-btn buttons (/speakers, /roomeq): the "Set up
+ *    with REW" window, with its own room map. Click a speaker: only it plays; click it again:
  *    none plays. A bi-amp speaker also gets Whole / Woofer / Tweeter and
  *    "Invert the tweeter". Closing the window keeps the mode on (measure
  *    with the window behind REW); Exit or 15 minutes without an action end
@@ -79,15 +79,34 @@ button.eq-btn{background:none;font-family:inherit;cursor:pointer}
 .rew-imp-act .rew-imp-msg{flex:1;min-width:140px;font-size:12px;color:var(--muted,#8d8d93)}
 .rew-imp-act .rew-imp-msg.ok{color:#7ee2a0}.rew-imp-act .rew-imp-msg.err{color:#ff8a80}
 .rew-b:disabled{opacity:.4;cursor:not-allowed}
-@media(max-width:560px){.rew-dlg{padding:16px;border-radius:18px}.rew-h h2{font-size:19px}.rew-ways button{padding:8px 12px}}
+/* The window's room map, its own (as the Speakers page draws it), so it
+ * looks the same on every page that opens the window. */
+.rew-dlg .room{position:relative;width:100%}
+.rew-dlg .room .floor{position:absolute;inset:2%;border:1px solid var(--line,rgba(255,255,255,.08));border-radius:28px;background:radial-gradient(circle at 50% 58%,var(--room-glow,rgba(139,123,255,.10)),transparent 55%)}
+.rew-dlg .room .screen{position:absolute;left:32%;right:32%;top:1.5%;height:5px;border-radius:3px;background:var(--glow,linear-gradient(90deg,#3b5bff,#8b5cff 50%,#ff3d7f));box-shadow:0 0 18px var(--accent-glow,rgba(139,92,255,.6))}
+.rew-dlg .room .ring{position:absolute;left:50%;top:56%;width:56%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid var(--line,rgba(255,255,255,.08));background:rgba(0,0,0,.18)}
+.rew-dlg .room .seat{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);color:var(--muted,#8d8d93)}
+.rew-dlg .room .seat svg{width:28px;height:28px;stroke:var(--muted,#8d8d93);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.rew-dlg .node{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;width:96px}
+.rew-dlg .node .dot{width:50px;height:46px;border-radius:14px;border:1px dashed rgba(255,255,255,.22);color:#5d5d63;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;background:#08080a;transition:all .25s;position:relative}
+.rew-dlg .node .who{font-size:10px;color:var(--muted,#8d8d93);max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:12px}
+.rew-dlg .node.on .dot{border:1px solid rgba(255,255,255,.75);color:#fff}
+.rew-dlg .node.live .dot{border:none;color:#fff;background:#141418;box-shadow:0 0 0 2px var(--accent,#8b5cff),0 0 22px var(--accent-glow,rgba(139,92,255,.55))}
+@media(max-width:560px){.rew-dlg{padding:16px;border-radius:18px}.rew-h h2{font-size:19px}.rew-ways button{padding:8px 12px}.rew-dlg .node{width:70px}.rew-dlg .node .dot{width:36px;height:36px;font-size:11px}.rew-dlg .node .who{font-size:9px;max-width:70px}}
 `;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
 
 const WAYS={full:'whole speaker',woofer:'woofer',tweeter:'tweeter'};
+/* The roles and where they sit on the map: the window's own, as the
+ * Speakers page has them, so any page can open it. */
+const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Side Left',5:'Side Right',6:'Rear Left',7:'Rear Right'};
+const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'RL',7:'RR'};
+const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,56],[5,92,56],[6,24,90],[7,76,90]];
+const short=ch=>ch===undefined?'?':SHORT[ch]||'?';
 const SEAT="<svg viewBox='0 0 24 24' role='img' aria-label='Your seat'><path d='M6 10V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3'/><path d='M4 13a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v4H4z'/><path d='M6 17v2M18 17v2'/></svg>";
 const e=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let state={active:false},speakers=[],biamp={},timer=null,busy=false;
-const opens=document.querySelectorAll('.rew-open-btn'),page=opens.length>0; /* /speakers only */
+const opens=document.querySelectorAll('.rew-open-btn'),page=opens.length>0; /* /speakers, /roomeq */
 
 /* ---- REW filters (docs/calibration.md, Filters from REW)
  * Two text formats, one parser: REW "Export filter settings as text" with
