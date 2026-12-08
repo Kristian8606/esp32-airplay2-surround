@@ -904,10 +904,13 @@ async function poll(){
 function sweepOpts(){return {all_ways:false,length_ms:+$id('m-len').value,lo_hz:Math.round(+$id('m-lo').value),
  hi_hz:Math.round(+$id('m-hi').value),level_db:+$id('m-lvl').value,repeats:+$id('m-rep').value};}
 /* One sweep of a speaker: raw (EQ off) for the correction, or as it plays
- * (its EQ on) for the check after Apply & Save and the alignments. */
+ * (its EQ on) for the check after Apply & Save and the alignments. Never
+ * louder than that speaker may play (saLevel: the Level, 3 dB under the
+ * Test level, its limit). */
 async function startSweep(mac,raw,perWay,allWays,over,pos,noAsk){
  if(stream&&!noAsk&&!confirm('The Apple TV is connected to the Streamer. The measurement disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return false;
- try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sweep',mac,raw,per_way:perWay&&!isSub(mac),...sweepOpts(),...(over||{}),all_ways:!!(allWays&&perWay)})});
+ const o=Object.assign(sweepOpts(),over||{});o.level_db=Math.min(o.level_db,saLevel(mac));
+ try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sweep',mac,raw,per_way:perWay&&!isSub(mac),...o,all_ways:!!(allWays&&perWay)})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return false;}
   pendingPos=pos||$id('pos').value;busy=true;measuring=mac;buttons();setMsg('Starting…');
  }catch(e){setMsg('Error','err');return false;}
