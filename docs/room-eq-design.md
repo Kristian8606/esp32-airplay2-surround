@@ -72,6 +72,27 @@ repeats would not fit an S3 with 8 MB PSRAM, so 512k is limited. The radio
 and the USB player free the recording when they start
 (`strm_calib_release_recording`).
 
+## Speaker cards on the Streamer
+
+The page keeps a **card** per speaker (`main/strm_roomeq_store.c`): its
+measurements, its correction's settings, state and check, as JSON the
+Streamer does not read. A measurement keeps only the two responses the page
+uses (the room's 500 ms window and the frequency-dependent one), each 499
+points of the 1/48-octave grid as 16-bit hundredths of a dB in base64
+(exact, as the page rounds to 0.01 dB): about 3 KB a measurement.
+
+| | |
+|---|---|
+| Where | the S3 with 16 MB: the start of `userdata` (0x920000). The P4: the end of `storage` (0xC20000, 0x3E0000), past the first 3 MB, the most a speaker's firmware image takes there (the speakers' app slot is 0x300000; `strm_fw.c` stops an image before the cards). The S3 with 8 MB: none, the page keeps the cards in the browser. |
+| Slots | 8 (`SURROUND_MAX_SPEAKERS`) of 96 KB (0x18000, whole 4 KB sectors): 768 KB. A card for a new speaker takes an empty slot, else the oldest. |
+| Header | 64 bytes: magic `RQS1`, version 1, MAC, flags (bit 0: the page saved this speaker's EQ), length, CRC32 of the card, the page's time |
+| Write | the card's sectors erased, the card written, the header last: a write cut by a power loss leaves the slot empty, never half a card. A task at priority 2 writes a sector at a time with 20 ms between, through a 4 KB internal buffer. Until it is written a read gets the card from memory. |
+| Read | the header and the CRC are checked at the first request; a slot that fails is empty |
+| When | the page writes a card after a measurement, on Apply & Save and on a deletion; changes in between stay in the browser until then |
+
+No file system and no change to the partition tables, which only change
+over USB.
+
 ## Protocol
 
 Protocol 14 (`common/surround/surround_proto.h`): `CAL_PLAY` carries the

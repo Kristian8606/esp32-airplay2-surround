@@ -190,6 +190,27 @@ embedded bytes as they are, in chunks of at most 1024 bytes
   (`wifi_is_connected()`), `404 Not Found`, `text/plain`, `Not Found`;
   else (the set-up access point) the same 302 redirect.
 
+## The Streamer's own: Calibration & Room EQ
+
+Not part of the shared core (`main/web_streamer.c`,
+`main/strm_roomeq_store.c`), listed here for the page that calls them
+(`web/roomeq.html`; [Room calibration and Room EQ](calibration.md)).
+
+| Method, URI | Admin | Answer |
+|---|---|---|
+| GET `/api/speakers` | — | every speaker; with a calibration applied also `distance_m` (from it) and `eq_after_cal` (its EQ saved since) |
+| GET `/api/calibration` | — | the state of a measurement, the Test level and limits; `applied_t`: when Calibrate was last applied (ms since 1970, from the browser) |
+| POST `/api/calibration` `{"action":"apply","t":…}` | yes | applies Calibrate's proposal; `t` is kept with each applied speaker's distance, and its `eq_after_cal` cleared |
+| POST `/api/calibration` `{"action":"tone","mac":…}` | yes | Test: 3 s of pink noise from that speaker through its EQ, at Check levels' level plus its Level; refused while a measurement runs or the REW mode is on |
+| POST `/api/speakers/eq?mac=…&action=both` | yes | as before; when it succeeds, that speaker's `eq_after_cal` is set |
+| GET `/api/roomeq/store` | — | `{available, slot_bytes, slots, items: [{mac, bytes, t, saved}]}`; `available` false without room (an S3 with 8 MB) |
+| GET `/api/roomeq/store?mac=…` | — | the speaker's card (JSON), or 404 |
+| POST `/api/roomeq/store?mac=…&t=…[&saved=1]` | yes | the card as the body (at most `slot_bytes`, else 413); written to flash in the background |
+| POST `/api/roomeq/store?mac=…&action=delete` | yes | the card goes |
+
+The MAC is not URL-decoded by the server: `aa:bb:…` as it is (`%3A` is
+taken too).
+
 ## Helpers (web_server_internal.h)
 
 ### web_serve_page(req, start, end)

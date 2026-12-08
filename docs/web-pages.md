@@ -47,7 +47,8 @@ Click a position to jump to its speaker. Above both: what is playing now
 (`AAC · 48 kHz · Stereo`), how many positions are taken and the colour
 switch.
 
-**Set up with REW** (on the room map and next to Room EQ) opens a window
+**Set up with REW** (on the room map, and at the top of Calibration & Room
+EQ) opens a window
 with the same map for measuring with REW on a Mac: click a speaker and only
 it plays, choose a bi-amp speaker's driver, switch its EQ or flip its
 tweeter while measuring, and paste REW's filters for it
@@ -78,7 +79,14 @@ Every speaker keeps its settings in its own flash and applies a change at
 once, also while playing. A warning shows when two speakers have the same
 role.
 
-**Firmware.** The panel under Room calibration updates the Streamer and its
+**Calibration & Room EQ.** Under the room map, one line on the
+measurements with the Streamer's microphone: how many speakers have their
+EQ saved from there (when the Streamer keeps their cards), when Calibrate
+was last applied, and in yellow every speaker whose EQ changed since.
+**Open** goes to its page, below. It shows on a Streamer with the
+calibration microphone.
+
+**Firmware.** The panel under Calibration & Room EQ updates the Streamer and its
 speakers ([Updates](install.md#6-updates)). Its title shows the state while
 it is closed (*All up to date*, *Updating Rear Left…*). The **Streamer** row
 shows the build it runs, with **Choose .bin** and **Update Streamer**; the
@@ -104,6 +112,25 @@ it like music from an iPhone (the front pair and the subwoofer). A station
 started while AirPlay plays disconnects the AirPlay sender first; an AirPlay
 sender that connects stops the radio. HLS streams and station playlists
 (`.m3u`, `.pls`) are planned.
+
+## Streamer: Calibration & Room EQ (`http://<streamer-ip>/roomeq`)
+
+One page for everything the microphone measures
+([Room calibration and Room EQ](calibration.md)), from the top:
+
+| Part | What it does |
+|---|---|
+| **Set up with REW**, **Room EQ on/off** | the REW window, as on the speakers page; every speaker's EQ on or off until it restarts (not saved) |
+| **Setup** | the microphone position (1–5), the microphone and **Test mic**, the **Test level**, the graphs' smoothing, window and range, the sweep's settings under **Advanced**, where the measurements are kept, **Delete all**. Folded, it is one line. |
+| **Speaker chips** | one per speaker, its dot in the colour of its card's state; a click scrolls to the card |
+| **Step 1: EQ for each speaker** | a card per speaker: its state, level, delay and distance, positions measured, **Measure**, **Calculate**, **Apply**, **Apply & Save**, **Measure the check**; **More** with Target and filters for that speaker, Check levels, its limit, Export for REW and Delete; its graph (a bi-amp speaker's with **Whole speaker** and **Drivers** tabs) and its filters with **Lock** |
+| **Step 2: Levels and delays** | **Calibrate**, the time of the last one, a warning when an EQ changed since, and a table of every speaker's distance, delay and level with **−**, **+** and **Test** |
+| **Step 3: Subwoofer and front speakers** | the subwoofer's timing, **Measure together** and its level; shown with a subwoofer and a front speaker |
+
+Connected speakers come first, in the order of their roles; a speaker not
+connected keeps its card, grey. On a phone a card is one column. On an
+ESP32-P4 Streamer (or an S3 with 16 MB of flash) the cards are kept on the
+Streamer, so every browser shows them; otherwise in the browser.
 
 ## Speaker: main page (`http://<speaker-ip>/`)
 
