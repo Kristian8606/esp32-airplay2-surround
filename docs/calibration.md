@@ -278,8 +278,9 @@ what the correction uses. Measurements with the speaker's EQ on are
 dashed. Once calculated, the graph also draws the target line, the
 expected curve and the check. A subwoofer's graph runs from 15 to 400 Hz.
 A bi-amp speaker's has two tabs: **Whole speaker** (both drivers together)
-and **Drivers** (each driver with its target, the crossover as a line, and
-the [alignment of the drivers](#bi-amp-drivers)).
+and **Drivers** (each driver with its target and the crossover as a line).
+The [alignment of the drivers](#bi-amp-drivers) has a tab of its own on
+the card.
 
 ### Correct
 
@@ -354,11 +355,13 @@ Hz** uses the speaker's own sound up there instead.
   restart (and writes the card to the Streamer). They replace the EQ bands and levels of the outputs; the high-
   and low-pass bands, crossover, polarity and delay stay.
 
-#### Room EQ or REW: a card's two tabs
+#### Room EQ or REW: a card's tabs
 
 A card has two tabs, **Room EQ · microphone** and **REW**: the one the
 speaker uses comes first, marked *in use*, and opens when that changes;
-the other stays behind, a click away. The Streamer notes where a speaker's
+the other stays behind, a click away. A bi-amp speaker has a third,
+**Alignment**: its drivers' delay and polarity
+([Bi-amp drivers](#bi-amp-drivers)), the same for either EQ. The Streamer notes where a speaker's
 saved EQ came from whenever Room EQ or the REW window saves it (an EQ
 saved on the speaker's own page is not seen).
 
@@ -397,21 +400,26 @@ level.
 
 ### Bi-amp drivers
 
-In a bi-amp speaker's **Drivers** tab, **Measure for alignment** measures
-the woofer, the tweeter and both together in one run, as the speaker plays
-now. Both drivers are placed on one time base, each sweep from the time the
-speaker played it to a fraction of a sample (it repeats within about ±5 µs
-from one microphone position). The page tries every delay of the earlier
-driver from 0 to 2 ms (0.01 ms steps) and both polarities of the tweeter,
-and keeps the sum closest to both drivers in phase from half to twice the
-crossover frequency. It draws the sum now, the sum with the proposal and
-the sum measured together over the drivers' graph, and says how much the
-sum loses at the crossover (for example 19.9 dB → 0.1 dB) and the new delay
-and polarity of each output. When the best polarity is not the usual one
-for the slope (LR2 inverted, LR4 and LR8 not), a driver is probably wired
-the other way round. Nothing changes until **Apply** or **Apply & Save**,
-which set only the delays and the polarity. Its sweeps do not go on the
-card.
+In a bi-amp speaker's **Alignment** tab, next to **REW** and **Room EQ ·
+microphone** on its card, **Measure for alignment** measures the woofer,
+the tweeter and both together in one run, as the speaker plays now, with
+the Streamer's microphone: after the EQ, whether it came from REW or from
+Room EQ (the EQ changes the drivers' phase). Both drivers are placed on
+one time base, each sweep from the time the speaker played it to a
+fraction of a sample (it repeats within about ±5 µs from one microphone
+position). The page tries every delay of the earlier driver from 0 to 2 ms
+(0.01 ms steps) and both polarities of the tweeter, and keeps the sum
+closest to both drivers in phase from half to twice the crossover
+frequency. Its own graph shows only the sums: now, with the proposal and
+measured together, around the crossover. It says how much the sum loses at
+the crossover (for example 19.9 dB → 0.1 dB) and the new delay and
+polarity of each output. When the best polarity is not the usual one for
+the slope (LR2 inverted, LR4 and LR8 not), a driver is probably wired the
+other way round. Nothing changes until **Apply & Save**, which sets
+only the delays and the polarity. Its sweeps do not go on the
+card. Each driver's level is judged in its own band (the tweeter above half
+the crossover, the woofer below twice it), so a tweeter does not read quiet
+for the part of the sweep it does not play.
 
 ## Subwoofer and front speakers
 
@@ -626,7 +634,7 @@ A 5.1 or 5.1.2 stream plays each speaker's own channel, not L+R: play stereo
 from REW. Calibration and Room EQ do not start while the mode is on.
 
 A good order for a bi-amp speaker: the EQ of each driver (Woofer, then
-Tweeter), then their delay and polarity (the [Drivers](#bi-amp-drivers) tab
+Tweeter), then their delay and polarity (the [Alignment](#bi-amp-drivers) tab
 of its card, or by ear with **Invert the tweeter** and REW's RTA), then
 **Calibrate** (Levels and delays) for level and delay against the other speakers.
 

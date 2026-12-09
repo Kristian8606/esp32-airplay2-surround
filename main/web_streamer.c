@@ -661,13 +661,16 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
                                .level_db10 = dflt, .repeats = 1};
       /* Absent = REW's default; present = a number in its type's range, or
        * the range error below (strm_calib_sweep_start checks the real ranges). */
-      long len = o.sweep_ms, lo = o.lo_hz, hi = o.hi_hz, lvl = o.level_db10, rep = o.repeats;
+      long len = o.sweep_ms, lo = o.lo_hz, hi = o.hi_hz, lvl = o.level_db10, rep = o.repeats,
+           xo = 0;
       const bool ok = opt_int(j, "length_ms", 1.0, 0, UINT16_MAX, &len) &&
                       opt_int(j, "lo_hz", 1.0, 0, UINT16_MAX, &lo) &&
                       opt_int(j, "hi_hz", 1.0, 0, UINT16_MAX, &hi) &&
                       opt_int(j, "level_db", 10.0, INT16_MIN, INT16_MAX, &lvl) &&
-                      opt_int(j, "repeats", 1.0, 0, UINT8_MAX, &rep);
+                      opt_int(j, "repeats", 1.0, 0, UINT8_MAX, &rep) &&
+                      opt_int(j, "xo_hz", 1.0, 0, UINT16_MAX, &xo);
       o.sweep_ms = (uint16_t)len;
+      o.xo_hz = (uint16_t)xo;
       o.lo_hz = (uint16_t)lo;
       o.hi_hz = (uint16_t)hi;
       o.level_db10 = (int16_t)lvl;

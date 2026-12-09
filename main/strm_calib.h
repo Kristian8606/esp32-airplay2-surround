@@ -130,6 +130,8 @@ typedef struct {
   int16_t level_db10; /* RMS, tenths of a dB below full scale */
   uint8_t repeats;    /* 1 .. STRM_CAL_REPEATS_MAX */
   bool all_ways;      /* per way: also both drivers together (ALL_WAYS) */
+  uint16_t xo_hz;     /* per way: the drivers' crossover, for each one's
+                         quiet check in its own band; 0 = not given */
 } strm_cal_sweep_opts_t;
 #define STRM_CAL_LEVEL_MIN_DB10 (-400)
 #define STRM_CAL_LEVEL_MAX_DB10 (-30)  /* REW: -3 dBFS RMS at most */

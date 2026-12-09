@@ -579,6 +579,10 @@ static void stream_ended(void) {
 
 /* One forwarded call: the same sound_engine call RTSP made on the Streamer,
  * plus the amplifier and LED events RTSP would raise around it. */
+/* Set by CAL_PLAY when its play ends: the link timeout counts from then,
+ * as the Streamer sends nothing meanwhile (protocol 17). */
+static bool s_link_rx_now;
+
 static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
 #define PAYLOAD(T, v)                                                    \
   T v;                                                                   \
@@ -778,6 +782,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
         r.n = err == ESP_OK ? (uint8_t)n : 0U;
       }
       (void)send_msg(fd, SURROUND_MSG_CAL_RESULT, &r, sizeof(r));
+      s_link_rx_now = true;
       break;
     }
 #if defined(SURROUND_PROTO_MEASURE)
@@ -950,6 +955,10 @@ static void run_link(int fd) {
       }
       if (have < 2U + body) break;
       dispatch(fd, rx[2], rx + 3, body - 1U);
+      if (s_link_rx_now) {
+        s_link_rx_now = false;
+        last_rx_us = esp_timer_get_time();
+      }
       have -= 2U + body;
       memmove(rx, rx + 2U + body, have);
     }

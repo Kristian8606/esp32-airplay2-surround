@@ -237,6 +237,9 @@ static void send_frame(strm_speaker_t *sp, uint8_t type, const void *payload,
   buf[2] = type;
   if (len) memcpy(buf + 3, payload, len);
   const bool skippable = type == SURROUND_MSG_TIME || type == SURROUND_MSG_PING;
+  /* A speaker playing CAL_PLAY reads nothing until it ends: TIME and PING
+   * would only pile up in its receive queue (protocol 17). */
+  if (skippable && sp->cal_until_us && esp_timer_get_time() < sp->cal_until_us) return;
   if (!tx_flush(sp)) return;
   if (sp->tx_len) { /* behind what waits: in order, after it */
     if (skippable) return;

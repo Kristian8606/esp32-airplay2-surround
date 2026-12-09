@@ -32,8 +32,13 @@
  * 15: REW measuring mode (docs/calibration.md, Set up with REW): SET_MEASURE and
  * STATUS.measure_*. Built on 13, so with the same option.
  * 16: the front speakers' high-pass matching the subwoofer's crossover and
- * the output polarity (CONFIG, SET_CONFIG). */
-#define SURROUND_PROTO_VERSION   16
+ * the output polarity (CONFIG, SET_CONFIG).
+ * 17: while a speaker plays CAL_PLAY (its link task plays, it reads nothing),
+ * the Streamer sends it no TIME and no PING, and the speaker counts its link
+ * timeout from the end of the play. Before, 20 s of sweeps (a bi-amp
+ * speaker's alignment) filled the speaker's receive queue with TIME, TCP
+ * backed off, and the speaker dropped the link 6 s after the play. */
+#define SURROUND_PROTO_VERSION   17
 #define SURROUND_PROTO_ROOMEQ    1
 #define SURROUND_PROTO_MEASURE   1
 #else

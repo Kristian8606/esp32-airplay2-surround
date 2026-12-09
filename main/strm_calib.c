@@ -307,6 +307,8 @@ static double band_mean_square16(const int16_t *x, uint32_t n, uint32_t from, ui
 typedef struct {
   double wide_ms; /* mean square high-passed at CAL_LEVEL_HP_HZ */
   double low_ms;  /* mean square averaged down by CAL_LOW_DECIMATE */
+  double hf_hz;   /* set by the caller: also high-passed here (0 = not) */
+  double hf_ms;   /* a tweeter's band: half the drivers' crossover */
 } cal_noise_t;
 
 /* Room noise from a short recording; false when the microphone gives
@@ -338,6 +340,9 @@ static bool measure_noise(float *rms_dbfs, float *peak_dbfs, cal_noise_t *noise,
   *rms_dbfs = to_db(sqrt(sq / (double)(n - skip)));
   *peak_dbfs = to_db(peak);
   noise->wide_ms = band_mean_square16(x, n, skip, n - skip, STRM_MIC_RATE_HZ, CAL_LEVEL_HP_HZ);
+  noise->hf_ms = noise->hf_hz > 0.0
+                     ? band_mean_square16(x, n, skip, n - skip, STRM_MIC_RATE_HZ, noise->hf_hz)
+                     : 0.0;
   /* The subwoofer's: blocks averaged as its recording is (measure_once). */
   const uint32_t m = (n - skip) / CAL_LOW_DECIMATE;
   double lmean = 0.0, lsq = 0.0;
@@ -865,7 +870,8 @@ static bool sweep_plan(const strm_cal_sweep_opts_t *opts, int sweeps, cal_sweep_
  * The recording stays in strm_mic. */
 static sweep_run_t sweep_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
                               const strm_cal_sweep_opts_t *opts, int sweeps,
-                              uint8_t flags, double noise_ms, strm_cal_sweep_t *sw) {
+                              uint8_t flags, double noise_ms, double hf_ms,
+                              strm_cal_sweep_t *sw) {
   const bool low = cal_chirp_is_low(kind);
   cal_sweep_def_t def;
   uint32_t play_ms = 0;
@@ -910,9 +916,32 @@ static sweep_run_t sweep_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
     sw->start[k] = idx;
     sw->way[k] = s_result.way[k];
     const uint32_t from = (uint32_t)idx - pre;
-    const double ms = band_mean_square16(x + from, n - from, pre, len, rate,
-                                         low ? 0.0 : CAL_LEVEL_HP_HZ) - noise_ms;
-    sw->snr_db[k] = (float)(10.0 * log10((ms > 1e-24 ? ms : 1e-24) / (noise_ms + 1e-24)));
+    /* One driver of a bi-amp speaker alone (its crossover given): its level
+     * in its own band and over the part of the sweep in that band. The room
+     * noise is mostly low, and a tweeter is silent for most of a
+     * 20 Hz - 20 kHz sweep: over the whole of it, it reads quiet. The sweep
+     * is exponential, so a frequency's place in it is logarithmic. */
+    double hp = low ? 0.0 : CAL_LEVEL_HP_HZ, nms = noise_ms;
+    uint32_t at = pre, cnt = len;
+    const uint8_t w = s_result.way[k];
+    const bool tw = (w & SURROUND_CAL_WAY_TWEETER) && !(w & SURROUND_CAL_WAY_WOOFER);
+    const bool wf = (w & SURROUND_CAL_WAY_WOOFER) && !(w & SURROUND_CAL_WAY_TWEETER);
+    if (!low && opts->xo_hz && opts->hi_hz > opts->lo_hz && opts->lo_hz && (tw || wf)) {
+      const double edge = tw ? opts->xo_hz / 2.0 : opts->xo_hz * 2.0;
+      double frac = log(edge / opts->lo_hz) / log((double)opts->hi_hz / opts->lo_hz);
+      frac = frac < 0.0 ? 0.0 : frac > 1.0 ? 1.0 : frac;
+      const uint32_t cut = (uint32_t)(frac * (double)len);
+      if (tw && hf_ms > 0.0 && cut + rate / 10U < len) {
+        at = pre + cut;
+        cnt = len - cut;
+        hp = edge;
+        nms = hf_ms;
+      } else if (wf && cut > rate / 10U) {
+        cnt = cut;
+      }
+    }
+    const double ms = band_mean_square16(x + from, n - from, at, cnt, rate, hp) - nms;
+    sw->snr_db[k] = (float)(10.0 * log10((ms > 1e-24 ? ms : 1e-24) / (nms + 1e-24)));
   }
   if (!x || s_result.n == 0U) return SWEEP_FAILED;
   sw->from = (uint32_t)(first - (double)pre);
@@ -1011,7 +1040,8 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
   ESP_LOGI(TAG, "%s: sweep at %.1f dBFS RMS, peak %.1f", o.name,
            opts->level_db10 / 10.0, opts->level_db10 / 10.0 + 3.01);
   strm_cal_sweep_t sw = {0};
-  const sweep_run_t run = sweep_once(&o, kind, opts, sweeps, flags, noise_ms, &sw);
+  const sweep_run_t run = sweep_once(&o, kind, opts, sweeps, flags, noise_ms,
+                                     per_way ? noise->hf_ms : 0.0, &sw);
   if (run == SWEEP_CLIPPED) {
     set_message(STRM_CAL_FAILED, "Clipped (%.1f dBFS at the microphone): turn the level down "
                 "or move the microphone away from %s", (double)sw.peak_dbfs, o.name);
@@ -1039,8 +1069,7 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
   xSemaphoreGive(s_lock);
   set_message(STRM_CAL_DONE, "Measured %s (%s) at %.1f dBFS RMS, %.0f dB above the room noise.%s",
               o.name, ways, (double)sw.level_rms_db, (double)snr,
-              run == SWEEP_QUIET ? " Quiet: a longer sweep, more repeats or a higher level "
-                                   "(its level, on its card) help." : "");
+              run == SWEEP_QUIET ? " Quiet: raise its level or sweep longer." : "");
 }
 
 #if CONFIG_STREAMER_USB_PLAYER
@@ -1332,6 +1361,10 @@ static void calib_task(void *arg) {
   bool stopped_airplay = false;
   float rms = 0.0f, peak = 0.0f;
   cal_noise_t noise = {0};
+  /* A bi-amp speaker's drivers one by one: the room noise also in the
+   * tweeter's band (sweep_once). */
+  if (mode == CAL_MODE_SWEEP && s_sweep_req.per_way && s_sweep_req.opts.xo_hz)
+    noise.hf_hz = s_sweep_req.opts.xo_hz / 2.0;
   const char *why = NULL;
   /* 1. Is there a microphone at all? This works while music plays, so the
    *    result is known before the sender is disconnected. */

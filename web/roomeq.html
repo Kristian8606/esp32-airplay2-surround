@@ -194,11 +194,12 @@ details.more>summary{font-size:12px}
 .cpos .btn{padding:8px 0;width:46px}
 .cpos .ok{color:#7ee2a0}
 .ondev svg.graph{max-width:560px}
-/* A speaker on REW's filters: Room EQ folded until opened. */
-.card[data-ct=rw] .rq,.card[data-ct=rq] .rw{display:none!important}
+/* A speaker on REW's filters: Room EQ folded until opened. A bi-amp
+ * speaker's Alignment tab shows only its own parts. */
+.card[data-ct=rw] .rq,.card[data-ct=rq] .rw,.card[data-ct=al] .rq,.card[data-ct=al] .rw,.card:not([data-ct=al]) .al{display:none!important}
 .srctabs{margin-top:14px;width:100%}
-.srctabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.srctabs .use{font-size:10px;color:#7ee2a0;text-transform:uppercase;letter-spacing:1px}
+.srctabs button{flex:1;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.srctabs .use{font-size:10px;color:#7ee2a0;text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
 .rwl .btn{margin-top:12px}
 .lscale{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .lscale input{flex:1;min-width:160px;max-width:420px;accent-color:var(--accent)}
@@ -579,7 +580,7 @@ async function importSweep(s,note){
  if(forSa){saTake(s,x,[rr,ri],P,eps);updateCard(cd);return;}
  /* Bi-amp drivers measured as the speaker plays (EQ on): the alignment;
   * both together, in the same run or afterwards: its measured sum. */
- if(!s.raw&&s.bursts.some(b=>b.way==='tweeter')&&s.bursts.some(b=>b.way==='woofer')){await alignSweep(s,x,[rr,ri],P,eps);alignBoth(s,x,[rr,ri],P,eps);if(alignWanted===s.mac){cd.tab='drivers';alignRender(cd);}}
+ if(!s.raw&&s.bursts.some(b=>b.way==='tweeter')&&s.bursts.some(b=>b.way==='woofer')){await alignSweep(s,x,[rr,ri],P,eps);alignBoth(s,x,[rr,ri],P,eps);if(alignWanted===s.mac){cd.ctab='al';updateCard(cd);}}
  else if(!s.raw&&cd.align&&s.bursts.some(b=>b.way==='both'))alignBoth(s,x,[rr,ri],P,eps);
  alignWanted=null;alignBothWanted=null;
  if(s.raw){if(cd.st)setSt(cd,'');}
@@ -742,7 +743,7 @@ function cardMake(cd){
  const el=document.createElement('div');el.className='card';el.id='spk-'+cd.mac;el.dataset.mac=cd.mac;cd.gid='g-'+cd.mac.replace(/:/g,'');
  el.innerHTML="<div class='cl'><div class='cname' data-r='name'></div><div class='cdev' data-r='dev'></div><div class='chips' data-r='chips'></div><div class='cinfo' data-r='info'></div>"+
   "<div class='pick srctabs' data-r='srctabs' role='tablist' aria-label='How this speaker is corrected'></div>"+
-  "<div class='rw rwl' data-r='rwl'></div><div class='rq'>"+
+  "<div class='rw rwl' data-r='rwl'></div><div class='al lvl-hint' data-r='all' style='margin-top:12px'></div><div class='rq'>"+
   "<div class='clab'>Measurement level</div><div class='crow'><span class='pmrow'><button class='btn sec' type='button' data-a='lvdn' aria-label='1 dB quieter'>&minus;</button><span data-r='lvv'>&mdash;</span><button class='btn sec' type='button' data-a='lvup' aria-label='1 dB louder'>+</button></span><button class='btn sec' type='button' data-a='noise'>&#9654; Pink noise</button></div>"+
   "<div class='lvl-hint' data-r='lvres' style='font-size:12px'></div>"+
   "<div class='clab'>Measure at position, EQ off</div><div class='crow'><span class='cpos'><button class='btn sec' type='button' data-a='measure' data-pos='1'>1</button><button class='btn sec' type='button' data-a='measure' data-pos='2'>2</button><button class='btn sec' type='button' data-a='measure' data-pos='3'>3</button><button class='btn sec' type='button' data-a='measure' data-pos='4'>4</button></span>"+
@@ -754,7 +755,7 @@ function cardMake(cd){
   "<div class='lvl-hint'>Delete: its measurements, its correction and the Room EQ filters on the speaker.</div></details></div>"+
   "<div class='cr'><div class='rw ondev' data-r='ondev'><div data-r='ondevb'></div></div><div class='rq'><div class='pick ctabs' data-r='tabs' hidden><button type='button' data-tab='whole'>Whole speaker</button><button type='button' data-tab='drivers'>Drivers</button></div>"+
   "<svg class='graph' id='"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet'></svg><div class='keys' data-r='keys'></div><div class='legend small' data-r='legend'></div>"+
-  "<div data-r='filters'></div><div data-r='align'></div></div></div>";
+  "<div data-r='filters'></div></div><div class='al' data-r='align'></div></div>";
  cd.el=el;cd.dirty=true;if(io)io.observe(el);alignRender(cd);capShow(cd);return el;}
 function updateCard(cd){
  const el=cd.el;if(!el)return;const q=r=>el.querySelector("[data-r='"+r+"']");
@@ -769,10 +770,15 @@ function updateCard(cd){
   * comes first and opens when that changes; the other stays behind. */
  const src=cd.spk?cd.spk.eq_src||'':'';
  if(cd.ctab===undefined||src!==cd.srcSeen){cd.srcSeen=src;cd.ctab=src==='rew'?'rw':'rq';}
+ if(cd.ctab==='al'&&!bi)cd.ctab=src==='rew'?'rw':'rq';
  el.dataset.ct=cd.ctab;
  const tab=(t,lab,use)=>"<button type='button' data-ctab='"+t+"' role='tab' aria-selected='"+(cd.ctab===t)+"'"+(cd.ctab===t?" class='on'":'')+">"+lab+(use?"<span class='use'>in use</span>":'')+"</button>";
- const tabs=src==='rew'?tab('rw','REW',true)+tab('rq','Room EQ &middot; microphone',false):tab('rq','Room EQ &middot; microphone',src==='roomeq')+tab('rw','REW',false);
+ /* A bi-amp speaker also gets Alignment: the drivers' delay and polarity,
+  * the same whichever EQ it plays. */
+ const tabs=(src==='rew'?tab('rw','REW',true)+tab('rq','Room EQ &middot; microphone',false):tab('rq','Room EQ &middot; microphone',src==='roomeq')+tab('rw','REW',false))+(bi?tab('al','Alignment',false):'');
  const tb2=q('srctabs');if(tb2.innerHTML!==tabs)tb2.innerHTML=tabs;
+ q('all').textContent=bi?"The delay and polarity of the two drivers, measured with the Streamer's microphone as the speaker plays now: the same for REW's filters and Room EQ's. Align after the EQ.":'';
+ if(bi!==cd.alBi){cd.alBi=bi;alignRender(cd);}
  q('chips').innerHTML="<span class='chip "+(rew?'st-ok':ST_CLS[st])+"'>"+esc(rew?'EQ from REW':stText(cd,st))+"</span>"+(s&&s.eq_after_cal?"<span class='chip st-warn'>EQ changed after the last calibration</span>":'');
  /* What it plays with now, and what is measured. */
  const fmtDb=v=>(v>0?'+':'')+(+v).toFixed(1)+' dB';let h='';
@@ -809,7 +815,7 @@ function cardButtons(cd){
  b('lvdn').disabled=!on;b('lvup').disabled=!on;b('noise').disabled=!on||busy;b('exp').disabled=!(lastIR&&lastIR.mac===cd.mac);
  b('del').disabled=!meas.some(m=>m.mac===cd.mac)&&!cd.applied;
  const ag=b('al-go');if(ag)ag.disabled=!on||busy;
- ['al-apply','al-save','al-both'].forEach(a=>{const e=b(a);if(e)e.disabled=!on||(a!=='al-both'&&!!(cd.align&&cd.align.none))||(a==='al-both'&&busy);});}
+ ['al-save','al-both'].forEach(a=>{const e=b(a);if(e)e.disabled=!on||(a!=='al-both'&&!!(cd.align&&cd.align.none))||(a==='al-both'&&busy);});}
 /* ==== EQ on the speaker: what is saved on it now ====
  * Its EQ as read from it, each output's bands (its own high- and low-pass
  * marked) and level, the curve they make, and where they came from: the
@@ -862,7 +868,7 @@ function drawChips(){
 $id('spk-chips').onclick=ev=>{const b=ev.target.closest('.spkchip');if(!b)return;const e=$id('spk-'+b.dataset.mac);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});};
 /* A card's graph, drawn when it comes near the screen: its measurements
  * (EQ on dashed), the target line, the expected curve and the check; the
- * Drivers tab of a bi-amp speaker also its crossover and alignment. */
+ * Drivers tab of a bi-amp speaker also its crossover. */
 function cardSeries(cd){
  const kind=$id('smooth').value,win=+$id('gwin').value,bi=isBi(cd),tab=bi?cd.tab:'whole',c=cd.cur,series=[];
  const inTab=way=>!bi||(tab==='drivers')===(way==='woofer'||way==='tweeter');
@@ -881,7 +887,6 @@ function cardSeries(cd){
   if(c.sum&&inTab('both')){const lo=Math.min(...c.ways.map(w=>w.lo)),hi=Math.max(...c.ways.map(w=>w.hi)),lw=c.ways[0],sp=[],st=[];
    for(let g=0;g<GCOUNT;g++){const f=gridF(g);if(f<lo||f>hi)continue;sp.push([f,c.sum[g]+c.X]);st.push([f,lw.T[g]-lw.xo[g]]);}
    series.push({pts:st,color:'#7ee2a0',width:0.9,dash:'4 6',op:0.6,name:'Target both'},{pts:sp,color:'#7ee2a0',width:2,op:1,name:'Both together after'});}}
- if(bi&&tab==='drivers'&&cd.align&&cd.align.series)cd.align.series.forEach(x=>series.push(x));
  return series;}
 function cardKeys(cd){const c=cd.cur,bi=isBi(cd),tab=bi?cd.tab:'whole',k=[],mine=meas.filter(m=>m.mac===cd.mac),here=!!c&&c.ways.some(w=>!bi||(tab==='drivers')===(w.role==='woofer'||w.role==='tweeter'));
  if(mine.some(m=>m.raw))k.push("<span><i style='border-color:var(--muted)'></i>EQ off</span>");
@@ -890,7 +895,6 @@ function cardKeys(cd){const c=cd.cur,bi=isBi(cd),tab=bi?cd.tab:'whole',k=[],mine
   if(c.ways.some(w=>w.chk))k.push("<span><i style='border-color:#fff;border-top-style:dotted'></i>after: measured with the new EQ</span>");
 }
  if(c&&c.sum&&tab==='whole')k.push("<span><i style='border-color:#7ee2a0;border-top-width:3px'></i>after: both drivers together</span><span><i style='border-color:#7ee2a0;border-top-style:dashed'></i>target for both together</span>");
- if(bi&&tab==='drivers'&&cd.align&&cd.align.keys)k.push(cd.align.keys);
  return k.join('');}
 function drawCard(cd){
  if(!cd.el)return;if(cd.vis===false){cd.dirty=true;return;}cd.dirty=false;
@@ -901,7 +905,7 @@ function drawCard(cd){
  rgDraw(cd.gid,cardSeries(cd),{span:+$id('gspan').value,lo:sub?15:20,hi:sub?400:20000,vlines:vl,
   empty:any?'No measurement shown':cd.on?'Not measured. Put the microphone at your seat and press Measure.':'Not measured.',
   onLevel:cd.cur&&cd.on?d=>{cd.level=Math.round((cd.cur.L+d)*2)/2;draftSave(cd);calculate(cd);}:null});
- cd.el.querySelector('[data-r=keys]').innerHTML=cardKeys(cd);}
+ cd.el.querySelector('[data-r=keys]').innerHTML=cardKeys(cd);alDraw(cd);}
 function drawGraph(){Object.values(cards).forEach(cd=>{cd.dirty=true;drawCard(cd);});}
 /* Docked into the card whose More is open: Target and filters, one card at
  * a time. */
@@ -1003,6 +1007,9 @@ function sweepOpts(){return {all_ways:false,length_ms:+$id('m-len').value,lo_hz:
 async function startSweep(mac,raw,perWay,allWays,over,pos,noAsk){
  if(stream&&!noAsk&&!confirm('The Apple TV is connected to the Streamer. The measurement disconnects it; afterwards pick the Streamer again as its audio output. Continue?'))return false;
  const o=Object.assign(sweepOpts(),over||{});o.level_db=Math.min(o.level_db,saLevel(mac));
+ /* Driver by driver: their crossover, so the Streamer checks each one's
+  * level in its own band. */
+ const ce=cards[mac]&&cards[mac].eq;if(perWay&&ce&&ce.output_mode==='biamp'&&ce.crossover_hz)o.xo_hz=Math.round(ce.crossover_hz);
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sweep',mac,raw,per_way:perWay&&!isSub(mac),...o,all_ways:!!(allWays&&perWay)})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return false;}
   pendingPos=pos||'1';busy=true;measuring=mac;buttons();setMsg('Starting…');
@@ -1192,7 +1199,14 @@ function alSearch(A,rel0){
  * cd.align: {mac,name,A,eq,cur,best,t,appliedAt,both}. */
 async function alignSweep(s,x,R,P,eps){
  const cd=cards[s.mac];if(!cd)return;
- let eq;try{eq=await speakerEq(s.mac,'get');cd.eq=eq;}catch(e){alMsg(cd,'The speaker\'s EQ could not be read: '+e.message,'err');return;}
+ /* The delay and polarity that played (they are kept with the speaker's EQ).
+  * Right after its sweeps a speaker may be a moment away: ask again for
+  * about 3 s, then take the ones its card shows. Apply checks that they
+  * have not changed. */
+ let eq=null,err='';
+ for(let i=0;i<4&&!eq;i++){if(i)await new Promise(r=>setTimeout(r,1000));try{eq=await speakerEq(s.mac,'get');cd.eq=eq;}catch(e){err=e.message;}}
+ if(!eq&&cd.eq)eq=cd.eq;
+ if(!eq){alMsg(cd,'The speaker\'s delay and polarity could not be read: '+err+'. Measure again.','err');return;}
  if(eq.output_mode!=='biamp')return;
  const fx=eq.crossover_hz||2500,A=alignFrom(s,x,R,P,eps,fx);if(!A)return;
  const tw=eq.tweeter_output==='right'?'right':'left',wf=tw==='left'?'right':'left';
@@ -1216,17 +1230,26 @@ function alNew(a){
  const inv=!!a.eq[a.tw+'_invert']!==(b.pol<0);
  return {t,w,inv};}
 function alMsg(cd,t,c){cd.amsg=t?{t,c}:null;const m=cd.el&&cd.el.querySelector('[data-r=amsg]');if(m){m.textContent=t||'';m.className='msg'+(c?' '+c:'');}}
-/* The Drivers tab's alignment part: Measure for alignment, and the
- * proposal under the filters once measured. */
+/* The Alignment tab of a bi-amp speaker: Measure for alignment, and once
+ * measured its own graph (the sums only), the proposal and Apply. */
 function alignRender(cd){const box=cd.el&&cd.el.querySelector('[data-r=align]');if(!box)return;
- if(!isBi(cd)||cd.tab!=='drivers'){box.innerHTML='';return;}
+ if(!isBi(cd)){box.innerHTML='';return;}
  const a=cd.align;
- box.innerHTML="<div class='out'><h3>Alignment of the drivers<small>"+(a?'measured '+timeOf(a.t):'the delay and polarity that make them add up')+"</small></h3>"+
+ box.innerHTML="<div class='out' style='margin-top:0'><h3>Alignment of the drivers<small>"+(a?'measured '+timeOf(a.t):'the delay and polarity that make them add up')+"</small></h3>"+
   "<div class='actions' style='margin-top:8px'><button class='btn"+(a?' sec':'')+"' type='button' data-a='al-go'>Measure for alignment</button><span class='msg' data-r='amsg'></span></div>"+
   "<div class='lvl-hint'>Each driver and both together, as the speaker plays now (its EQ, crossover, polarity and delay on).</div>"+
-  (a?a.html+"<div class='actions'><button class='btn sec' type='button' data-a='al-apply'>Apply</button><button class='btn' type='button' data-a='al-save'>Apply &amp; Save</button><button class='btn sec' type='button' data-a='al-both'>Measure both together</button></div>":'')+
+  (a?"<svg class='graph' id='al-"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:10px'></svg><div class='keys'>"+(a.keys||'')+"</div>"+
+   a.html+"<div class='actions'><button class='btn' type='button' data-a='al-save'>Apply &amp; Save</button><button class='btn sec' type='button' data-a='al-both'>Measure both together</button></div>":'')+
   "<details class='adv'><summary>How it works</summary><p class='help'>"+$id('al-help').innerHTML+"</p></details></div>";
+ alDraw(cd);
  if(cd.amsg)alMsg(cd,cd.amsg.t,cd.amsg.c);cardButtons(cd);}
+/* The Alignment tab's graph: half to twice the crossover and a little
+ * more, with the crossover marked. */
+function alDraw(cd){const a=cd.align,e=cd.eq;if(!a||!a.series||!cd.el||!cd.el.querySelector('#al-'+cd.gid))return;
+ const id='al-'+cd.gid,fx=a.A.fx,v=rgView(id),lo=Math.max(20,fx/8),hi=Math.min(20000,fx*8);
+ if(v.kind!=='al'+fx){v.kind='al'+fx;v.lo=lo;v.hi=hi;}
+ const vl=e&&e.crossover_hz?[{f:e.crossover_hz,t:'Crossover '+kHzT(e.crossover_hz)+(e.crossover_slope_db?' · LR'+e.crossover_slope_db/6:'')}]:[];
+ rgDraw(id,a.series,{span:+$id('gspan').value,lo,hi,vlines:vl});}
 function showAlign(cd){
  const a=cd&&cd.align;if(!a)return;
  const A=a.A,b=a.best,nw=alNew(a),S0=alSum(A,0,0,1),S1=alSum(A,Math.max(b.d,0),Math.max(-b.d,0),b.pol);
@@ -1238,10 +1261,11 @@ function showAlign(cd){
  if(a.both)a.series.push({pts:pts(a.both.S),color:'#ffffff',width:1.3,dash:'2 3',op:0.95,name:'measured together'});
  const bothNote=a.both?(a.appliedAt&&a.both.t>a.appliedAt?'measured both together, with the proposal applied':'measured both together, before the proposal'):'';
  a.keys="<span><i style='border-color:#fff;border-top-style:dashed'></i>sum now</span><span><i style='border-color:#7ee2a0;border-top-width:3px'></i>sum with the proposal</span>"+(a.both?"<span><i style='border-color:#fff;border-top-style:dotted'></i>"+bothNote+"</span>":'');
+ const d1=v=>(Math.abs(v)<0.05?0:v).toFixed(1); /* no "-0.0" */
  const kHz=v=>v>=1000?(v/1000).toFixed(2)+' kHz':Math.round(v)+' Hz',none=Math.abs(b.d)<AL_STEP/2&&b.pol>0;
  const who=b.d>0?'tweeter':'woofer';a.none=none;
- a.html="<div class='quiet"+(a.cur.worst-b.worst>1?' down':'')+"'>From "+kHz(A.fx/2)+" to "+kHz(2*A.fx)+" (crossover "+kHz(A.fx)+(a.slope?' LR'+a.slope/6:'')+") the sum loses at most <b>"+a.cur.worst.toFixed(1)+" dB</b> now against both drivers in phase"+
-  (none?", and no other delay or polarity does better: <b>nothing to change</b>.</div>":"; with the proposal at most <b>"+b.worst.toFixed(1)+" dB</b> (on average "+a.cur.mean.toFixed(1)+" → "+b.mean.toFixed(1)+" dB).</div>")+
+ a.html="<div class='quiet"+(a.cur.worst-b.worst>1?' down':'')+"'>From "+kHz(A.fx/2)+" to "+kHz(2*A.fx)+" (crossover "+kHz(A.fx)+(a.slope?' LR'+a.slope/6:'')+") the sum loses at most <b>"+d1(a.cur.worst)+" dB</b> now against both drivers in phase"+
+  (none?", and no other delay or polarity does better: <b>nothing to change</b>.</div>":"; with the proposal at most <b>"+d1(b.worst)+" dB</b> (on average "+d1(a.cur.mean)+" → "+d1(b.mean)+" dB).</div>")+
   "<div class='out'><h3>Proposal<small>a change from what played: "+(Math.abs(b.d)<AL_STEP/2?'no delay change':who+' '+msTxt(Math.abs(b.d))+' later')+", tweeter polarity "+(b.pol<0?'flipped':'as it was')+"</small></h3><div class='chips'>"+
   "<span class='chip'>"+a.tw+" output (tweeter): "+msTxt(nw.t)+(nw.inv?' · inverted':' · normal')+"</span><span class='chip'>"+a.wf+" output (woofer): "+msTxt(nw.w)+(a.eq[a.wf+'_invert']?' · inverted':' · normal')+"</span></div>"+
   (nw.inv!==(a.slope===12)?"<p class='help'><b>Polarity:</b> with LR"+(a.slope/6)+" the tweeter is usually "+(a.slope===12?'inverted':'not inverted')+"; the measurement says it adds up best "+(nw.inv?'inverted':'not inverted')+". A driver wired the other way round (+/−) does this: keep it in the DSP, or swap its wires and measure again.</p>":'')+
@@ -1255,12 +1279,18 @@ async function applyAlign(cd,action){
  try{
   const eq=await speakerEq(a.mac,'get');
   if(eq.output_mode!=='biamp'||(eq.tweeter_output==='right'?'right':'left')!==a.tw)throw new Error('the speaker\'s outputs changed: measure again');
-  if(Math.abs((eq[a.tw+'_delay_ms']||0)/1000-a.dT)>1e-6||Math.abs((eq[a.wf+'_delay_ms']||0)/1000-a.dW)>1e-6||!!eq[a.tw+'_invert']!==!!a.eq[a.tw+'_invert'])throw new Error('the delay or polarity changed since the measurement: measure again');
+  /* As measured, or the proposal already saved (Apply & Save twice):
+   * anything else changed since. Delays in ms,
+   * kept by the speaker as a float; the proposal's step is 0.01 ms. */
+  const near=(ms,s)=>Math.abs((ms||0)/1000-s)<5e-6,inv=!!eq[a.tw+'_invert'];
+  const was=near(eq[a.tw+'_delay_ms'],a.dT)&&near(eq[a.wf+'_delay_ms'],a.dW)&&inv===!!a.eq[a.tw+'_invert'];
+  const done=near(eq[a.tw+'_delay_ms'],nw.t)&&near(eq[a.wf+'_delay_ms'],nw.w)&&inv===nw.inv;
+  if(!was&&!done)throw new Error('the delay or polarity changed since the measurement: measure again');
   const body={enabled:!!eq.enabled,channel_mode:eq.channel_mode||'stereo',left_preamp_db:eq.left_preamp_db||0,right_preamp_db:eq.right_preamp_db||0,left_filters:eq.left_filters||[],right_filters:eq.right_filters||[]};
   body[a.tw+'_delay_ms']=Math.round(nw.t*1e5)/100;body[a.wf+'_delay_ms']=Math.round(nw.w*1e5)/100;body[a.tw+'_invert']=nw.inv;
   await speakerEq(a.mac,action,body);
   a.appliedAt=Date.now();cd.eq=Object.assign(eq,body);updateCard(cd);
-  alMsg(cd,(action==='both'?'Applied and saved.':'Applied (not saved: a restart brings back the saved delay and polarity).')+' Measure both together to see the sum.','ok');
+  alMsg(cd,'Applied and saved. Measure both together to see the sum.','ok');
  }catch(e){alMsg(cd,'Not applied: '+e.message,'err');}
 }
 function alignGo(cd){if(busy||!cd.on)return;msgTo=cd.mac;alignWanted=cd.mac;alMsg(cd,'');startSweep(cd.mac,false,true,true);}
@@ -2235,7 +2265,7 @@ $id('cards').addEventListener('click',ev=>{
  if(b.dataset.del){delMeas(cd,b.dataset.del);return;}
  const act={measure:x=>cMeasure(x,+b.dataset.pos),calc:x=>calculate(x),apply:x=>applyCorrection(x,'apply'),save:x=>applyCorrection(x,'both'),check:startCheck,
   noise:checkLevels,lvdn:x=>capBy(x,-1),lvup:x=>capBy(x,1),exp:exportIR,del:delCard,
-  'al-go':alignGo,'al-apply':x=>applyAlign(x,'apply'),'al-save':x=>applyAlign(x,'both'),'al-both':alignBothGo}[b.dataset.a];
+  'al-go':alignGo,'al-save':x=>applyAlign(x,'both'),'al-both':alignBothGo}[b.dataset.a];
  if(act)act(cd);});
 $id('cards').addEventListener('change',ev=>{
  const b=ev.target,el=b.closest('.card'),cd=el&&cards[el.dataset.mac];if(!cd)return;
