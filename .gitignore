@@ -19,5 +19,7 @@ docs/datasheets/
 ROADMAP_*.md
 .local-notes/
 
-# Tests stay local
+# Tests, test tools and test media stay local
 tools/test_*.js
+tools/bench_usb_msc/
+dolby-test-tone/

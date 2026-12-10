@@ -25,6 +25,16 @@ the Wi-Fi access point itself, so they play each sample at the same moment.
 No cables between the speakers, no AV receiver, one web page for the whole
 system.
 
+> [!TIP]
+> **Dolby Atmos, decoded by the Apple TV itself.** The Apple TV renders
+> Dolby Atmos into **5.1.2** and sends it to the Streamer: the bed plus two
+> real height channels, played by the speakers set to **Top Left / Top
+> Right**. Checked with Dolby's own Atmos test tones: with the 5.1.2 and
+> 7.1.2 tones every height tone plays only on its Top speaker; with 7.1.4
+> the front and the rear height of a side play together on that side's Top
+> speaker; for every other channel the Top speakers stay silent. How the
+> channels are laid out: [Channels](docs/technical.md#channels).
+
 **Surround and sync**
 
 - 🎬 **5.1 and 5.1.2 AAC** from an Apple TV. The Apple TV renders Dolby Atmos
@@ -119,9 +129,10 @@ system.
   cover, the source and the controls.
 
 > [!NOTE]
-> **The project is under active development.** A Streamer and five speakers
-> (front pair, centre, surround pair) play 5.1 and 5.1.2 from an Apple TV and
-> stereo from an iPhone, each speaker its own channel, audibly in sync.
+> **The project is under active development.** A Streamer and seven speakers
+> (front pair, centre, surround pair, top pair) play films, 5.1 and Dolby
+> Atmos 5.1.2, from an Apple TV and stereo from an iPhone, each speaker its
+> own channel, audibly in sync.
 > Features, defaults and wiring may still change, and this README is updated
 > with every change. See [Limitations](docs/troubleshooting.md#limitations).
 
@@ -282,7 +293,7 @@ speakers and add the rest later.
 | What | Measured |
 |---|---|
 | TSF reading jitter per board | ~4.5 µs rms, averaged by a 64-point line fit |
-| Clock difference speaker ↔ speaker | a few µs (from the fits; scope test pending) |
+| Clock difference speaker ↔ speaker | a few µs (from the fits) |
 | Playout error of each speaker | within ±0.4 ms, corrected slowly by the I2S servo |
 | Speaker ↔ speaker in practice | 0.1–0.3 ms, about 3–10 cm of sound travel |
 | Transport delay of the time messages | 3–60 ms, does not matter by design |

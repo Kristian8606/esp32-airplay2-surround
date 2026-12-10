@@ -49,6 +49,11 @@ Dolby's Atmos test tones and our own channel tests:
 | 7.1 rear pair | Surround L/R, at full level |
 | 7.1 side pair | Top L/R, about 3.5 dB lower |
 
+In Dolby's 5.1.2 and 7.1.2 test tones each height tone plays only on its
+Top speaker; in the 7.1.4 tones the front and the rear height of a side
+come out together on that side's Top speaker. The Top speakers are silent
+for every other channel.
+
 AirPlay calls this format "7.1" (bit 40), and other receivers read it as
 7.1. With only 5.1 announced, the Apple TV sends Atmos as its 5.1 core: the
 heights are then mixed into the surrounds. A Dolby Digital Plus 7.1 track

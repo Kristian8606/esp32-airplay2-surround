@@ -1,4 +1,0 @@
-dependencies:
-  idf: ">=6.1"
-  espressif/usb: "^1.6.1"
-  espressif/usb_host_msc: "^1.3.0"

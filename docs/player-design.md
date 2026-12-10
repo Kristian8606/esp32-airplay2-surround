@@ -269,8 +269,6 @@ entries, folders first, hidden and `._` files left out);
 
 - `CONFIG_STREAMER_PLAYER_BENCH` (`main/strm_bench.c`, off by default): about
   20 s after boot one task times the ALAC encoders and prints `BENCH` lines.
-- `tools/bench_usb_msc/`: a small separate app for a USB drive's read
-  speed.
 - The player logs a CRC-32 of the first 10 s of decoded PCM, and of 10 s
   after every seek (`pcm_crc10` in `/api/player`). The same CRC from Apple's
   decoder on a Mac proves a file plays bit for bit: WAV, FLAC, ALAC, from
