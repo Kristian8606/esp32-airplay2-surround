@@ -670,7 +670,9 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
                       opt_int(j, "repeats", 1.0, 0, UINT8_MAX, &rep) &&
                       opt_int(j, "xo_hz", 1.0, 0, UINT16_MAX, &xo);
       o.sweep_ms = (uint16_t)len;
-      o.xo_hz = (uint16_t)xo;
+      /* A bi-amp speaker's crossover (800-8000 Hz on the speaker), only for
+       * each driver's quiet check: anything else is left out. */
+      o.xo_hz = xo >= 800 && xo <= 8000 ? (uint16_t)xo : 0U;
       o.lo_hz = (uint16_t)lo;
       o.hi_hz = (uint16_t)hi;
       o.level_db10 = (int16_t)lvl;
@@ -683,7 +685,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
       else if (e == ESP_ERR_INVALID_STATE) error = "a measurement is already running";
       else if (e == ESP_ERR_NOT_FOUND) error = together ? "a front speaker and the subwoofer must be connected" : "the speaker is not connected";
       else if (e == ESP_ERR_INVALID_SIZE) error = "louder than the speaker's level (on its card), or longer than 30 s: lower the level, or use a shorter sweep or fewer repeats";
-      else if (e == ESP_ERR_INVALID_ARG) error = "length 1-12 s, range 10 Hz - 20 kHz (an octave at least), level -40 to -3 dBFS RMS, repeats 1-4 (3 per driver at most)";
+      else if (e == ESP_ERR_INVALID_ARG) error = "length 1-12 s, range 10 Hz - 20 kHz (an octave at least), level -40 to -3 dBFS RMS, repeats 1-4, and 6 sweeps at most in one run (a bi-amp speaker driver by driver plays 2 a repeat, with both together 3)";
     }
   } else if (strcmp(action, "levels") == 0) {
     const cJSON *m = cJSON_GetObjectItem(j, "mac");

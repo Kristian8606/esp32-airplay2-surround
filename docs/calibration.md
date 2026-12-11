@@ -401,25 +401,62 @@ level.
 ### Bi-amp drivers
 
 In a bi-amp speaker's **Alignment** tab, next to **REW** and **Room EQ ·
-microphone** on its card, **Measure for alignment** measures the woofer,
-the tweeter and both together in one run, as the speaker plays now, with
-the Streamer's microphone: after the EQ, whether it came from REW or from
-Room EQ (the EQ changes the drivers' phase). Both drivers are placed on
-one time base, each sweep from the time the speaker played it to a
-fraction of a sample (it repeats within about ±5 µs from one microphone
-position). The page tries every delay of the earlier driver from 0 to 2 ms
-(0.01 ms steps) and both polarities of the tweeter, and keeps the sum
-closest to both drivers in phase from half to twice the crossover
-frequency. Its own graph shows only the sums: now, with the proposal and
-measured together, around the crossover. It says how much the sum loses at
-the crossover (for example 19.9 dB → 0.1 dB) and the new delay and
-polarity of each output. When the best polarity is not the usual one for
-the slope (LR2 inverted, LR4 and LR8 not), a driver is probably wired the
-other way round. Nothing changes until **Apply & Save**, which sets
-only the delays and the polarity. Its sweeps do not go on the
-card. Each driver's level is judged in its own band (the tweeter above half
-the crossover, the woofer below twice it), so a tweeter does not read quiet
-for the part of the sweep it does not play.
+microphone** on its card, **Measure for alignment** sweeps the woofer, the
+tweeter and both together in one run, as the speaker plays now (its EQ,
+crossover, polarity and delay on), with the Streamer's microphone: after
+the EQ, whether it came from REW or from Room EQ (the EQ changes the
+drivers' phase). It always plays one 5.5 s sweep each, 20 Hz to 20 kHz,
+whatever the measurement settings at the top of the page (those are for
+the EQ), so it always fits in one run. Each sweep is placed on one time
+base from the time the speaker played it, to a fraction of a sample (it
+repeats within about ±5 µs from one microphone position).
+
+<a href="../images/roomeq-alignment.png"><img src="../images/roomeq-alignment.png" alt="The Alignment tab of a bi-amp centre speaker, crossover 2.5 kHz LR8: Measure for alignment, the graph of the sum now, with the proposal and measured together around the crossover, and the result: the woofer's sound arrives 0.03 ms before the tweeter's" width="100%"></a>
+
+*The Alignment tab of a bi-amp centre speaker (2.5 kHz, LR8) after Apply &
+Save: the woofer's sound arrived 0.03 ms before the tweeter's, so the
+woofer got 0.03 ms; the dotted line is the sum measured together
+afterwards.*
+
+How it decides, as the subwoofer's alignment does:
+
+1. Around the crossover, where both drivers play, it finds **when their
+   sound lines up** (which cycle) and **the phase there** (the rest within
+   the cycle, and the polarity): how much later the woofer's sound arrives
+   than the tweeter's.
+2. The proposal **lines them up**: the earlier driver delayed by that much
+   (0 to 2 ms, in 0.01 ms steps), the tweeter flipped if the phase says so.
+   Within a sixteenth of a period it is already lined up: *nothing to
+   change*.
+3. It is **checked**, and nothing is proposed (*Unclear*) when:
+   - the room's noise, measured before the sound arrives and added again,
+     moves the timing to another polarity or cycle. With a steep crossover
+     (LR8) the two polarities sum within 0.1 dB of each other, so only the
+     timing tells them apart, and noise could pick either;
+   - too little of the band adds up at that time (reflections);
+   - lined up, the drivers would sum clearly worse than the best delay or
+     polarity can;
+   - the two drivers measured one by one do not add up to the two measured
+     together (the microphone or the room changed during the run).
+
+It shows the sum now and with the proposal around the crossover, on a
+graph of its own, how much the sum loses there and the new delay and
+polarity of each output. Nothing changes until **Apply & Save**, which sets
+only the delays and the polarity; **Measure both together** then measures
+the sum and says how close it is to the expected one. When the best
+polarity is not the usual one for the slope (LR2 inverted, LR4 and LR8
+not), a driver is probably wired the other way round. Its sweeps do not go
+on the card, and nothing else on the card (a check, an EQ measurement)
+changes the alignment.
+
+Put the microphone at the seat, at ear height, and do not move it between
+measurements: with the drivers 20 cm apart and a crossover at 3 kHz, 10 cm
+changes their timing. Each driver's level is judged in its own band (the
+tweeter above half the crossover, the woofer below twice it), so a tweeter
+does not read quiet for the part of the sweep it does not play.
+
+A measurement that would not fit in one run (more than 6 sweeps, or more
+than 28 s of them) is refused before it starts, with what to change.
 
 ## Subwoofer and front speakers
 
