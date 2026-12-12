@@ -418,42 +418,56 @@ Save: the woofer's sound arrived 0.03 ms before the tweeter's, so the
 woofer got 0.03 ms; the dotted line is the sum measured together
 afterwards.*
 
-How it decides, as the subwoofer's alignment does:
+How it decides, from the **direct sound** of each driver only: 3 periods of
+the crossover frequency, 1 ms at least, before the room's reflections (the
+floor's comes 1.5 to 2 ms later at a seat).
 
-1. Around the crossover, where both drivers play, it finds **when their
-   sound lines up** (which cycle) and **the phase there** (the rest within
-   the cycle, and the polarity): how much later the woofer's sound arrives
-   than the tweeter's.
-2. The proposal **lines them up**: the earlier driver delayed by that much
-   (0 to 2 ms, in 0.01 ms steps), the tweeter flipped if the phase says so.
-   Within a sixteenth of a period it is already lined up: *nothing to
-   change*.
-3. It is **checked**, and nothing is proposed (*Unclear*) when:
-   - the room's noise, measured before the sound arrives and added again,
-     moves the timing to another polarity or cycle. With a steep crossover
-     (LR8) the two polarities sum within 0.1 dB of each other, so only the
-     timing tells them apart, and noise could pick either;
-   - too little of the band adds up at that time (reflections);
+1. **Each driver in its own band**, the woofer in the two octaves below the
+   crossover and the tweeter in the two above, against what its crossover
+   filter gives: when its sound arrives and **which way up** it plays. That
+   decides the polarity and the period. Around the crossover alone, half a
+   period later with the other polarity looks nearly the same (with LR8 the
+   two sum within 0.1 dB).
+2. **Their phase at the crossover**, where both play, gives the exact delay
+   between them.
+3. The proposal **lines them up**: the earlier driver delayed by that much
+   (0 to 2 ms, in 0.01 ms steps), the tweeter flipped if it plays the other
+   way up. Within a sixteenth of a period it is already lined up: *nothing
+   to change*.
+4. It is **checked**, and nothing is proposed (*Unclear*) when:
+   - with the room's noise added again, as it was before the sound arrived,
+     the answer moves to another polarity or by more than an eighth of a
+     period;
+   - too little of the band around the crossover adds up at that delay:
+     reflections, more often with a crossover under 2 kHz;
    - lined up, the drivers would sum clearly worse than the best delay or
      polarity can;
-   - the two drivers measured one by one do not add up to the two measured
-     together (the microphone or the room changed during the run).
+   - in the sweep of both together a driver does not play when and as it did
+     on its own: the microphone or something near it moved during the run.
 
 It shows the sum now and with the proposal around the crossover, on a
 graph of its own, how much the sum loses there and the new delay and
 polarity of each output. Nothing changes until **Apply & Save**, which sets
-only the delays and the polarity; **Measure both together** then measures
-the sum and says how close it is to the expected one. When the best
-polarity is not the usual one for the slope (LR2 inverted, LR4 and LR8
-not), a driver is probably wired the other way round. Its sweeps do not go
-on the card, and nothing else on the card (a check, an EQ measurement)
-changes the alignment.
+only the delays and the polarity. When the best polarity is not the usual
+one for the slope (LR2 inverted, LR4 and LR8 not), a driver is probably
+wired the other way round. Its sweeps do not go on the card, and nothing
+else on the card (a check, an EQ measurement) changes the alignment.
 
-Put the microphone at the seat, at ear height, and do not move it between
-measurements: with the drivers 20 cm apart and a crossover at 3 kHz, 10 cm
-changes their timing. Each driver's level is judged in its own band (the
-tweeter above half the crossover, the woofer below twice it), so a tweeter
-does not read quiet for the part of the sweep it does not play.
+**Measure both together** afterwards says whether the saved setting holds.
+It finds when each driver's sound arrives in the new sweep: within an
+eighth of a period of where it should be, *the saved setting holds*; if
+not, or when the tweeter plays the other way up, it says by how much. A
+louder run or a microphone a few centimetres off moves both drivers alike,
+so neither counts as a wrong alignment: the overall level is taken out, in
+the numbers and on the graph, and named from 0.5 dB up. How far the sum
+around the crossover is from the expected one is shown too. It grows when
+the microphone or something near it moved between the two measurements,
+with the drivers as well lined up as before.
+
+Put the microphone at the seat, at ear height, and do not move it during
+the sweeps. Each driver's level is judged in its own band (the tweeter
+above half the crossover, the woofer below twice it), so a tweeter does not
+read quiet for the part of the sweep it does not play.
 
 A measurement that would not fit in one run (more than 6 sweeps, or more
 than 28 s of them) is refused before it starts, with what to change.

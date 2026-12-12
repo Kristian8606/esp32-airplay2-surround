@@ -68,6 +68,9 @@ system.
   channel on its own speaker; gapless between tracks of the same format,
   with tags, covers and m3u playlists
   ([USB player](docs/usb-player.md#usb-player-experimental)).
+- 🎵 **Music from a NAS**: open **NAS** under **Now playing** to browse a DLNA / UPnP
+  media server and play tracks or albums through the same player
+  ([NAS setup](docs/usb-player.md#music-from-a-nas)).
 - 🧪 **USB sound card** (experimental): the Streamer's USB port becomes a sound
   card for a computer, stereo at 44.1 kHz / 16 bit, and REW can measure
   through it. The sound is **about 1 s behind**: it goes to the speakers as
@@ -120,7 +123,8 @@ system.
 
 **Planned:**
 
-- 📺 **DLNA**: play from DLNA / UPnP apps, not only AirPlay.
+- 📺 **DLNA Renderer**: select the Streamer as the playback device in a
+  DLNA / UPnP app.
 - 📻 **More web radio**: HLS streams (`.m3u8`) and station playlists
   (`.m3u`, `.pls`), so the stations that offer only these play too.
 - 🎤 **A UMIK-1 for Room EQ**: the USB measurement microphone on the

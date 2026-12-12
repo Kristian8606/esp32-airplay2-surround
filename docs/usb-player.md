@@ -127,6 +127,18 @@ The player can also play files from a web server on your network, through
 the Streamer's `/api/player` (play, pause, seek, next, previous, queue,
 volume, stop).
 
+## Music from a NAS
+
+Enable a DLNA / UPnP Media Server with a music library on the NAS. Connect
+the NAS and the Streamer to the same IPv4 subnet. In the Streamer's web
+page, open **NAS** under **Now playing** and select the server. Use **Find servers** to
+refresh the list after starting the NAS or changing its settings.
+
+Open a folder or album, select a track to play it, or use **+** to add it
+to the current queue. **Play album** queues the tracks from an album. The
+NAS provides the catalog one page at a time, and the Streamer reads the
+selected audio from the HTTP address the server provides.
+
 ## Build
 
 The player is **on by default** in both firmwares: a plain `idf.py build`

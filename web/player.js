@@ -1,8 +1,8 @@
-/* The Streamer's USB player on the Speakers page (strm_player.c serves this
+/* The Streamer's music player on the Speakers page (strm_player.c serves this
  * file; docs/player-design.md). As the radio: a Music button in the
  * header while it does not play, a player bar above the Room while it plays
  * (what plays, what each speaker gets, play/pause/next/prev/seek, volume),
- * and a Library panel with the USB drive's folders and what comes next. A
+ * and a Library panel with USB, NAS and what comes next. A
  * file played while AirPlay or the radio plays takes the speakers over. */
 (function () {
 'use strict';
@@ -121,10 +121,12 @@ const post = b => fetchJ('/api/player', { method: 'POST', headers: { 'Content-Ty
 
 /* ---- the header button, the bar, the panel (the radio's look) ---- */
 const pill = el('button', 'r-pill', 'Music'); pill.type = 'button'; pill.style.display = 'none';
+const nasPill = el('button', 'r-pill', 'NAS'); nasPill.type = 'button'; nasPill.style.display = 'none';
+nasPill.title = 'Browse music on the network';
 /* Computer: the Streamer's USB port as a sound card (only a Streamer built
  * with it reports usb.port); switching the port restarts the Streamer. */
 const pc = el('button', 'r-pill', 'Computer'); pc.type = 'button'; pc.style.display = 'none';
-const nowBox = document.getElementById('np-src') || document.querySelector('.header .now'); if (nowBox) nowBox.append(pill, pc);
+const nowBox = document.getElementById('np-src') || document.querySelector('.header .now'); if (nowBox) nowBox.append(pill, nasPill, pc);
 
 const bar = el('div', 'panel p-bar'); bar.style.display = 'none';
 const IC = {
@@ -175,7 +177,7 @@ sheet.classList.add('p-sheet');
 sheet.append(el('div', 'r-grip'), head, msg, lib);
 let tab = 'usb';
 try { tab = localStorage.getItem('playerTab') || 'usb'; } catch (e) {}
-[['usb', 'USB'], ['lists', 'Playlists'], ['next', 'Up next']].forEach(([k, t]) => { const b = el('button', 'r-tab', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
+[['usb', 'USB'], ['nas', 'NAS'], ['lists', 'Playlists'], ['next', 'Up next']].forEach(([k, t]) => { const b = el('button', 'r-tab', t); b.type = 'button'; b.dataset.k = k; b.onclick = () => show(k); tabs.appendChild(b); });
 
 /* ---- state ---- */
 let cur = null, dir = '/', entries = [], speakers = [], dragging = false, seeking = false, pollT = null;
@@ -307,7 +309,14 @@ async function openDir(d, missing) {
   const under = d === '/' ? '/' : d + '/';
   cameFrom = from && from !== d && from.startsWith(under) ? from.slice(under.length).split('/')[0] : null;
   setMsg(missing ? '“' + missing + '” is no longer on the drive: this is the nearest folder.' : '', !!missing);
-  if (r.usb !== 'ready') { for (const k in kids) delete kids[k]; drawTree(false); entries = []; deep = null; list.dataset.dir = ''; drawPath(); tools.textContent = ''; list.textContent = ''; list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb)); return; }
+  if (r.usb !== 'ready') {
+    for (const k in kids) delete kids[k];
+    drawTree(false); entries = []; deep = null; list.dataset.dir = '';
+    drawPath(); tools.textContent = ''; list.textContent = '';
+    list.appendChild(el('div', 'r-empty', r.usb === 'sound card' ? cardText() : r.usb === 'not FAT32' ? 'The drive is not FAT32 (exFAT, NTFS, APFS and ext4 are not read).' : r.usb === 'no drive' ? 'Plug a FAT32 USB drive into the Streamer.' : 'The USB drive: ' + r.usb));
+    if (r.usb === 'sound card') tools.appendChild(libraryButton('Use USB for music', () => switchPort(false)));
+    return;
+  }
   entries = r.entries || []; deep = null;
   list.dataset.dir = d;
   kids[d] = entries.filter(e => e.dir).map(e => e.name);
@@ -458,8 +467,7 @@ function cardText() {
   const c = (cur && cur.usb && cur.usb.card) || {};
   return 'The USB port is the Streamer\'s sound card. ' + (c.connected
     ? 'A computer uses it' + (c.playing ? ', playing (' + c.out_bits + ' bits)' : '') + (c.recording ? ', recording from the microphone' : '') + '.'
-    : 'Connect a computer to it: it shows up as a sound card at 44.1 kHz / 16 bit.') +
-    ' To read the USB stick again, tap Music under Now playing.';
+    : 'Connect a computer to it: it shows up as a sound card at 44.1 kHz / 16 bit.');
 }
 const cardMode = () => !!(cur && cur.usb && cur.usb.port === 'card');
 let switching = null; /* the port asked for, until the restarted Streamer reports it */
@@ -543,6 +551,197 @@ async function addOne(url) {
   } catch (e) { setMsg(String(e.message || e), true); }
 }
 
+/* ---- music from a UPnP ContentDirectory server ---- */
+let nasServers = null, nasServer = null, nasTrail = [], nasOffsets = [0], nasPage = null;
+let nasBusy = '', nasError = '', nasNotice = '';
+const xmlChild = (node, name) => Array.from(node?.children || []).find(n => n.localName === name);
+const xmlText = (node, name) => xmlChild(node, name)?.textContent.trim() || '';
+function parseNasXml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.doctype || doc.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('Invalid DLNA reply from the NAS.');
+  return doc;
+}
+async function nasRequest(body) {
+  const r = await fetch('/api/player/nas', { method: 'POST', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text() || r.status);
+  return r;
+}
+async function describeNas(server) {
+  const r = await nasRequest({ cmd: 'describe', key: server.key });
+  const doc = parseNasXml(await r.text());
+  const location = new URL(server.location);
+  const base = new URL(xmlText(doc.documentElement, 'URLBase') || location, location);
+  for (const service of doc.getElementsByTagNameNS('*', 'service')) {
+    const type = /^urn:schemas-upnp-org:service:ContentDirectory:([1-9]\d?)$/.exec(xmlText(service, 'serviceType'));
+    const control = xmlText(service, 'controlURL');
+    if (!type || !control) continue;
+    const url = new URL(control, base);
+    // The firmware sends control requests to the SSDP peer. Some NASes
+    // use a host name in URLBase even though SSDP advertised an IP.
+    if (url.protocol !== 'http:' || url.port !== location.port || url.username || url.password) continue;
+    return { ...server, base, path: url.pathname + url.search, version: +type[1],
+      name: xmlText(service.parentElement?.parentElement, 'friendlyName') || location.host };
+  }
+  throw new Error('This NAS did not advertise a usable DLNA music directory.');
+}
+async function runNas(message, fn) {
+  if (nasBusy) return;
+  nasBusy = message; nasError = ''; nasNotice = ''; drawNas();
+  try { await fn(); } catch (e) { nasError = String(e.message || e); }
+  finally { nasBusy = ''; drawNas(); }
+}
+function findNas() {
+  return runNas('Looking for DLNA servers…', async () => {
+    const r = await nasRequest({ cmd: 'scan' });
+    nasServers = await r.json();
+    nasServer = null;
+    // Keep unavailable descriptions selectable by address for a retry.
+    for (let i = 0; i < nasServers.length; ++i) {
+      try { nasServers[i] = await describeNas(nasServers[i]); } catch (e) {}
+    }
+  });
+}
+function nasAudio(item, base) {
+  let best = null;
+  for (const res of item.children) {
+    if (res.localName !== 'res' || !res.textContent.trim()) continue;
+    let url;
+    try { url = new URL(res.textContent.trim(), base); } catch (e) { continue; }
+    url.hash = '';
+    if (url.protocol !== 'http:' || url.username || url.password || url.href.length >= 512) continue;
+    const [transport, , mime = '', details = ''] = (res.getAttribute('protocolInfo') || '').split(':');
+    if (transport && transport.toLowerCase() !== 'http-get') continue;
+    const ext = /\.(flac|wav|mp3|aac|adts|m4a|mp4)$/i.exec(url.pathname)?.[1];
+    const audio = /^audio\/(?:x-)?(flac|wav|wave|mpeg|mp3|aac|aacp|mp4|m4a|alac)(?:$|;)/i.exec(mime)?.[1];
+    if (!audio && (!ext || (mime && mime !== '*' && !/^application\/octet-stream$/i.test(mime)))) continue;
+    const score = (/DLNA\.ORG_CI=1(?:;|$)/i.test(details) ? 0 : 2) + (audio ? 1 : 0);
+    if (!best || score > best.score) best = { url: url.href, format: (ext || audio).toUpperCase(), score };
+  }
+  return best;
+}
+async function readNasPage(server, object, start) {
+  const r = await nasRequest({ cmd: 'browse', key: server.key, path: server.path,
+    version: server.version, object, start });
+  const soap = parseNasXml(await r.text());
+  const reply = soap.getElementsByTagNameNS('*', 'BrowseResponse')[0];
+  const result = xmlChild(reply, 'Result');
+  if (!result) throw new Error('The NAS returned an invalid music directory.');
+  const directory = result.firstElementChild || (result.textContent.trim() ? parseNasXml(result.textContent.trim()).documentElement : null);
+  if (directory && directory.localName !== 'DIDL-Lite') throw new Error('The NAS returned an invalid music directory.');
+  const items = Array.from(directory?.children || []);
+  const entries = [];
+  for (const item of items) {
+    const id = item.getAttribute('id'), name = xmlText(item, 'title') || 'Untitled';
+    if (item.localName === 'container' && id) {
+      entries.push({ id, name, dir: true, album: xmlText(item, 'class').startsWith('object.container.album.musicAlbum') });
+    } else if (item.localName === 'item') {
+      const audio = nasAudio(item, server.base);
+      if (audio) entries.push({ name, ...audio });
+    }
+  }
+  const count = (name, fallback) => {
+    const value = xmlText(reply, name);
+    return /^\d+$/.test(value) && Number.isSafeInteger(+value) ? +value : fallback;
+  };
+  const returned = count('NumberReturned', items.length), total = count('TotalMatches', 0);
+  const end = start + returned;
+  const more = returned > 0 && end <= 0x7fffffff && (total ? end < total : returned >= 24);
+  return { entries, next: more ? end : null };
+}
+function openNas(server, trail, offsets = [0]) {
+  return runNas('Reading ' + trail.at(-1).name + '…', async () => {
+    server = server.path ? server : await describeNas(server);
+    const data = await readNasPage(server, trail.at(-1).id, offsets.at(-1));
+    nasServer = server; nasTrail = [{ ...trail[0], name: server.name }, ...trail.slice(1)];
+    nasOffsets = offsets; nasPage = data;
+    if (tab === 'nas') list.scrollTop = 0;
+  });
+}
+async function startNas(urls) {
+  render(await post({ cmd: 'play', urls }));
+  if (tab === 'nas') close();
+  poll(500);
+}
+function nasPlayAlbum(folder) {
+  return runNas('Reading ' + folder.name + '…', async () => {
+    const urls = [];
+    // Add only as many catalog entries as the player can queue.
+    for (let offset = 0; offset !== null && offset < QMAX && urls.length < QMAX;) {
+      const page = await readNasPage(nasServer, folder.id, offset);
+      urls.push(...page.entries.filter(e => e.url).map(e => e.url));
+      offset = page.next;
+    }
+    if (!urls.length) throw new Error('This album has no playable songs.');
+    await startNas(urls.slice(0, QMAX));
+  });
+}
+function libraryButton(label, fn, cls = 'btn sec') {
+  const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b;
+}
+function drawNas() {
+  if (tab !== 'nas') return;
+  path.textContent = ''; tools.textContent = ''; list.textContent = '';
+  setMsg(nasBusy || nasError || nasNotice, !!nasError);
+  const folder = nasServer && nasTrail.at(-1);
+  const title = el('div', 'p-title');
+  title.appendChild(el('h3', '', folder ? (nasTrail.length === 1 ? nasServer.name : folder.name) : 'NAS servers'));
+  if (folder && nasTrail.length > 1) title.appendChild(el('span', 'p-sub', nasTrail.slice(0, -1).map(f => f.name).join(' › ')));
+  path.appendChild(title);
+  if (nasBusy) return;
+  if (!folder) {
+    tools.appendChild(libraryButton('Find servers', findNas));
+    for (const server of nasServers || []) {
+      const location = new URL(server.location), name = server.name || location.host;
+      const row = el('div', 'p-row'); row.tabIndex = 0;
+      const icon = el('div', 'ic dir'); icon.innerHTML = FOLDER;
+      row.append(icon, el('div', 'nm', name), el('small', '', location.hostname), el('span', 'go', '›'));
+      row.onclick = () => openNas(server, [{ id: '0', name }]);
+      row.onkeydown = nasRowKey;
+      list.appendChild(row);
+    }
+    if (!nasServers?.length && !nasError) list.appendChild(el('div', 'r-empty', 'Enable DLNA on your NAS and connect it to the same network as the Streamer.'));
+    return;
+  }
+  tools.appendChild(libraryButton(nasTrail.length > 1 ? 'Back' : 'Servers', () => {
+    if (nasTrail.length > 1) openNas(nasServer, nasTrail.slice(0, -1));
+    else { nasServer = null; nasError = ''; drawNas(); }
+  }));
+  if (folder.album) tools.appendChild(libraryButton('Play album', () => nasPlayAlbum(folder), 'btn'));
+  if (nasOffsets.length > 1) tools.appendChild(libraryButton('Previous page', () => openNas(nasServer, nasTrail, nasOffsets.slice(0, -1))));
+  if (nasPage.next !== null) tools.appendChild(libraryButton('Next page', () => openNas(nasServer, nasTrail, [...nasOffsets, nasPage.next])));
+  for (const entry of nasPage.entries) {
+    const r = el('div', 'p-row'); r.tabIndex = 0;
+    const icon = el('div', entry.dir ? 'ic dir' : 'ic', entry.format || '');
+    if (entry.dir) icon.innerHTML = FOLDER;
+    r.append(icon, el('div', 'nm', entry.name));
+    if (entry.dir) {
+      r.appendChild(el('span', 'go', '›'));
+      r.onclick = () => openNas(nasServer, [...nasTrail, entry]);
+    } else {
+      const add = libraryButton('+', ev => {
+        ev.stopPropagation();
+        runNas('Adding ' + entry.name + '…', async () => {
+          if (cur && cur.active) {
+            render(await post({ cmd: 'add', url: entry.url }));
+            nasNotice = 'Added to Up next: ' + entry.name;
+          } else await startNas([entry.url]);
+        });
+      }, 'p-add');
+      add.setAttribute('aria-label', 'Add ' + entry.name + ' to Up next');
+      r.appendChild(add);
+      r.onclick = () => runNas('Starting ' + entry.name + '…', () => startNas([entry.url]));
+      if (cur?.active && cur.url === entry.url) r.classList.add('on');
+    }
+    r.onkeydown = nasRowKey;
+    list.appendChild(r);
+  }
+  if (!nasPage.entries.length) list.appendChild(el('div', 'r-empty', 'No music or folders on this page.'));
+}
+function nasRowKey(ev) {
+  if (ev.target === ev.currentTarget && ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.click(); }
+}
+
 /* ---- playlists: .m3u8 files in /Playlists on the drive (strm_player.c) ---- */
 const QMAX = 500;
 let plFiles = null, plOpen = null, plEntries = [], menuEl = null;
@@ -587,7 +786,7 @@ function noDrive(r) {
 async function drawPlaylists() {
   plOpen = null; path.textContent = ''; tools.textContent = ''; list.textContent = '';
   list.appendChild(el('div', 'r-empty', 'Reading the playlists…'));
-  let r; try { r = await plLoad(); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); return; }
+  let r; try { r = await plLoad(); } catch (e) { if (tab === 'lists' && !plOpen) { list.textContent = ''; list.appendChild(el('div', 'r-empty', 'The Streamer did not answer.')); } return; }
   if (tab !== 'lists' || plOpen) return;
   list.textContent = '';
   if (r.usb !== 'ready') { noDrive(r); return; }
@@ -607,7 +806,7 @@ async function openPlaylist(file) {
   plOpen = file; plEntries = [];
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   list.appendChild(el('div', 'r-empty', 'Reading ' + plName(file) + '…'));
-  let r; try { r = await fetchJ('/api/player/playlists?file=' + encodeURIComponent(file)); } catch (e) { list.textContent = ''; list.appendChild(el('div', 'r-empty', String(e.message || e))); return; }
+  let r; try { r = await fetchJ('/api/player/playlists?file=' + encodeURIComponent(file)); } catch (e) { if (tab === 'lists' && plOpen === file) { list.textContent = ''; list.appendChild(el('div', 'r-empty', String(e.message || e))); } return; }
   if (tab !== 'lists' || plOpen !== file) return;
   if (r.usb !== 'ready') { list.textContent = ''; noDrive(r); return; }
   if (r.error) { list.textContent = ''; list.appendChild(el('div', 'r-empty', r.error)); return; }
@@ -693,7 +892,7 @@ function dragRow(ev, r) {
 function drawQueue() {
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   const q = (cur && cur.queue) || [];
-  if (!q.length || !(cur && cur.active)) { list.appendChild(el('div', 'r-empty', 'Nothing plays. Pick a file or a folder on the USB tab.')); return; }
+  if (!q.length || !(cur && cur.active)) { list.appendChild(el('div', 'r-empty', 'Nothing plays. Pick a song from USB or NAS.')); return; }
   const sv = el('button', 'btn sec', 'Save as playlist'); sv.type = 'button'; sv.onclick = () => newPlaylist(q.slice());
   tools.append(sv, el('span', 'msg', q.length === 1 ? '1 song' : q.length + ' songs'));
   q.forEach((u, k) => {
@@ -708,20 +907,25 @@ function show(k) {
   /* leaving the USB list: keep its place; the others use the path plainly */
   if (list.dataset.dir) { scrollAt[list.dataset.dir] = list.scrollTop; list.dataset.dir = ''; }
   path.className = 'p-path';
+  if (k !== 'usb' && navAbort) { ++navSeq; navAbort.abort(); }
   tab = k; try { localStorage.setItem('playerTab', k); } catch (e) {}
   if (k !== 'usb') treePop = false;
   layoutTree();
   [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
   setMsg(cur && cur.state === 'failed' && cur.message ? 'Last file: ' + cur.message : '', true);
   if (menuEl) { menuEl.remove(); menuEl = null; }
-  if (k === 'usb') openDir(dir); else if (k === 'lists') { if (plOpen) openPlaylist(plOpen); else drawPlaylists(); } else drawQueue();
+  if (k === 'usb') openDir(dir);
+  else if (k === 'nas') { if (!nasServers && !nasBusy) findNas(); else drawNas(); }
+  else if (k === 'lists') { if (plOpen) openPlaylist(plOpen); else drawPlaylists(); }
+  else drawQueue();
 }
 function open() {
   for (const k in kids) delete kids[k]; /* the drive may have changed */
   root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab);
 }
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
-pill.onclick = () => { if (cardMode()) switchPort(false); else open(); }; bLib.onclick = () => { tab = 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
+nasPill.onclick = () => { tab = 'nas'; open(); };
+pill.onclick = open; bLib.onclick = () => { if (tab === 'next') tab = /^http:\/\//.test(cur?.url || '') ? 'nas' : 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('r-open')) close(); });
 
 /* ---- the controls ---- */
@@ -775,8 +979,9 @@ function render(d) {
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'paused', 'finishing', 'stopping'].includes(d.state);
   pill.style.display = active ? 'none' : '';
+  nasPill.style.display = pill.style.display;
   pill.classList.toggle('err', d.state === 'failed');
-  pill.title = d.state === 'failed' && d.message ? 'Last file: ' + d.message : 'Play music from the USB drive';
+  pill.title = d.state === 'failed' && d.message ? 'Last file: ' + d.message : 'Open the music library';
   drawSources();
   bar.style.display = active ? '' : 'none';
   if (root.classList.contains('r-open') && tab === 'next') drawQueue();

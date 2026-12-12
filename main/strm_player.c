@@ -14,6 +14,7 @@
  * waits until the speakers have played what they hold, then stops. */
 
 #include "strm_player.h"
+#include "strm_nas.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -4411,6 +4412,7 @@ void strm_player_register_web(httpd_handle_t server) {
       {.uri = "/api/player", .method = HTTP_POST, .handler = control_handler},
       {.uri = "/player.js", .method = HTTP_GET, .handler = player_js_handler},
       {.uri = "/api/player/cover", .method = HTTP_GET, .handler = cover_handler},
+      {.uri = "/api/player/nas", .method = HTTP_POST, .handler = strm_nas_handler},
 #if CONFIG_STREAMER_USB_PLAYER_USB
       {.uri = "/api/player/files", .method = HTTP_GET, .handler = files_handler},
       {.uri = "/api/player/playlists", .method = HTTP_GET, .handler = playlists_get_handler},
