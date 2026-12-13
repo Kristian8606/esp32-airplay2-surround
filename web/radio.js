@@ -10,9 +10,6 @@
 const RB = ['de1', 'fi1', 'nl1', 'de2'].map(h => 'https://' + h + '.api.radio-browser.info');
 const CODECS = /^(MP3|AAC|AAC\+)$/i;
 const css = `
-.r-pill{font-size:12px;color:var(--text);border:1px solid var(--line2);border-radius:999px;padding:7px 16px;background:none;font-family:inherit;cursor:pointer;align-self:center;position:relative}
-.r-pill:hover{border-color:#fff}
-.r-pill.err::after{content:'';position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:#ff8a80}
 .r-bar{position:relative;overflow:hidden;margin-bottom:14px}
 .r-bar::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:var(--glow)}
 .r-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -81,9 +78,8 @@ function logoInto(box, name, logo) {
   } else fall();
 }
 
-/* ---- the header button, the bar, the panel ---- */
-const pill = el('button', 'r-pill', 'Radio'); pill.type = 'button'; pill.style.display = 'none';
-const now = document.getElementById('np-src') || document.querySelector('.header .now'); if (now) now.appendChild(pill);
+/* ---- the source button, the bar, the panel ---- */
+const radioButton = document.getElementById('np-radio');
 
 const bar = el('div', 'panel r-bar'); bar.style.display = 'none';
 const npH = el('div', 'np-h'); npH.append(el('h2', '', 'Now playing'), el('span', '', 'Radio'));
@@ -97,7 +93,7 @@ const ctl = el('div', 'r-ctl'); ctl.append(volBox, el('span', '', ''), bSt, bSto
 const favWrap = el('div', 'r-favs'), favRow = el('div', 'r-favrow'); favWrap.append(el('h3', '', 'Favourites'), favRow); favWrap.style.display = 'none';
 bar.append(npH, row, ctl, favWrap);
 const slot = document.getElementById('np'), room = document.querySelector('.wrap > .panel');
-if (slot) slot.appendChild(bar); else if (room) room.parentNode.insertBefore(bar, room);
+if (slot) slot.insertBefore(bar, document.getElementById('np-src')); else if (room) room.parentNode.insertBefore(bar, room);
 
 const root = el('div'); document.body.appendChild(root);
 requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('r-ready'))); /* no slide at load */
@@ -271,7 +267,8 @@ const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 
 function open() { root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab); }
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
-pill.onclick = open; bSt.onclick = open; x.onclick = close; shade.onclick = close;
+radioButton.onclick = open; radioButton.hidden = false;
+bSt.onclick = open; x.onclick = close; shade.onclick = close;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 bStop.onclick = async () => { bStop.disabled = true; try { render(await fetchJ('/api/radio/stop', { method: 'POST' })); } catch (e) {} bStop.disabled = false; };
 
@@ -295,9 +292,8 @@ function render(d) {
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'stopping'].includes(d.state);
   const air = !!d.airplay;
-  pill.style.display = !active ? '' : 'none';
-  pill.classList.toggle('err', d.state === 'failed');
-  pill.title = d.state === 'failed' && d.message ? 'Last station: ' + d.message : air ? 'Play web radio (AirPlay stops)' : 'Play web radio';
+  setPlaybackSource(radioButton, d.state === 'playing' ? 'playing' : active ? 'active' : d.state === 'failed' ? 'error' : '');
+  radioButton.title = d.state === 'failed' && d.message ? 'Last station: ' + d.message : air ? 'Play web radio (AirPlay stops)' : 'Browse web radio stations';
   bar.style.display = active ? '' : 'none';
   if (!active) return;
   const name = d.name || hostOf(d.url);

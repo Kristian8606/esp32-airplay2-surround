@@ -30,16 +30,15 @@ The Streamer's home page; `/speakers` opens it too.
 
 <a href="../images/speakers-page.png"><img src="../images/speakers-page.png" alt="Speakers page: an album from the USB stick in the Now playing card and the room map with the front pair playing" width="100%"></a>
 
-At the top, **Now playing**: what the speakers play and where it comes
+At the top, **Now playing** shows what the speakers play and where it comes
 from. An AirPlay stream shows its format (and on an ESP32-P4 Streamer its
-artwork), with play/pause,
-skip and volume buttons that go to the Apple device; the **Music** and
-**Radio** buttons
-start the [USB player](usb-player.md#usb-player-experimental) (its library has the tabs
-**USB**, **Playlists** and **Up next**; **Computer** beside them turns the
-Streamer's USB port into a sound card, and **Music** back, each with a
-restart) or the web radio, which
-then fill the card. Beside it, a **room map** seen from above: the screen at
+artwork), with play/pause, skip and volume buttons that go to the Apple
+device. **Radio**, **USB Drive** and **NAS** open their respective music
+sources. **USB Audio** switches the USB port to sound card mode after a
+confirmation and a restart. To switch it back, open **USB Drive** and
+choose **Use USB for music**. A green outline marks the current source.
+
+Beside it, a **room map** seen from above shows the screen at
 the top, you in the middle and all eight positions around you. An empty
 position is dashed, a position with a speaker is outlined, and a speaker
 that is playing glows. Two speakers on the same position are marked orange.

@@ -1,9 +1,6 @@
-/* The Streamer's music player on the Speakers page (strm_player.c serves this
- * file; docs/player-design.md). As the radio: a Music button in the
- * header while it does not play, a player bar above the Room while it plays
- * (what plays, what each speaker gets, play/pause/next/prev/seek, volume),
- * and a Library panel with USB, NAS and what comes next. A
- * file played while AirPlay or the radio plays takes the speakers over. */
+/* The Streamer's music player on the Speakers page. It handles the USB Drive,
+ * NAS and USB Audio buttons, the playback controls and the music library.
+ * A file played while AirPlay or the radio plays takes the speakers over. */
 (function () {
 'use strict';
 const css = `
@@ -72,8 +69,6 @@ const css = `
 .p-row small{color:var(--muted);font-size:11px;white-space:nowrap}
 .p-add{flex:none;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font-size:18px;width:38px;height:38px;cursor:pointer;padding:0;font-family:inherit}
 .p-add:hover{border-color:#fff}
-.r-pill.on{border-color:var(--accent,#8b5cff);color:var(--accent-2,#c4b2ff)}
-.r-pill.dim{opacity:.45}
 .p-tools{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .p-menu{display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:6px;margin:0 0 4px 52px}
 .p-tools .p-menu{margin:0;flex-basis:100%}
@@ -119,14 +114,11 @@ const fetchJ = async (u, o) => { const r = await fetch(u, Object.assign({ cache:
 /* qgen: the queue this page has; the answer leaves it out unless it changed */
 const post = b => fetchJ('/api/player', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ qgen: qGen }, b)) });
 
-/* ---- the header button, the bar, the panel (the radio's look) ---- */
-const pill = el('button', 'r-pill', 'Music'); pill.type = 'button'; pill.style.display = 'none';
-const nasPill = el('button', 'r-pill', 'NAS'); nasPill.type = 'button'; nasPill.style.display = 'none';
-nasPill.title = 'Browse music on the network';
-/* Computer: the Streamer's USB port as a sound card (only a Streamer built
- * with it reports usb.port); switching the port restarts the Streamer. */
-const pc = el('button', 'r-pill', 'Computer'); pc.type = 'button'; pc.style.display = 'none';
-const nowBox = document.getElementById('np-src') || document.querySelector('.header .now'); if (nowBox) nowBox.append(pill, nasPill, pc);
+/* ---- the source buttons, the bar, the panel (the radio's look) ---- */
+const usbDriveButton = document.getElementById('np-usb-drive');
+const nasButton = document.getElementById('np-nas');
+const usbAudioButton = document.getElementById('np-usb-audio');
+const sourceStatus = document.getElementById('np-source-status');
 
 const bar = el('div', 'panel p-bar'); bar.style.display = 'none';
 const IC = {
@@ -160,7 +152,7 @@ const volRow = el('div', 'p-volrow'); volRow.append(volBox);
 const gets = el('div', 'p-gets');
 bar.append(npH, row, seekRow, ctl, volRow, gets);
 const slot = document.getElementById('np'), room = document.querySelector('.wrap > .panel');
-if (slot) slot.appendChild(bar); else if (room) room.parentNode.insertBefore(bar, room);
+if (slot) slot.insertBefore(bar, document.getElementById('np-src')); else if (room) room.parentNode.insertBefore(bar, room);
 
 const root = el('div'); document.body.appendChild(root);
 requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('r-ready')));
@@ -471,30 +463,40 @@ function cardText() {
 }
 const cardMode = () => !!(cur && cur.usb && cur.usb.port === 'card');
 let switching = null; /* the port asked for, until the restarted Streamer reports it */
+function setUsbSwitching(mode) {
+  switching = mode;
+  usbAudioButton.disabled = usbDriveButton.disabled = !!mode;
+  sourceStatus.textContent = mode ? 'Restarting…' : '';
+}
 async function switchPort(toCard) {
   const note = toCard
     ? 'Use the USB port as a sound card? The Streamer restarts, and a computer on its USB port plays to the speakers (44.1 kHz / 16 bit). The USB stick is not read until you switch back.' +
       ' The port\'s 5 V is the Streamer\'s own (the S3 with its 5 V pad, the FireBeetle P4\'s high-speed port): connect the computer through a USB power blocker, which cuts VBUS, or power the Streamer from that port only.'
     : 'Use the USB port for the USB stick again? The Streamer restarts, and the computer no longer plays through it.';
   if (!confirm(note)) return;
-  switching = toCard ? 'card' : 'drive';
-  pc.disabled = pill.disabled = true; (toCard ? pc : pill).textContent = 'Restarting…';
+  setUsbSwitching(toCard ? 'card' : 'drive');
   try { await post({ cmd: 'usb_port', mode: switching }); }
-  catch (e) { alert('The port was not switched: ' + (e.message || e)); switching = null; pc.disabled = pill.disabled = false; drawSources(); }
+  catch (e) { alert('The port was not switched: ' + (e.message || e)); setUsbSwitching(null); }
 }
-/* Music and Computer under Now playing, as the port is now */
-function drawSources() {
-  const u = cur && cur.usb, port = !!(u && u.port), card = cardMode();
-  if (switching) { if (!u || u.port !== switching) return; switching = null; pc.disabled = pill.disabled = false; } /* restarting */
-  pc.style.display = port && pill.style.display !== 'none' ? '' : 'none';
-  pc.textContent = card ? 'Computer ✓' : 'Computer';
-  pc.classList.toggle('on', card);
-  pc.title = card ? 'The USB port is the sound card: a computer plays to the speakers' : 'Use the USB port as a sound card for a computer (the Streamer restarts)';
-  pill.textContent = 'Music';
-  pill.classList.toggle('dim', card);
-  if (card) pill.title = 'The USB port is a sound card: use it for the USB stick again (the Streamer restarts)';
+function drawSources(d, active, usbFile) {
+  const u = d.usb, card = u?.card;
+  if (switching && u?.port === switching) setUsbSwitching(null);
+  usbDriveButton.hidden = !u;
+  usbAudioButton.hidden = !u?.port;
+  nasButton.hidden = false;
+  const fileState = d.state === 'playing' ? 'playing' : active ? 'active' : d.state === 'failed' ? 'error' : '';
+  const onDrive = usbFile || !d.url;
+  setPlaybackSource(usbDriveButton, onDrive ? fileState : '');
+  setPlaybackSource(nasButton, onDrive ? '' : fileState);
+  const cardHasSpeakers = !active && card?.speakers;
+  const cardPlaying = cardHasSpeakers && card.state === 'playing' && card.playing;
+  setPlaybackSource(usbAudioButton, cardPlaying ? 'playing' : cardHasSpeakers ? 'active' : cardMode() ? 'ready' : '');
+  const fileError = d.state === 'failed' && d.message ? 'Last file: ' + d.message : '';
+  usbDriveButton.title = (onDrive && fileError) || 'Browse music on the USB drive';
+  nasButton.title = (!onDrive && fileError) || 'Browse music on the network';
+  usbAudioButton.title = cardMode() ? 'The Streamer is in USB sound card mode' : 'Use the Streamer as a USB sound card (the Streamer restarts)';
 }
-pc.onclick = () => { if (!cardMode()) switchPort(true); };
+usbAudioButton.onclick = () => { if (!cardMode()) switchPort(true); };
 const sizeOf = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' kB';
 function drawList() {
   list.textContent = '';
@@ -924,8 +926,10 @@ function open() {
   root.classList.add('r-open'); document.body.style.overflow = 'hidden'; show(tab);
 }
 function close() { root.classList.remove('r-open'); document.body.style.overflow = ''; }
-nasPill.onclick = () => { tab = 'nas'; open(); };
-pill.onclick = open; bLib.onclick = () => { if (tab === 'next') tab = /^http:\/\//.test(cur?.url || '') ? 'nas' : 'usb'; open(); }; bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
+nasButton.onclick = () => { tab = 'nas'; open(); };
+usbDriveButton.onclick = () => { tab = 'usb'; open(); };
+bLib.onclick = () => { if (tab === 'next') tab = cur?.url?.startsWith('usb:') ? 'usb' : 'nas'; open(); };
+bUp.onclick = () => { tab = 'next'; open(); }; x.onclick = close; shade.onclick = close;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && root.classList.contains('r-open')) close(); });
 
 /* ---- the controls ---- */
@@ -978,11 +982,8 @@ function render(d) {
   if (Array.isArray(d.queue)) { qCache = d.queue; qGen = d.queue_gen ?? -1; } else d.queue = qCache;
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'paused', 'finishing', 'stopping'].includes(d.state);
-  pill.style.display = active ? 'none' : '';
-  nasPill.style.display = pill.style.display;
-  pill.classList.toggle('err', d.state === 'failed');
-  pill.title = d.state === 'failed' && d.message ? 'Last file: ' + d.message : 'Open the music library';
-  drawSources();
+  const usb = d.url?.startsWith('usb:');
+  drawSources(d, active, usb);
   bar.style.display = active ? '' : 'none';
   if (root.classList.contains('r-open') && tab === 'next') drawQueue();
   if (!active) { lastKib = {}; kbps = {}; return; }
@@ -1012,8 +1013,7 @@ function render(d) {
   bName.textContent = d.title || baseName(d.url) || 'Starting…';
   bName.title = (d.url || '').split('/').pop();
   const q = d.queue || [];
-  const usb = /^usb:/.test(d.url || '');
-  bSrc.textContent = usb ? 'USB' : 'Network';
+  bSrc.textContent = usb ? 'USB Drive' : 'Network';
   bKick.textContent = (usb ? 'USB library' : 'From the network') + (q.length > 1 ? ' · ' + (d.index + 1) + ' of ' + q.length : '');
   const who = [d.artist, d.album].filter(Boolean).join(' · ') || folderOf(d.url);
   bSub.textContent = d.state === 'failed' || (d.message && d.state !== 'playing') ? (d.message || '') : who + (d.warning ? ' · ' + d.warning : '');
