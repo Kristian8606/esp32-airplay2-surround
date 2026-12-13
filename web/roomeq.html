@@ -582,7 +582,7 @@ async function importSweep(s,note){
   * drivers and both together, as the speaker plays) and Measure both
   * together (its measured sum). A check or a measurement elsewhere on the
   * card leaves the alignment as it is. */
- if(!s.raw&&alignWanted===s.mac&&s.bursts.some(b=>b.way==='tweeter')&&s.bursts.some(b=>b.way==='woofer')){await alignSweep(s,x,[rr,ri],P,eps);alignBoth(s,x,[rr,ri],P,eps,true);cd.ctab='al';updateCard(cd);}
+ if(!s.raw&&alignWanted===s.mac&&s.bursts.some(b=>b.way==='tweeter')&&s.bursts.some(b=>b.way==='woofer')){if(await alignSweep(s,x,[rr,ri],P,eps))alignBoth(s,x,[rr,ri],P,eps,true);cd.ctab='al';updateCard(cd);}
  else if(!s.raw&&alignBothWanted===s.mac&&cd.align)alignBoth(s,x,[rr,ri],P,eps);
  alignWanted=null;alignBothWanted=null;
  if(s.raw){if(cd.st)setSt(cd,'');}
@@ -1030,7 +1030,7 @@ async function startSweep(mac,raw,perWay,allWays,over,pos,noAsk){
  * level; a bi-amp speaker as chosen beside it (each driver, both together,
  * or all three in one run). */
 function cMeasure(cd,pos){
- if(busy||!cd.on)return;const what=isBi(cd)?(cd.what||'ways'):'ways';msgTo=cd.mac;
+ if(busy||!cd.on)return;const what=isBi(cd)?(cd.what||'ways'):'both';msgTo=cd.mac;
  startSweep(cd.mac,true,what!=='both',what==='all',cd.channel===3?{lo_hz:15,hi_hz:300}:{},String(pos||1));}
 /* The ? of a panel shows or hides its long help. */
 document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.qh');if(!b)return;const p=b.closest('[data-help]');if(!p)return;
@@ -1145,7 +1145,7 @@ $id('clear').onclick=()=>{
  * (alHeard); otherwise the measurement is unclear and nothing is proposed.
  * Measure both together, later, is told the same way: by when each driver's
  * sound arrives, not by how loud the sum is. */
-const AL_MAX=0.002,AL_STEP=0.00001,AL_CYCLES=3,AL_CLEAR=0.7,AL_NOISE=1.5,AL_PART=0.5,AL_SWEEP={length_ms:5461,lo_hz:20,hi_hz:20000,repeats:1};
+const AL_MAX=0.002,AL_STEP=0.00001,AL_CYCLES=3,AL_CLEAR=0.7,AL_NOISE=1.5,AL_PART=0.5,AL_BALANCE=3,AL_LATER_BALANCE=6,AL_DEV=1.5,AL_SWEEP={length_ms:5461,lo_hz:20,hi_hz:20000,repeats:1};
 function burstIR(s,x,b,R,P,eps){
  const rate=s.rate,M=R[0].length,pre=Math.round(0.05*rate),i0=Math.round(b.start),s0=i0-pre,frac=b.start-i0;
  const re=new Float64Array(M),im=new Float64Array(M),n=Math.min(Math.ceil(s.period_s*rate)+pre,M);
@@ -1274,12 +1274,11 @@ function alArrival(A){
   const x=timing(plus(A.T,NT,c*AL_NOISE,s*AL_NOISE),plus(A.W,NW,c*AL_NOISE,s*AL_NOISE));
   if(x.pol!==r.pol||Math.abs(x.d-r.d)>1/(8*fx))sure=false;}
  return {d:r.d,pol:r.pol,clear:r.clear,sure,tries};}
-/* The best sum any delay of the earlier driver (0..2 ms, rel0 = the
- * tweeter's delay minus the woofer's now) and either polarity gives: what
- * the lined-up proposal is checked against. */
+/* Bound the final delay difference, including the delays that already
+ * played (rel0), to what the two 0..2 ms outputs can achieve. */
 function alBest(A,rel0){
- const lo=Math.max(-AL_MAX,-AL_MAX-rel0),hi=Math.min(AL_MAX,AL_MAX-rel0);let best=null;
- for(const pol of [1,-1])for(let i=Math.ceil(lo/AL_STEP);i<=Math.floor(hi/AL_STEP);i++){const d=i*AL_STEP,L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
+ const lo=-AL_MAX-rel0,hi=AL_MAX-rel0;let best=null;
+ for(const pol of [1,-1])for(let i=Math.floor(lo/AL_STEP);i<=Math.ceil(hi/AL_STEP);i++){const d=Math.max(lo,Math.min(hi,i*AL_STEP)),L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
   if(!best||L.mean<best.mean)best={d,pol,mean:L.mean,worst:L.worst};}
  return best||{d:0,pol:1,mean:0,worst:0};}
 /* The proposal: the drivers lined up as alArrival finds them, within the
@@ -1295,9 +1294,9 @@ function alBest(A,rel0){
 function alPropose(A,rel0,best){
  const why=!A.arr.sure?'noise':A.arr.clear<AL_CLEAR?'timing':'';
  if(why){const C=alLoss(A,alSum(A,0,0,1));return {d:0,pol:1,mean:C.mean,worst:C.worst,unclear:true,why};}
- const lo=Math.max(-AL_MAX,-AL_MAX-rel0),hi=Math.min(AL_MAX,AL_MAX-rel0);
+ const lo=-AL_MAX-rel0,hi=AL_MAX-rel0;
  const pol=A.arr.pol,want=A.arr.d;
- let d=Math.round(want/AL_STEP)*AL_STEP;const limit=d<lo?want-lo:d>hi?want-hi:0;d=Math.max(lo,Math.min(hi,d));
+ let d=Math.round(want/AL_STEP)*AL_STEP;const limit=want<lo?want-lo:want>hi?want-hi:0;d=Math.max(lo,Math.min(hi,d));
  if(pol>0&&Math.abs(d)<=1/(16*A.fx))d=0;
  const L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
  if(!limit&&best&&(L.mean-best.mean>0.5||L.worst-best.worst>2)){const C=alLoss(A,alSum(A,0,0,1));
@@ -1321,7 +1320,8 @@ function alDev(I,M,same){const n=M[0].length,h=(H,k)=>Math.hypot(H[0][k],H[1][k]
  * the subwoofer's Measure together. late: how much later (s) the woofer's
  * sound comes against the tweeter's than it should; pol: -1 when the tweeter
  * plays the other way up; part: how much of M the two explain (1: all; less
- * when something else changed, or in noise). The microphone nearer or
+ * when something else changed, or in noise); balance: the change in the
+ * two drivers' relative levels (dB). The microphone nearer or
  * further moves both alike and a louder run raises both: neither looks like
  * a wrong alignment. */
 function alHeard(f,I,M,R){
@@ -1335,10 +1335,24 @@ function alHeard(f,I,M,R){
   for(let k=0,i=0;k<n;k++,i+=6){const p=2*Math.PI*f[k]*j*st,cs=Math.cos(p),sn=Math.sin(p);
    sa+=x[i]*cs-x[i+1]*sn;sb+=x[i+2]*cs-x[i+3]*sn;sc+=x[i+4]*cs+x[i+5]*sn;}
   c[j+2*N]=sc;if(j>=-N&&j<=N){a[j+N]=sa;b[j+N]=sb;}}
- let e=0,late=0,pol=1;
- for(let i=0;i<L;i++)for(let j=0;j<L;j++){const y=c[j-i+2*N],D=tt*ww-y*y;if(!(D>1e-6*tt*ww))continue;
-  const gT=(a[i]*ww-b[j]*y)/D,gW=(b[j]*tt-a[i]*y)/D,v=gT*a[i]+gW*b[j];if(v>e){e=v;late=(j-i)*st;pol=gT*gW<0?-1:1;}}
- return {late,pol,part:mm>0?e/mm:0};}
+ let e=0,tT=0,tW=0,pol=1,balance=Infinity;
+ const fit=(at,aw,y,t,w)=>{
+  const D=tt*ww-y*y;if(!(D>1e-6*tt*ww))return;
+  const gT=(at*ww-aw*y)/D,gW=(aw*tt-at*y)/D,v=gT*at+gW*aw;
+  if(v>e){e=v;tT=t;tW=w;pol=gT*gW<0?-1:1;balance=20*Math.log10(Math.abs(gT/gW));}};
+ for(let i=0;i<L;i++)for(let j=0;j<L;j++)fit(a[i],b[j],c[j-i+2*N],(i-N)*st,(j-N)*st);
+ /* Refine the two delays around the best grid point. A 5 us grid can
+  * round their difference across the timing threshold in either direction. */
+ if(e>0){
+  const baseT=tT,baseW=tW,F=20,step=st/F,max=N*st;
+  const corr=(d,part)=>{let sum=0;const sign=part===4?1:-1;
+   for(let k=0,i=part;k<n;k++,i+=6){const p=2*Math.PI*f[k]*d;sum+=x[i]*Math.cos(p)+sign*x[i+1]*Math.sin(p);}return sum;};
+  const fine=(d,part,m)=>Float64Array.from({length:2*m+1},(_,i)=>corr(d+(i-m)*step,part));
+  const ft=fine(baseT,0,F),fw=fine(baseW,2,F),fc=fine(baseW-baseT,4,2*F);
+  for(let i=-F;i<=F;i++){const t=baseT+i*step;if(Math.abs(t)>max)continue;
+   for(let j=-F;j<=F;j++){const w=baseW+j*step;if(Math.abs(w)<=max)fit(ft[i+F],fw[j+F],fc[j-i+2*F],t,w);}}
+ }
+ return {late:tW-tT,pol,balance,part:mm>0?e/mm:0};}
 /* The alignment of a bi-amp speaker's drivers: in its card's Alignment
  * tab. cd.align: {mac,name,A,eq,cur,top,best,t,appliedAt,both}. */
 async function alignSweep(s,x,R,P,eps){
@@ -1357,11 +1371,12 @@ async function alignSweep(s,x,R,P,eps){
  const dT=(eq[tw+'_delay_ms']||0)/1000,dW=(eq[wf+'_delay_ms']||0)/1000;
  const rel0=dT-dW,cur=alLoss(A,alSum(A,0,0,1)),top=alBest(A,rel0),best=alPropose(A,rel0,top);
  cd.align={mac:s.mac,name:s.name,channel:s.channel,A,eq,tw,wf,dT,dW,slope:eq.crossover_slope_db,cur,top,best,t:Date.now(),appliedAt:0,both:null};
- cd.amsg=null;showAlign(cd);
+ cd.amsg=null;showAlign(cd);return true;
 }
-/* Whether the woofer plays against the tweeter when and as it should (h, from
- * alHeard): within 1/8 of a period, 45 degrees, 0.7 dB in the sum. */
-function alHolds(h,fx){return h.part>=AL_PART&&h.pol>0&&Math.abs(h.late)<=1/(8*fx);}
+/* Require both drivers at the expected relative levels and timing
+ * (within 1/8 of a period, 45 degrees). Allow more level variation in a
+ * later run because a small microphone move can affect the drivers unequally. */
+function alHolds(h,fx,same=false){return h.part>=AL_PART&&h.pol>0&&Math.abs(h.late)<=1/(8*fx)&&Math.abs(h.balance)<=(same?AL_BALANCE:AL_LATER_BALANCE);}
 /* Both drivers together (EQ on), in the run that measured them one by one
  * (same) or in a later one (Measure both together): when each plays in it
  * (alHeard) and the sum against the expected one (alDev). In the same run,
@@ -1373,12 +1388,19 @@ function alignBoth(s,x,R,P,eps,same){
  const cd=cards[s.mac],a=cd&&cd.align,b=s.bursts.find(x=>x.way==='both')||(s.bursts.length===1?s.bursts[0]:null);if(!a||!b)return;
  const A=a.A,nw=alNew(a),after=!same&&!!a.appliedAt,sT=after?nw.t-a.dT:0,sW=after?nw.w-a.dW:0,pol=after?a.best.pol:1;
  const I=alIn(A,sT,sW,pol),S=irSpec(burstIR(s,x,b,R,P,eps),I.ts,A.pre,I.win,A.freqs);
- const h=alHeard(A.freqs,I,S,0.001+Math.abs(sT-sW)),d=alDev(I,S,same),ok=alHolds(h,A.fx);
- a.both={S,same:!!same,after,ok,t:Date.now(),level:d.level,dev:d.dev,pol:h.pol*(after?1:A.arr.pol),part:h.part,arr:A.arr.d+sW-sT+h.late};
- if(same)a.inconsistent=ok?'':h.part<AL_PART?'they do not add up to it':h.pol<0?'the tweeter the other way round':'the woofer\'s sound '+msTxt(Math.abs(h.late))+(h.late>0?' later':' earlier');
+ /* A later sweep may have been taken at a slightly different position.
+  * Show its sum deviation, and judge alignment from the driver fit. */
+ const h=alHeard(A.freqs,I,S,0.001+Math.abs(sT-sW)),d=alDev(I,S,same),ok=alHolds(h,A.fx,same)&&(!same||d.dev<=AL_DEV);
+ const why=ok?'':h.part<AL_PART?'the two driver measurements explain too little of the sum':
+  !(Math.abs(h.balance)<=(same?AL_BALANCE:AL_LATER_BALANCE))?'the balance between the drivers changed':
+  h.pol<0?'the tweeter plays in the opposite polarity':
+  Math.abs(h.late)>1/(8*A.fx)?'the relative timing changed by '+msTxt(Math.abs(h.late),3):
+  'the measured sum differs from the expected one';
+ a.both={S,same:!!same,after,ok,why,t:Date.now(),level:d.level,dev:d.dev,pol:h.pol*(after?1:A.arr.pol),arr:A.arr.d+sW-sT+h.late};
+ if(same)a.inconsistent=why;
  cd.amsg=null;showAlign(cd);
 }
-const msTxt=v=>(v*1000).toFixed(2)+' ms';
+const msTxt=(v,places=2)=>(v*1000).toFixed(places)+' ms';
 /* What the speaker plays for d seconds: whole samples at its stream rate. */
 const realised=d=>[44100,48000].map(r=>(Math.round(d*r)/r*1000).toFixed(3)).join(' / ');
 function alNew(a){
@@ -1427,25 +1449,30 @@ function showAlign(cd){
  /* Both together against the drivers one by one (alignBoth). */
  let cons='';
  if(B&&!(B.same&&a.inconsistent)){
-  const sum=" The sum is "+B.dev.toFixed(1)+" dB from the expected one around the crossover"+(Math.abs(B.level)>=0.5?", its overall level taken out ("+Math.abs(B.level).toFixed(1)+" dB "+(B.level>0?'louder':'quieter')+" than before)":'')+".",
-   moved=B.dev>1.5?" The microphone, something near it or the room changed between the two measurements: that changes the sum at the seat, not the drivers' timing.":'';
+  const sum=" The sum is "+B.dev.toFixed(1)+" dB from the expected one around the crossover"+(Math.abs(B.level)>=0.5?", its overall level taken out ("+Math.abs(B.level).toFixed(1)+" dB "+(B.level>0?'louder':'quieter')+" than before)":'')+".";
   cons=B.same||a.unclear?"<p class='help'>Measured both together"+(B.same?', in the same run':' again')+"."+sum+"</p>":
    "<div class='quiet"+(B.ok?'':' down')+"'>Measured both together "+(B.after?'after Apply &amp; Save':'again')+": "+
-   (B.part<AL_PART?"too different from the measurement before to tell when each driver plays. The microphone or the room changed, or it is too quiet: <b>measure for alignment again</b>.":
-    "the woofer's sound arrives "+lateness(B.arr,B.pol)+(B.ok?(B.after?": <b>"+(b.limit?'':'lined up, ')+"the saved setting holds</b>.":", <b>as before</b>.")+sum+moved:
-     (B.after?": <b>not lined up</b>. The saved setting does not hold":", <b>not as before</b>. The speaker's setting changed")+", or the microphone moved: measure for alignment again."))+"</div>";}
+   (B.ok?"the woofer's sound arrives "+lateness(B.arr,B.pol)+(B.after?(B.dev>AL_DEV?": <b>the saved timing and driver balance hold</b>.":": <b>"+(b.limit?'':'lined up, ')+"the saved setting holds</b>."):", <b>as before</b>."):
+    B.why+". <b>Measure for alignment again.</b>")+sum+"</div>";}
  a.html="<div class='quiet"+(!a.unclear&&a.cur.worst-b.worst>1?' down':'')+"'>From "+band+" (crossover "+kHz(A.fx)+(a.slope?' LR'+a.slope/6:'')+", where both drivers play) the sum loses at most <b>"+d1(a.cur.worst)+" dB</b> now against both drivers in phase."+
   (b.why==='timing'||b.why==='noise'||a.inconsistent?"":" The woofer's sound arrives "+lateness(arr,b.pol)+".")+
-  (a.unclear?" <b>Unclear:</b> "+(!b.unclear?"measured together, the two drivers do not play as they did one by one ("+a.inconsistent+"): the microphone or something near it moved during the sweeps, or it is too quiet.":b.why==='noise'?"with the room's noise added again, their timing around the crossover moves to another polarity or another cycle: which one would be a guess.":b.why==='timing'?"their timing around the crossover is not clear (only "+Math.round(100*A.arr.clear)+" % of the band adds up: reflections or noise).":"lined up as their timing says, the sum would lose "+d1(b.lined.mean-a.top.mean)+" dB more than the best delay or polarity can give.")+" Nothing is proposed: keep the microphone still at the seat, the room quiet, raise the measurement level if it is low, and measure again.</div>":
+  (a.unclear?" <b>Unclear:</b> "+(!b.unclear?"the separate and combined measurements disagree ("+a.inconsistent+").":b.why==='noise'?"with the room's noise added again, their timing around the crossover moves to another polarity or another cycle: which one would be a guess.":b.why==='timing'?"their timing around the crossover is not clear (only "+Math.round(100*A.arr.clear)+" % of the band adds up: reflections or noise).":"lined up as their timing says, the sum would lose "+d1(b.lined.mean-a.top.mean)+" dB more than the best delay or polarity can give.")+" Nothing is proposed: keep the microphone still at the seat, the room quiet, raise the measurement level if it is low, and measure again.</div>":
    none?" They are lined up: <b>nothing to change</b>.</div>":" Lined up, the sum loses at most <b>"+d1(b.worst)+" dB</b> (on average "+d1(a.cur.mean)+" → "+d1(b.mean)+" dB).</div>")+
   cons+
   (a.unclear?"":
   "<div class='out'><h3>Proposal<small>a change from what played: "+(Math.abs(b.d)<AL_STEP/2?'no delay change':who+' '+msTxt(Math.abs(b.d))+' later')+", tweeter polarity "+(b.pol<0?'flipped':'as it was')+"</small></h3><div class='chips'>"+
   "<span class='chip'>"+a.tw+" output (tweeter): "+msTxt(nw.t)+(nw.inv?' · inverted':' · normal')+"</span><span class='chip'>"+a.wf+" output (woofer): "+msTxt(nw.w)+(a.eq[a.wf+'_invert']?' · inverted':' · normal')+"</span></div>"+
-  (b.limit?"<p class='help'>The drivers are "+msTxt(Math.abs(arr))+" apart, more than the 2 ms an output can be delayed: lined up as far as it goes.</p>":'')+
+  (b.limit?"<p class='help'>The output delays are limited to 2 ms each. The proposal leaves "+msTxt(Math.abs(b.limit))+" of timing difference.</p>":'')+
   (nw.inv!==(a.slope===12)?"<p class='help'><b>Polarity:</b> with LR"+(a.slope/6)+" the tweeter is usually "+(a.slope===12?'inverted':'not inverted')+"; the measurement says it adds up best "+(nw.inv?'inverted':'not inverted')+". A driver wired the other way round (+/−) does this: keep it in the DSP, or swap its wires and measure again.</p>":'')+
   "<p class='help'>The speaker delays in whole samples: the tweeter "+realised(nw.t)+" ms, the woofer "+realised(nw.w)+" ms at 44.1 / 48 kHz. Measured "+timeOf(a.t)+".</p></div>");
  alignRender(cd);cd.dirty=true;drawCard(cd);
+}
+/* Settings that change the measured response, apart from the two delays
+ * and the tweeter polarity controlled by the proposal. */
+function alSameSound(a,eq){
+ const settings=e=>[e.output_mode,e.tweeter_output==='right'?'right':'left',e.crossover_hz||2500,e.crossover_slope_db||24,
+  !!e.enabled,e.channel_mode||'stereo',!!e[a.wf+'_invert'],e.left_preamp_db||0,e.right_preamp_db||0,e.left_filters||[],e.right_filters||[]];
+ return JSON.stringify(settings(a.eq))===JSON.stringify(settings(eq));
 }
 async function applyAlign(cd,action){
  const a=cd.align;if(!a)return;const nw=alNew(a);
@@ -1453,7 +1480,7 @@ async function applyAlign(cd,action){
  alMsg(cd,'Sending…');
  try{
   const eq=await speakerEq(a.mac,'get');
-  if(eq.output_mode!=='biamp'||(eq.tweeter_output==='right'?'right':'left')!==a.tw)throw new Error('the speaker\'s outputs changed: measure again');
+  if(!alSameSound(a,eq))throw new Error('the crossover, EQ, routing or woofer polarity changed: measure again');
   /* As measured, or the proposal already saved (Apply & Save twice):
    * anything else changed since. Delays in ms,
    * kept by the speaker as a float; the proposal's step is 0.01 ms. */
@@ -1468,8 +1495,8 @@ async function applyAlign(cd,action){
   alMsg(cd,'Applied and saved. Measure both together to see the sum.','ok');
  }catch(e){alMsg(cd,'Not applied: '+e.message,'err');}
 }
-function alignGo(cd){if(busy||!cd.on)return;msgTo=cd.mac;alignWanted=cd.mac;alMsg(cd,'');startSweep(cd.mac,false,true,true,AL_SWEEP);}
-function alignBothGo(cd){if(busy||!cd.on||!cd.align)return;msgTo=cd.mac;alignBothWanted=cd.mac;alMsg(cd,'');startSweep(cd.mac,false,false,false,AL_SWEEP);}
+async function alignGo(cd){if(busy||!cd.on)return;msgTo=cd.mac;alMsg(cd,'');if(await startSweep(cd.mac,false,true,true,AL_SWEEP))alignWanted=cd.mac;}
+async function alignBothGo(cd){if(busy||!cd.on||!cd.align)return;msgTo=cd.mac;alMsg(cd,'');if(await startSweep(cd.mac,false,false,false,AL_SWEEP))alignBothWanted=cd.mac;}
 
 /* ==== Subwoofer and front speakers ====
  * docs/calibration.md, Subwoofer and front speakers. For stereo:
@@ -1522,7 +1549,7 @@ function saTake(s,x,R,P,eps){
  * 15-400 Hz, each speaker with its Delay and Level, in one window from just
  * before the earliest direct sound, 8 periods of fx long (50-200 ms).
  * parts: [{sub, irs, delay (s), trim (dB)}]; lp: the crossover, 0 = Off. */
-function saSolve(parts,lp,hp){
+function saSolve(parts,lp,hp,timing=true){
  const peak=Math.min(...parts.flatMap(p=>p.irs.map(ir=>ir.peak))),freqs=[];
  for(let g=0;g<GCOUNT;g++){const f=gridF(g);if(f>=15&&f<=600)freqs.push(f);}
  const spec=fx=>{const W=Math.max(0.05,Math.min(0.2,FDW_CYCLES/fx)),pre=0.01,ts=peak-pre,n=freqs.length;
@@ -1536,6 +1563,7 @@ function saSolve(parts,lp,hp){
  if(!fx){const A0=spec(80);fx=saCorner(A0.S,freqs)||80;cross=true;}
  const A=spec(fx);A.freqs=freqs;A.fx=fx;A.cross=cross;
  A.band=[];for(let k=0;k<freqs.length;k++)if(freqs[k]>=fx/2&&freqs[k]<=2*fx)A.band.push(k);
+ if(!timing)return A;
  /* Where their direct sounds start: the timing, not the sum at the seat;
   * and what their filters add to it. */
  A.arr=saArrival(parts,fx,lp,hp||0);A.wave=saFirstWave(parts,fx);A.model=saModel(A,hp||0);
@@ -1847,7 +1875,7 @@ async function saTogTake(s,x,R,P,eps){
  saTogWanted=false;
  if(!sa||!sa.res){saMsg('Measured together, but there is no separate measurement on this page to compare with: Measure for alignment first.','err');return;}
  sa.tog={irs:s.bursts.map(b=>burstIR(s,x,b,R,P,eps)),t:Date.now(),snr:Math.min(...s.bursts.map(b=>b.snr_db))};
- await saTogShow();
+ if(!await saTogShow())return;
  saMsg('Measured together '+new Date(sa.tog.t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'.','ok');
  $id('s-tout').scrollIntoView({behavior:'smooth',block:'start'});}
 async function saTogShow(){
@@ -1855,10 +1883,14 @@ async function saTogShow(){
  let d;try{d=await (await fetch('/api/speakers',{cache:'no-store'})).json();}catch(e){saMsg('The speakers\' settings could not be read: '+e.message,'err');return;}
  const cfg={};(d.speakers||[]).forEach(s=>{cfg[s.mac]=s;});
  if(sa.order.some(m=>!cfg[m])){saMsg('A speaker left: measure again.','err');return;}
- /* What the sum should be: the separate measurements, each with its Delay
-  * and Level as they are now. */
- const A=saSolve(sa.order.map(m=>({sub:m===r.subMac,irs:sa.irs[m].irs,delay:(cfg[m].delay_ms||0)/1000,trim:cfg[m].trim_db||0})),cfg[r.subMac].lowpass_hz||0,
-  cfg[sa.order.find(m=>m!==r.subMac)].highpass_hz||0);
+ /* The filters are baked into the separate sweeps. Delay and Level were
+  * omitted, and the polarity in a sweep may differ from today's setting. */
+ if(sa.order.some(m=>['channel','lowpass_hz','highpass_hz','multichannel','eq_t'].some(k=>cfg[m][k]!==r.cfg[m][k]))){
+  saMsg('A speaker’s role or filters changed. Measure for alignment again.','err');return;}
+ const parts=sa.order.map(m=>{
+  const s=cfg[m],invert=!!s.invert!==!!r.cfg[m].invert,irs=sa.irs[m].irs;
+  return {sub:m===r.subMac,irs:invert?irs.map(ir=>({...ir,g:-ir.g})):irs,delay:(s.delay_ms||0)/1000,trim:s.trim_db||0};});
+ const A=saSolve(parts,cfg[r.subMac].lowpass_hz||0,cfg[sa.order.find(m=>m!==r.subMac)].highpass_hz||0,false);
  const C=saSum(A,0,1),n=A.freqs.length,M=[new Float64Array(n),new Float64Array(n)];
  const ts=Math.min(...sa.order.flatMap(m=>sa.irs[m].irs.map(ir=>ir.peak)))-0.01;
  tg.irs.forEach(ir=>{const [re,im]=saSpec(ir,ts,0.01,A.win,A.freqs);for(let k=0;k<n;k++){M[0][k]+=re[k]/tg.irs.length;M[1][k]+=im[k]/tg.irs.length;}});
@@ -1897,8 +1929,8 @@ async function saTogShow(){
    (fix.length?"; if it stays, give the subwoofer "+fix.join(' and ')+" (its tile on the Speakers page)"+(frL?", and run Levels and delays again":'')+".":"; if it stays, run Levels and delays again."):
    ": the room or the microphone changed between the measurements."+again+".")+"</div>";
  if(Math.abs(fb.tc)>0.00025)h+="<p class='help'>All of them play "+ms(fb.tc)+(fb.tc>0?' later':' earlier')+" in playback than their sweeps: the same for each, so it does not change how they add.</p>";
- h+="<p class='help'>The calculated sum uses each speaker's Delay and Level as they are now, so after <b>Apply timing</b> it shows the proposal as applied. "+tg.snr.toFixed(0)+" dB above the room noise.</p>";
- document.getElementById('s-tlist').innerHTML=h;}
+ h+="<p class='help'>The calculated sum uses each speaker's current Delay, Level and polarity. "+tg.snr.toFixed(0)+" dB above the room noise.</p>";
+ document.getElementById('s-tlist').innerHTML=h;return true;}
 /* ==== What the settings come to, at a glance ==== */
 /* The sweep as it will play, from the settings' Sweep. */
 function mSum(){const el=$id('m-sum');if(!el)return;
@@ -1966,7 +1998,7 @@ function lRender(c){
 async function lPost(action,extra){
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action},extra||{}))});const d=await r.json();
   if(!d.success){lMsg(d.error||'Error','err');return false;}
-  if(action==='apply'){lMsg('Applied to '+(d.applied||0)+' speakers.','ok');loadSpeakers();}
+  if(action==='apply'){const n=d.applied||0;lMsg(n+(n===1?' speaker confirmed':' speakers confirmed')+' the settings.'+(d.remaining?' '+d.remaining+' pending. Try Apply again.':''),d.remaining?'':'ok');loadSpeakers();}
   if(action==='discard')lMsg('');
   return true;
  }catch(e){lMsg('Error','err');return false;}
@@ -2175,6 +2207,14 @@ function matchRange(S,T,lo,hi){
  let l=gi(lo),h=gi(hi);while(l<h&&S[l]<T[l])l++;while(h>l&&S[h]<T[h])h--;
  return [Math.max(lo,gridF(l)),Math.min(hi,gridF(h))];
 }
+/* Use only grid points inside the measured passband. A narrow sweep can
+ * miss the preferred band altogether, so fall back to what it did cover. */
+function levelBand(lo,hi,preferred){
+ const bins=(a,b)=>{
+  let l=gi(a),h=gi(b);if(gridF(l)<a)l++;if(gridF(h)>b)h--;
+  return l<h?[gridF(l),gridF(h)]:null;};
+ return bins(Math.max(lo,preferred[0]),Math.min(hi,preferred[1]))||bins(lo,hi);
+}
 async function speakerEq(mac,action,body){
  const r=await fetch('/api/speakers/eq?mac='+mac+'&action='+action,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):'',cache:'no-store'});
  const t=await r.text();if(!r.ok)throw new Error(t||('HTTP '+r.status));return JSON.parse(t);
@@ -2243,30 +2283,38 @@ async function calculate(cd,silent){
  const room=ms=>avgPower(ms.map(m=>m.mags[0])),direct=ms=>avgPower(ms.map(m=>m.mags[4]||m.mags[0]));
  /* As REW: the room (500 ms window) at all frequencies; the direct sound
   * above 500 Hz only when asked. */
- const leadMs=ways[0].ms,useFdw=!low&&o.fdw;
+ const lead=ways[0],leadMs=lead.ms,useFdw=!low&&o.fdw;
+ for(const w of ways){
+  w.lo=Math.max(...w.ms.map(m=>m.lo));w.hi=Math.min(micHi,...w.ms.map(m=>m.hi));
+  const passLo=w.role==='tweeter'?fc:highpass,
+   passHi=w.role==='sub'?Math.min(300,lowHz):w.role==='woofer'?fc:micHi,
+   preferred=w.role==='sub'?[35,Math.min(90,lowHz*0.7)]:w.role==='woofer'?[150,Math.min(1500,fc*0.5)]:w.role==='tweeter'?[Math.max(fc*1.5,2000),8000]:[200,2000];
+  w.band=w.ms.length?levelBand(Math.max(w.lo,passLo),Math.min(w.hi,passHi),preferred):null;
+  if(!w.band){cd.cur=null;cd.lhint=null;updateCard(cd);
+   say('The selected '+w.role+' measurements share too little of its passband to set the target. Select overlapping sweeps or measure a wider range.','err');return;}
+ }
  let off=0;
- if(useFdw&&ways[0].role!=='tweeter'){const r=room(leadMs),d=direct(leadMs);off=mean(r,400,800)-mean(d,400,800);}
+ if(useFdw&&lead.role!=='tweeter'){
+  const r=room(leadMs),d=direct(leadMs),band=levelBand(lead.lo,lead.hi,[400,800]);
+  off=mean(r,...band)-mean(d,...band);}
  const blend=ms=>{const r=room(ms);if(!useFdw)return r;const d=direct(ms),o_=new Float64Array(GCOUNT);
   for(let g=0;g<GCOUNT;g++){const b=Math.max(0,Math.min(1,Math.log2(gridF(g)/350)));o_[g]=(1-b)*r[g]+b*(d[g]+off);}return o_;};
- let L=null;
  ways.forEach(w=>{
   w.B=blend(w.ms);w.S=smoothDb(w.B,'var'); /* REW: Var smoothing before matching */
   w.chk=null; /* the check comes after Apply & Save (showCheck) */
-  w.lo=Math.max(...w.ms.map(m=>m.lo));w.hi=Math.min(micHi,...w.ms.map(m=>m.hi));
-  w.band=w.role==='sub'?[35,Math.min(90,lowHz*0.7)]:w.role==='woofer'?[150,Math.min(1500,fc*0.5)]:w.role==='tweeter'?[Math.max(fc*1.5,2000),Math.min(8000,w.hi)]:[200,2000];
  });
  /* One target for the speaker: its level from the woofer (or the only way). */
- const lead=ways[0],rel=new Float64Array(GCOUNT);
+ const rel=new Float64Array(GCOUNT);
  for(let g=0;g<GCOUNT;g++)rel[g]=tgt(0,gridF(g));
  /* Auto: the speaker's typical level in its level band, the median of its
   * curve (Var smoothing) against the target's shape, so its peaks (a room
   * mode) do not lift the line: on the line sits the flat part, and what
   * sticks out above it is what is cut. */
  const med=[];for(let g=gi(lead.band[0]);g<=gi(lead.band[1]);g++)med.push(lead.S[g]-rel[g]);med.sort((x,y)=>x-y);
- const Lauto=med.length?(med.length%2?med[med.length>>1]:(med[med.length/2-1]+med[med.length/2])/2):mean(octSmooth(lead.B),...lead.band)-mean(rel,...lead.band);
+ const mid=med.length>>1,Lauto=med.length%2?med[mid]:(med[mid-1]+med[mid])/2;
  /* Set by hand (as in REW), or from the speaker's own level band. */
  const Lset=typeof cd.level==='number'&&isFinite(cd.level)?cd.level:null;
- L=Lset!==null?Lset:Lauto;
+ const L=Lset!==null?Lset:Lauto;
  if(toolsMac===mac)$id('c-level').value=L.toFixed(1);
  /* Where the line is against the speaker's own level (Auto): under it, the
   * flat part is cut too, not only the peaks. */

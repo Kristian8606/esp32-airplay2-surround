@@ -151,6 +151,9 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 Two runs in a quiet room should agree within a few centimetres and about
 0.5 dB; if they do not, measure again before applying.
 
+**Apply** checks the delay and level reported back by each speaker. If
+some speakers are still pending, **Apply** again to retry those settings.
+
 How it measures:
 
 - **Travel time without cables.** A speaker plays its chirps when it can
@@ -318,7 +321,9 @@ Hz** uses the speaker's own sound up there instead.
   crossover) are never raised: the correction works from where the curve
   first meets the line to where it last does. **Auto** puts it on the
   speaker's typical level in its band (200 Hz – 2 kHz, the subwoofer 35 Hz
-  to about 0.7 times its crossover): the median of its curve, so its peaks
+  to about 0.7 times its crossover), using only the measured passband. A
+  sweep outside the preferred band uses the measured part of the passband.
+  The median of its curve sets the level, so its peaks
   (a room mode) do not lift the line and only what sticks out above it is
   cut. **▲ ▼** move it a dB at a time, the number is its level (type
   another); or drag the line on the graph. The line under it is no longer
@@ -430,10 +435,11 @@ floor's comes 1.5 to 2 ms later at a seat).
    two sum within 0.1 dB).
 2. **Their phase at the crossover**, where both play, gives the exact delay
    between them.
-3. The proposal **lines them up**: the earlier driver delayed by that much
-   (0 to 2 ms, in 0.01 ms steps), the tweeter flipped if it plays the other
-   way up. Within a sixteenth of a period it is already lined up: *nothing
-   to change*.
+3. The proposal **lines them up**, taking into account the delays already
+   on the outputs. The final delay of each output is between 0 and 2 ms,
+   with 0.01 ms steps. The tweeter is flipped if it plays the other way up.
+   When timing is within a sixteenth of a period and polarity is correct,
+   there is nothing to change.
 4. It is **checked**, and nothing is proposed (*Unclear*) when:
    - with the room's noise added again, as it was before the sound arrived,
      the answer moves to another polarity or by more than an eighth of a
@@ -442,27 +448,26 @@ floor's comes 1.5 to 2 ms later at a seat).
      reflections, more often with a crossover under 2 kHz;
    - lined up, the drivers would sum clearly worse than the best delay or
      polarity can;
-   - in the sweep of both together a driver does not play when and as it did
-     on its own: the microphone or something near it moved during the run.
+   - in the sweep of both together the timing, polarity, driver balance
+     or summed response differs too much from the separate sweeps. The
+   balance may differ by up to 3 dB and the sum deviation by up to 1.5 dB
+   in the same run.
 
 It shows the sum now and with the proposal around the crossover, on a
 graph of its own, how much the sum loses there and the new delay and
 polarity of each output. Nothing changes until **Apply & Save**, which sets
-only the delays and the polarity. When the best polarity is not the usual
+only the delays and the polarity. Changes to the crossover, EQ, routing or
+polarity since the measurement require a new sweep. When the best polarity is not the usual
 one for the slope (LR2 inverted, LR4 and LR8 not), a driver is probably
 wired the other way round. Its sweeps do not go on the card, and nothing
 else on the card (a check, an EQ measurement) changes the alignment.
 
 **Measure both together** afterwards says whether the saved setting holds.
-It finds when each driver's sound arrives in the new sweep: within an
-eighth of a period of where it should be, *the saved setting holds*; if
-not, or when the tweeter plays the other way up, it says by how much. A
-louder run or a microphone a few centimetres off moves both drivers alike,
-so neither counts as a wrong alignment: the overall level is taken out, in
-the numbers and on the graph, and named from 0.5 dB up. How far the sum
-around the crossover is from the expected one is shown too. It grows when
-the microphone or something near it moved between the two measurements,
-with the drivers as well lined up as before.
+It checks each driver's polarity, relative arrival within an eighth of a
+period, and relative level within 6 dB of the expected balance. The sum
+deviation around the crossover is shown separately because moving the
+microphone alters the measured response at the seat. The comparison
+compensates for a common level change, which is shown from 0.5 dB up.
 
 Put the microphone at the seat, at ear height, and do not move it during
 the sweeps. Each driver's level is judged in its own band (the tweeter
@@ -561,8 +566,8 @@ the crossover, as the delay of an AV receiver's subwoofer is set.
    subwoofer, each with its Delay, Level, EQ and filters, at the shared
    volume's 0 dB. The recording is placed by the time the sweep's first
    sample plays. The graph draws the measured sum over the one calculated
-   from the separate measurements with the Delays and Levels as they are
-   now (after Apply timing, the proposal as applied). When they differ by
+   from the separate measurements with the current delays, levels and
+   polarities, including the polarity set by **Apply timing**. When they differ by
    more than 2 dB, it says whether the subwoofer comes later or earlier in
    playback than its own sweep said (more than 0.5 ms), whether it or the
    fronts play louder or quieter (more than 1 dB, each where it plays

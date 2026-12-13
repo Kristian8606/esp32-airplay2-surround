@@ -12,6 +12,7 @@
 #include "cal_chirp.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -39,6 +40,7 @@ static const char *TAG = "strm_calib";
  * CAL_RECORD_MAX_S in one block (strm_mic_start). */
 #define CAL_CHIRP_RECORD_MIN_S 6U
 #define CAL_RESULT_WAIT_MS  15000
+#define CAL_APPLY_WAIT_US   1500000
 #define CAL_SOUND_M_PER_MS  0.343f
 /* Ending the sender's session (RTSP stop) takes up to this long. */
 #define CAL_SENDER_STOP_MS  8000
@@ -121,8 +123,15 @@ static struct {
   bool raw, per_way;
   strm_cal_sweep_opts_t opts;
 } s_sweep_req;
-static uint32_t s_sweep_id;
 static int s_sweep_readers; /* downloads of the sweep under way (s_lock) */
+
+/* Room EQ keeps recording IDs across reboots. Leave the old 32-bit range
+ * free and fit in the 15 significant digits cJSON tries first. */
+static uint64_t next_sweep_id(void) {
+  const uint64_t hi = esp_random();
+  return (UINT64_C(1) << 48) | (hi << 16) |
+         (esp_random() & UINT32_C(0xffff));
+}
 
 static void set_message(strm_cal_state_t state, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));
@@ -748,7 +757,7 @@ static void store_noise(bool valid, float rms, float peak) {
 }
 
 /* Every speaker in turn: measured with the microphone, or only played. */
-/* The calibration task's copy of the speaker list. */
+/* The speaker list for the calibration task or Apply, reserved by s_running. */
 static strm_speaker_info_t s_list[SURROUND_MAX_SPEAKERS];
 
 static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *noise) {
@@ -1056,7 +1065,7 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
   sw.channel = o.channel;
   sw.kind = (uint8_t)kind;
   sw.raw = s_sweep_req.raw;
-  sw.id = ++s_sweep_id;
+  sw.id = next_sweep_id();
   sw.valid = true;
   float snr = sw.snr_db[0];
   for (int k = 1; k < sw.n; ++k) {
@@ -1225,7 +1234,7 @@ static void run_together(bool mic_ok, const char *mic_why, const cal_noise_t *no
   sw.channel = -2;
   sw.kind = (uint8_t)CAL_SWEEP_WIDE;
   sw.together = true;
-  sw.id = ++s_sweep_id;
+  sw.id = next_sweep_id();
   sw.valid = true;
   xSemaphoreTake(s_lock, portMAX_DELAY);
   s_status.sweep = sw;
@@ -1799,7 +1808,7 @@ esp_err_t strm_calib_levels_start(const uint8_t mac[6], int16_t level_db10) {
   return start_mode(CAL_MODE_LEVELS);
 }
 
-bool strm_calib_sweep_samples(uint32_t id, const int16_t **samples, strm_cal_sweep_t *info) {
+bool strm_calib_sweep_samples(uint64_t id, const int16_t **samples, strm_cal_sweep_t *info) {
   if (!init_once() || !samples || !info) return false;
   xSemaphoreTake(s_lock, portMAX_DELAY);
   const bool ok = !s_running && s_status.sweep_run && s_status.sweep.valid &&
@@ -1851,8 +1860,20 @@ void strm_calib_get(strm_cal_status_t *out) {
 #endif
 }
 
-esp_err_t strm_calib_apply(int *applied, int64_t t) {
+static const surround_config_t *calibration_speaker(const strm_cal_speaker_t *o,
+                                                    size_t count) {
+  for (size_t i = 0; i < count; ++i) {
+    if (s_list[i].config_valid && s_list[i].config.channel == o->channel &&
+        memcmp(s_list[i].mac, o->mac, sizeof(o->mac)) == 0) {
+      return &s_list[i].config;
+    }
+  }
+  return NULL;
+}
+
+esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
   if (applied) *applied = 0;
+  if (remaining) *remaining = 0;
   if (!init_once()) return ESP_ERR_NO_MEM;
   xSemaphoreTake(s_lock, portMAX_DELAY);
   if (s_running || s_status.state != STRM_CAL_DONE || s_status.mic_test ||
@@ -1860,30 +1881,67 @@ esp_err_t strm_calib_apply(int *applied, int64_t t) {
     xSemaphoreGive(s_lock);
     return ESP_ERR_INVALID_STATE;
   }
-  strm_cal_status_t st = s_status;
+  s_running = true;
+  const strm_cal_status_t st = s_status;
   xSemaphoreGive(s_lock);
-  int n = 0;
+  int wanted = 0, n = 0, waiting = 0;
   bool took[SURROUND_MAX_SPEAKERS] = {false};
+  bool sent[SURROUND_MAX_SPEAKERS] = {false};
+  surround_set_config_t request[SURROUND_MAX_SPEAKERS] = {0};
+  size_t count = strm_speakers_list(s_list);
   for (int i = 0; i < st.count; ++i) {
     const strm_cal_speaker_t *o = &st.spk[i];
     if (!o->has_suggestion) continue;
-    surround_set_config_t cfg = {
+    wanted++;
+    if (!calibration_speaker(o, count)) continue;
+    request[i] = (surround_set_config_t){
         .fields = SURROUND_SET_DELAY,
         .delay_us = (int32_t)lroundf(o->delay_ms * 1000.0f),
     };
     if (o->has_trim) {
-      cfg.fields |= SURROUND_SET_TRIM;
-      cfg.trim_db10 = (int16_t)lroundf(o->trim_db * 10.0f);
+      request[i].fields |= SURROUND_SET_TRIM;
+      request[i].trim_db10 = (int16_t)lroundf(o->trim_db * 10.0f);
     }
-    if (strm_speakers_set_config(o->mac, &cfg) == ESP_OK) {
-      took[i] = true;
-      n++;
+    if (strm_speakers_set_config(o->mac, &request[i]) == ESP_OK) {
+      sent[i] = true;
+      waiting++;
     }
   }
+  /* The control link publishes the speaker's CONFIG reply independently
+   * of this HTTP request. Confirm the effective delay and trim together. */
+  const int64_t deadline = esp_timer_get_time() + CAL_APPLY_WAIT_US;
+  while (waiting > 0) {
+    count = strm_speakers_list(s_list);
+    for (int i = 0; i < st.count; ++i) {
+      if (!sent[i] || took[i]) continue;
+      const surround_config_t *cfg = calibration_speaker(&st.spk[i], count);
+      if (cfg && cfg->delay_us == request[i].delay_us &&
+          (!st.spk[i].has_trim || cfg->trim_db10 == request[i].trim_db10)) {
+        took[i] = true;
+        n++;
+        waiting--;
+      }
+    }
+    if (!waiting || esp_timer_get_time() >= deadline) break;
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
   if (n > 0) note_applied(&st, took, t);
-  AP_LOGI(TAG, "calibration applied to %d speakers", n);
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  if (n == wanted) {
+    memset(&s_status, 0, sizeof(s_status));
+  } else {
+    for (int i = 0; i < st.count; ++i) {
+      if (!took[i]) continue;
+      s_status.spk[i].has_suggestion = false;
+      s_status.spk[i].has_trim = false;
+      strlcpy(s_status.spk[i].note, "Settings confirmed", sizeof(s_status.spk[i].note));
+    }
+  }
+  s_running = false;
+  xSemaphoreGive(s_lock);
+  AP_LOGI(TAG, "calibration confirmed by %d speakers, %d pending", n, wanted - n);
   if (applied) *applied = n;
-  strm_calib_discard();
+  if (remaining) *remaining = wanted - n;
   return n > 0 ? ESP_OK : ESP_ERR_NOT_FOUND;
 }
 

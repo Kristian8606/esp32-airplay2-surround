@@ -483,11 +483,13 @@ static void add_sweep_json(cJSON *r, const strm_cal_sweep_t *sw) {
 /* The sweep recording as 16-bit PCM (little endian, mono, `rate`), scaled
  * by `scale` (its peak just under full scale). */
 static esp_err_t calibration_sweep_handler(httpd_req_t *req) {
-  char q[32], v[16];
-  uint32_t id = 0;
+  char q[32], v[20];
+  uint64_t id = 0;
   if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
       httpd_query_key_value(q, "id", v, sizeof(v)) == ESP_OK) {
-    id = (uint32_t)strtoul(v, NULL, 10);
+    char *end;
+    const uint64_t parsed = strtoull(v, &end, 10);
+    if (*end == '\0') id = parsed;
   }
   const int16_t *x = NULL;
   strm_cal_sweep_t sw;
@@ -631,7 +633,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   const cJSON *a = j ? cJSON_GetObjectItem(j, "action") : NULL;
   const char *action = cJSON_IsString(a) ? a->valuestring : "";
   esp_err_t e = ESP_ERR_INVALID_ARG;
-  int applied = 0;
+  int applied = 0, remaining = 0;
   const char *error = NULL;
   const bool measuring = strcmp(action, "test") == 0 || strcmp(action, "start") == 0 ||
                          strcmp(action, "sweep") == 0 || strcmp(action, "levels") == 0 ||
@@ -744,9 +746,10 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
     const cJSON *tj = cJSON_GetObjectItem(j, "t");
     const double t = cJSON_IsNumber(tj) && tj->valuedouble > 0.0 && tj->valuedouble < 1e15
                          ? tj->valuedouble : 0.0;
-    e = strm_calib_apply(&applied, (int64_t)t);
+    e = strm_calib_apply(&applied, &remaining, (int64_t)t);
     if (e == ESP_ERR_INVALID_STATE) error = "no results to apply";
-    else if (e == ESP_ERR_NOT_FOUND) error = "no speaker took the results";
+    else if (e == ESP_ERR_NOT_FOUND) error = remaining ? "No speaker confirmed the settings. Try Apply again."
+                                                       : "No results to apply";
   } else if (strcmp(action, "discard") == 0) {
     strm_calib_discard();
     e = ESP_OK;
@@ -758,6 +761,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   cJSON_AddBoolToObject(r, "success", e == ESP_OK);
   if (e != ESP_OK) cJSON_AddStringToObject(r, "error", error ? error : esp_err_to_name(e));
   if (applied) cJSON_AddNumberToObject(r, "applied", applied);
+  if (remaining) cJSON_AddNumberToObject(r, "remaining", remaining);
   web_send_json(req, r);
   return ESP_OK;
 }

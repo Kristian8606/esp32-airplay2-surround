@@ -73,7 +73,7 @@ typedef struct {
   uint32_t from;      /* first sample of the recording served */
   uint32_t count;     /* samples served */
   float scale;        /* served int16 = sample * scale * 32767 */
-  uint32_t id;        /* a new one for every recording */
+  uint64_t id;        /* a new one for every recording, exact in JSON */
   bool together;      /* the fronts and the subwoofer together, as music
                        * (start: where each sweep's first sample played) */
 } strm_cal_sweep_t;
@@ -181,7 +181,7 @@ esp_err_t strm_calib_cap_set(const uint8_t mac[6], int16_t cap_db10);
  * microphone's samples (strm_mic.h: full scale STRM_MIC_FULL_SCALE) from
  * sweep.from on, sweep.count of them. Only for the HTTP task, which also
  * starts the runs. */
-bool strm_calib_sweep_samples(uint32_t id, const int16_t **samples, strm_cal_sweep_t *info);
+bool strm_calib_sweep_samples(uint64_t id, const int16_t **samples, strm_cal_sweep_t *info);
 /* After a strm_calib_sweep_samples() that gave true: the samples are sent. */
 void strm_calib_sweep_done(void);
 /* A sweep's recording (~2 MiB of PSRAM) stays for the Room EQ page until the
@@ -189,10 +189,9 @@ void strm_calib_sweep_done(void);
  * Nothing while a run or a download of it is under way. */
 void strm_calib_release_recording(void);
 void strm_calib_get(strm_cal_status_t *out);
-/* Send the suggestions to the speakers (they save them like a manual edit).
- * Returns how many speakers took them through *applied. t: the page's time
- * (ms since 1970, 0 unknown), kept as when it was applied. */
-esp_err_t strm_calib_apply(int *applied, int64_t t);
+/* Send suggestions and check each speaker's reported settings. Unconfirmed
+ * suggestions remain pending for a retry. t: page time in ms since 1970. */
+esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t);
 /* When Calibrate was last applied (ms since 1970, from the page; 0 never). */
 int64_t strm_calib_applied_t(void);
 /* What the last applied Calibrate measured of mac: its distance (m), and
