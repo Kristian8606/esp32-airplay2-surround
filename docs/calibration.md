@@ -448,10 +448,12 @@ floor's comes 1.5 to 2 ms later at a seat).
      reflections, more often with a crossover under 2 kHz;
    - lined up, the drivers would sum clearly worse than the best delay or
      polarity can;
-   - in the sweep of both together the timing, polarity, driver balance
-     or summed response differs too much from the separate sweeps. The
-   balance may differ by up to 3 dB and the sum deviation by up to 1.5 dB
-   in the same run.
+   - in the sweep of both together the timing, polarity or driver balance
+     differs too much from the separate sweeps: the balance may differ by
+     up to 3 dB in the same run. How far the sum is from the expected one
+     is shown, not judged: when the drivers start out of phase the sum at
+     the crossover is small, and a few microseconds between the sweeps
+     move it by a dB or two.
 
 It shows the sum now and with the proposal around the crossover, on a
 graph of its own, how much the sum loses there and the new delay and

@@ -1388,14 +1388,17 @@ function alignBoth(s,x,R,P,eps,same){
  const cd=cards[s.mac],a=cd&&cd.align,b=s.bursts.find(x=>x.way==='both')||(s.bursts.length===1?s.bursts[0]:null);if(!a||!b)return;
  const A=a.A,nw=alNew(a),after=!same&&!!a.appliedAt,sT=after?nw.t-a.dT:0,sW=after?nw.w-a.dW:0,pol=after?a.best.pol:1;
  const I=alIn(A,sT,sW,pol),S=irSpec(burstIR(s,x,b,R,P,eps),I.ts,A.pre,I.win,A.freqs);
- /* A later sweep may have been taken at a slightly different position.
-  * Show its sum deviation, and judge alignment from the driver fit. */
- const h=alHeard(A.freqs,I,S,0.001+Math.abs(sT-sW)),d=alDev(I,S,same),ok=alHolds(h,A.fx,same)&&(!same||d.dev<=AL_DEV);
+ /* Judged by the driver fit alone, in the same run as in a later one; the
+  * sum's deviation is shown, not judged. With the drivers out of phase the
+  * sum at the crossover is small, and the few microseconds each sweep's
+  * start can be off move it by a dB or two (0.9 dB on a real 3.3 kHz LR8
+  * speaker): judged, it blocked the proposal the speaker needed most. A
+  * later sweep may also come from a slightly different position. */
+ const h=alHeard(A.freqs,I,S,0.001+Math.abs(sT-sW)),d=alDev(I,S,same),ok=alHolds(h,A.fx,same);
  const why=ok?'':h.part<AL_PART?'the two driver measurements explain too little of the sum':
   !(Math.abs(h.balance)<=(same?AL_BALANCE:AL_LATER_BALANCE))?'the balance between the drivers changed':
   h.pol<0?'the tweeter plays in the opposite polarity':
-  Math.abs(h.late)>1/(8*A.fx)?'the relative timing changed by '+msTxt(Math.abs(h.late),3):
-  'the measured sum differs from the expected one';
+  'the relative timing changed by '+msTxt(Math.abs(h.late),3);
  a.both={S,same:!!same,after,ok,why,t:Date.now(),level:d.level,dev:d.dev,pol:h.pol*(after?1:A.arr.pol),arr:A.arr.d+sW-sT+h.late};
  if(same)a.inconsistent=why;
  cd.amsg=null;showAlign(cd);
