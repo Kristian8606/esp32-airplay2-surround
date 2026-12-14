@@ -28,9 +28,6 @@ esp_err_t strm_c6_time_start(void);
  * when none is waiting. */
 bool strm_c6_time_sample(int64_t *local_ns, int64_t *tsf_ns);
 
-/* Local time (esp_timer, ns) at a C6 clock value, from the line. */
-bool strm_c6_time_c6_to_local(uint64_t c6_ticks, int64_t *local_ns);
-
 /* apple_clock's receive-time hook (apple_clock_set_rx_time_hook): the local
  * time a PTP packet came from the air, from the C6's record of it.
  * False when there is no record or no line yet. */

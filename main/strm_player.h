@@ -49,15 +49,22 @@ esp_err_t strm_player_play(const char *url, int volume_db);
 /* url: http://... or, with CONFIG_STREAMER_USB_PLAYER_USB, usb:/folder/file
  * (the drive mounted at /usb). */
 
+/* What a DLNA server says about a song: shown where the file has no tags
+ * of its own, and in Up next. Empty strings when unknown. */
+typedef struct {
+  char title[96], artist[96], album[96];
+} strm_player_meta_t;
+
 /* A queue of up to 500 URLs from index start; same-format
  * tracks follow each other gapless. add puts one more at the end (also
  * while it plays); next and prev (to the start of the track after 3 s)
- * and jump go to another track at once. */
-esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int volume_db);
-esp_err_t strm_player_add(const char *url);
+ * and jump go to another track at once. meta: NULL, or one for each URL. */
+esp_err_t strm_player_play_queue(const char *const *urls, const strm_player_meta_t *meta, int n,
+                                 int start, int volume_db);
+esp_err_t strm_player_add(const char *url, const strm_player_meta_t *meta);
 /* One more right after the track that plays (or the one the decoder has
  * already started for a gapless change), while the queue plays. */
-esp_err_t strm_player_add_next(const char *url);
+esp_err_t strm_player_add_next(const char *url, const strm_player_meta_t *meta);
 /* An .m3u/.m3u8 (usb: or http://) as the queue. */
 esp_err_t strm_player_play_playlist(const char *url, int volume_db);
 esp_err_t strm_player_next(void);

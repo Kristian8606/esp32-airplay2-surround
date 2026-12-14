@@ -93,11 +93,6 @@ static void locate(void) {
   }
 }
 
-bool strm_roomeq_store_available(void) {
-  locate();
-  return s_part != NULL;
-}
-
 size_t strm_roomeq_store_start_in(const esp_partition_t *p) {
   locate();
   if (!p) return 0;

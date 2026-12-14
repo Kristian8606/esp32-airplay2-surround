@@ -34,7 +34,6 @@ void strm_uac_src_output(bool on);
 
 /* As the radio's (strm_local_src.h): holds the speakers; AirPlay's calls
  * stop it; the TIME line while it holds them; stop and wait. */
-bool strm_uac_src_active(void);
 void strm_uac_src_yield(void);
 bool strm_uac_src_clock_line(apple_clock_line_t *out);
 void strm_uac_src_stop(void);

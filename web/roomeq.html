@@ -822,7 +822,6 @@ function cardButtons(cd){
  * Its EQ as read from it, each output's bands (its own high- and low-pass
  * marked) and level, the curve they make, and where they came from: the
  * Streamer keeps that when they are saved from here or from REW. */
-const SRC_TXT={rew:'from REW',roomeq:'from Room EQ',cleared:'its own high- and low-pass only (deleted)'};
 /* REW's filters saved after this card's correction: that correction is no
  * longer on the speaker, so the card lets it go (its measurements stay). */
 function rewOver(cd){const s=cd.spk;if(!s||s.eq_src!=='rew'||!s.eq_t)return false;
@@ -926,7 +925,6 @@ function wayText(m){
 }
 
 /* ---- Speakers and the measurement ---- */
-const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'RL',7:'RR'};
 async function loadSpeakers(){
  try{const r=await fetch('/api/speakers',{cache:'no-store'});const d=await r.json();
   speakers=(d.speakers||[]).filter(s=>s.channel!==undefined);saAlignMs=d.sub_align_ms===undefined?null:d.sub_align_ms;
@@ -1969,7 +1967,6 @@ function restoreSoon(cd){
 /* ==== Levels and delays, as Calibrate measures them (at the top) ==== */
 var lRun=false,lHtml='';
 function lMsg(t,c){const m=$id('l-msg');m.textContent=t||'';m.className='msg'+(c?' '+c:'');}
-const SHORT_ROLE=c=>SHORT[c]!==undefined?SHORT[c]:'?';
 const roleSort=(a,b)=>{const o=c=>{const i=ORDER.indexOf(c);return i<0?99:i;};return o(a.channel)-o(b.channel);};
 /* With a Calibrate result: its proposal, to apply or discard. Without one:
  * what each speaker has now, with - and + for its Level and Delay (as on
@@ -2083,9 +2080,6 @@ function magDb(k,j){const c=TR[j],nr=k[0]+k[1]*c[0]+k[2]*c[2],ni=-(k[1]*c[1]+k[2
 function respOf(t,f,g,q,from,to){const k=bq(t,f,g,q),r=new Float64Array(GCOUNT);for(let j=from;j<=to;j++)r[j]=magDb(k,j);return r;}
 const gi=f=>Math.max(0,Math.min(GCOUNT-1,Math.round(GN*Math.log2(f/G0))));
 function avgPower(list){const o=new Float64Array(GCOUNT);for(let g=0;g<GCOUNT;g++){let s=0;list.forEach(m=>s+=Math.pow(10,m[g]/10));o[g]=10*Math.log10(s/list.length);}return o;}
-/* Smoothed over one octave (power): REW sets the target level from this. */
-function octSmooth(v){const o=new Float64Array(GCOUNT),k=Math.floor(GN/2);for(let g=0;g<GCOUNT;g++){let s=0,c=0;
- for(let j=Math.max(0,g-k);j<=Math.min(GCOUNT-1,g+k);j++){s+=Math.pow(10,v[j]/10);c++;}o[g]=10*Math.log10(s/c);}return o;}
 const mean=(v,a,b)=>{let s=0,c=0;for(let g=gi(a);g<=gi(b);g++){s+=v[g];c++;}return c?s/c:0;};
 
 /* Peaking filters for one driver: S (smoothed dB), T (target dB), the

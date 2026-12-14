@@ -30,8 +30,12 @@
 #define NAS_OBJECT_SIZE 512
 #define NAS_PAGE_SIZE 24
 #define NAS_XML_LIMIT (128 * 1024)
-#define NAS_TIMEOUT_MS 2500
+/* A NAS whose disks sleep takes 5-15 s to answer its first request. */
+#define NAS_TIMEOUT_MS 12000
 #define NAS_SCAN_US INT64_C(1800000)
+/* Wi-Fi does not resend multicast: the search goes out this often. */
+#define NAS_SEARCHES 3
+#define NAS_SEARCH_GAP_US INT64_C(400000)
 
 static const char directory_type[] = "urn:schemas-upnp-org:service:ContentDirectory:";
 static const char search[] =
@@ -167,6 +171,8 @@ static void save_reply(nas_server_t found[NAS_SERVERS], char *reply, const struc
   }
 }
 
+static esp_err_t send_servers(httpd_req_t *req);
+
 static esp_err_t scan(httpd_req_t *req) {
   esp_netif_t *netif = esp_netif_get_default_netif();
   esp_netif_ip_info_t ip;
@@ -188,6 +194,8 @@ static esp_err_t scan(httpd_req_t *req) {
       setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0 &&
       sendto(fd, search, sizeof(search) - 1, 0, (const struct sockaddr *)&multicast,
              sizeof(multicast)) == sizeof(search) - 1;
+  int searches = 1;
+  int64_t next_search = esp_timer_get_time() + NAS_SEARCH_GAP_US;
   if (!sent) {
     close(fd);
     return nas_error(req, "503 Service Unavailable", "Could not search the local network.");
@@ -200,6 +208,13 @@ static esp_err_t scan(httpd_req_t *req) {
   const int64_t deadline = esp_timer_get_time() + NAS_SCAN_US;
   bool failed = false;
   while (esp_timer_get_time() < deadline) {
+    if (searches < NAS_SEARCHES && esp_timer_get_time() >= next_search) {
+      /* a lost repeat is no failure: the first one went out */
+      (void)sendto(fd, search, sizeof(search) - 1, 0, (const struct sockaddr *)&multicast,
+                   sizeof(multicast));
+      ++searches;
+      next_search += NAS_SEARCH_GAP_US;
+    }
     char reply[1600];
     struct sockaddr_in peer;
     socklen_t len = sizeof(peer);
@@ -219,6 +234,11 @@ static esp_err_t scan(httpd_req_t *req) {
   free(found);
   if (failed) return nas_error(req, "503 Service Unavailable", "Could not finish searching the local network.");
 
+  return send_servers(req);
+}
+
+/* The servers the last search found (kept until the Streamer restarts). */
+static esp_err_t send_servers(httpd_req_t *req) {
   cJSON *result = cJSON_CreateArray();
   if (!result) return nas_no_memory(req);
   for (size_t i = 0; i < NAS_SERVERS && s_servers[i].key[0]; ++i) {
@@ -354,7 +374,8 @@ static esp_err_t browse(httpd_req_t *req, const nas_server_t *server, const cJSO
            "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
            "<u:Browse xmlns:u=\"%s%d\"><ObjectID>%s</ObjectID>"
            "<BrowseFlag>BrowseDirectChildren</BrowseFlag>"
-           "<Filter>dc:title,upnp:class,res,res@protocolInfo</Filter>"
+           "<Filter>dc:title,dc:creator,upnp:class,upnp:artist,upnp:album,res,"
+           "res@protocolInfo</Filter>"
            "<StartingIndex>%d</StartingIndex><RequestedCount>%d</RequestedCount>"
            "<SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>",
            directory_type, version->valueint, escaped, start->valueint, NAS_PAGE_SIZE);
@@ -377,6 +398,8 @@ static void worker(void *arg) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   if (cmd && strcmp(cmd, "scan") == 0) {
     scan(req);
+  } else if (cmd && strcmp(cmd, "list") == 0) {
+    send_servers(req);
   } else if (cmd && (strcmp(cmd, "describe") == 0 || strcmp(cmd, "browse") == 0)) {
     const char *key = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(body, "key"));
     const nas_server_t *server = NULL;

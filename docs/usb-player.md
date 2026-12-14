@@ -135,9 +135,15 @@ page, open **NAS** under **Now playing** and select the server. Use **Find serve
 refresh the list after starting the NAS or changing its settings.
 
 Open a folder or album, select a track to play it, or use **+** to add it
-to the current queue. **Play album** queues the tracks from an album. The
-NAS provides the catalog one page at a time, and the Streamer reads the
-selected audio from the HTTP address the server provides.
+to the current queue. **Play album** queues the tracks from an album, and
+**Play all** the tracks of a folder (not those of its subfolders). The NAS
+provides the catalog one page at a time, and the Streamer reads the
+selected audio from the HTTP address the server provides. Up next and Now
+playing show the names the server gives, also for files without tags (WAV).
+
+The tab opens where you left it: the servers the Streamer found last and
+the folder you had open. A NAS whose disks sleep can take several seconds
+to answer the first time.
 
 ## Build
 

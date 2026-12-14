@@ -174,7 +174,7 @@ try { tab = localStorage.getItem('playerTab') || 'usb'; } catch (e) {}
 /* ---- state ---- */
 let cur = null, dir = '/', entries = [], speakers = [], dragging = false, seeking = false, pollT = null;
 /* the queue as last sent, by its generation: the poll asks only for a change */
-let qCache = [], qGen = -1;
+let qCache = [], qGen = -1, qMeta = [];
 let lastKib = {}, lastT = 0, kbps = {};
 try { dir = localStorage.getItem('playerDir') || '/'; } catch (e) {}
 /* All songs: the folder's songs and its subfolders', by folder (deep=1) */
@@ -596,14 +596,37 @@ async function runNas(message, fn) {
   try { await fn(); } catch (e) { nasError = String(e.message || e); }
   finally { nasBusy = ''; drawNas(); }
 }
+async function loadNasServers(cmd) {
+  const r = await nasRequest({ cmd });
+  nasServers = await r.json();
+  nasServer = null;
+  // Keep unavailable descriptions selectable by address for a retry.
+  for (let i = 0; i < nasServers.length; ++i) {
+    try { nasServers[i] = await describeNas(nasServers[i]); } catch (e) {}
+  }
+}
 function findNas() {
+  return runNas('Looking for DLNA servers…', () => loadNasServers('scan'));
+}
+/* The folder open last (this browser): back to it when the tab opens. */
+const NAS_LAST = 'playerNas';
+function saveNasLast(value) {
+  try { if (value) localStorage.setItem(NAS_LAST, JSON.stringify(value)); else localStorage.removeItem(NAS_LAST); } catch (e) {}
+}
+/* First open of the tab: the servers the Streamer already knows (a new
+ * search only when it knows none), then the folder open last. */
+function restoreNas() {
   return runNas('Looking for DLNA servers…', async () => {
-    const r = await nasRequest({ cmd: 'scan' });
-    nasServers = await r.json();
-    nasServer = null;
-    // Keep unavailable descriptions selectable by address for a retry.
-    for (let i = 0; i < nasServers.length; ++i) {
-      try { nasServers[i] = await describeNas(nasServers[i]); } catch (e) {}
+    await loadNasServers('list');
+    if (!nasServers.length) await loadNasServers('scan');
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(NAS_LAST) || 'null'); } catch (e) {}
+    const server = last && nasServers.find(s => s.location === last.location);
+    if (!server || !Array.isArray(last.trail) || !last.trail.length) return;
+    try { await loadNasFolder(server, last.trail, Array.isArray(last.offsets) ? last.offsets : [0]); }
+    catch (e) {
+      // the folder is gone (the NAS indexed its music again): its top
+      try { await loadNasFolder(server, last.trail.slice(0, 1)); } catch (e2) { saveNasLast(null); }
     }
   });
 }
@@ -642,7 +665,8 @@ async function readNasPage(server, object, start) {
       entries.push({ id, name, dir: true, album: xmlText(item, 'class').startsWith('object.container.album.musicAlbum') });
     } else if (item.localName === 'item') {
       const audio = nasAudio(item, server.base);
-      if (audio) entries.push({ name, ...audio });
+      if (audio) entries.push({ name, ...audio, meta: { title: xmlText(item, 'title'),
+        artist: xmlText(item, 'artist') || xmlText(item, 'creator'), album: xmlText(item, 'album') } });
     }
   }
   const count = (name, fallback) => {
@@ -654,31 +678,34 @@ async function readNasPage(server, object, start) {
   const more = returned > 0 && end <= 0x7fffffff && (total ? end < total : returned >= 24);
   return { entries, next: more ? end : null };
 }
-function openNas(server, trail, offsets = [0]) {
-  return runNas('Reading ' + trail.at(-1).name + '…', async () => {
-    server = server.path ? server : await describeNas(server);
-    const data = await readNasPage(server, trail.at(-1).id, offsets.at(-1));
-    nasServer = server; nasTrail = [{ ...trail[0], name: server.name }, ...trail.slice(1)];
-    nasOffsets = offsets; nasPage = data;
-    if (tab === 'nas') list.scrollTop = 0;
-  });
+async function loadNasFolder(server, trail, offsets = [0]) {
+  server = server.path ? server : await describeNas(server);
+  const data = await readNasPage(server, trail.at(-1).id, offsets.at(-1));
+  nasServer = server; nasTrail = [{ ...trail[0], name: server.name }, ...trail.slice(1)];
+  nasOffsets = offsets; nasPage = data;
+  saveNasLast({ location: server.location, trail: nasTrail, offsets });
+  if (tab === 'nas') list.scrollTop = 0;
 }
-async function startNas(urls) {
-  render(await post({ cmd: 'play', urls }));
+function openNas(server, trail, offsets = [0]) {
+  return runNas('Reading ' + trail.at(-1).name + '…', () => loadNasFolder(server, trail, offsets));
+}
+/* Songs of the NAS tab, with their names for Up next and Now playing. */
+async function startNas(songs) {
+  render(await post({ cmd: 'play', urls: songs.map(s => s.url), meta: songs.map(s => s.meta || {}) }));
   if (tab === 'nas') close();
   poll(500);
 }
 function nasPlayAlbum(folder) {
   return runNas('Reading ' + folder.name + '…', async () => {
-    const urls = [];
+    const songs = [];
     // Add only as many catalog entries as the player can queue.
-    for (let offset = 0; offset !== null && offset < QMAX && urls.length < QMAX;) {
+    for (let offset = 0; offset !== null && offset < QMAX && songs.length < QMAX;) {
       const page = await readNasPage(nasServer, folder.id, offset);
-      urls.push(...page.entries.filter(e => e.url).map(e => e.url));
+      songs.push(...page.entries.filter(e => e.url));
       offset = page.next;
     }
-    if (!urls.length) throw new Error('This album has no playable songs.');
-    await startNas(urls.slice(0, QMAX));
+    if (!songs.length) throw new Error(folder.album ? 'This album has no playable songs.' : 'This folder has no playable songs.');
+    await startNas(songs.slice(0, QMAX));
   });
 }
 function libraryButton(label, fn, cls = 'btn sec') {
@@ -710,9 +737,11 @@ function drawNas() {
   }
   tools.appendChild(libraryButton(nasTrail.length > 1 ? 'Back' : 'Servers', () => {
     if (nasTrail.length > 1) openNas(nasServer, nasTrail.slice(0, -1));
-    else { nasServer = null; nasError = ''; drawNas(); }
+    else { nasServer = null; nasError = ''; saveNasLast(null); drawNas(); }
   }));
-  if (folder.album) tools.appendChild(libraryButton('Play album', () => nasPlayAlbum(folder), 'btn'));
+  /* a folder's songs (all its pages), not those of its subfolders */
+  if (folder.album || nasPage.entries.some(e => !e.dir))
+    tools.appendChild(libraryButton(folder.album ? 'Play album' : 'Play all', () => nasPlayAlbum(folder), 'btn'));
   if (nasOffsets.length > 1) tools.appendChild(libraryButton('Previous page', () => openNas(nasServer, nasTrail, nasOffsets.slice(0, -1))));
   if (nasPage.next !== null) tools.appendChild(libraryButton('Next page', () => openNas(nasServer, nasTrail, [...nasOffsets, nasPage.next])));
   for (const entry of nasPage.entries) {
@@ -720,6 +749,7 @@ function drawNas() {
     const icon = el('div', entry.dir ? 'ic dir' : 'ic', entry.format || '');
     if (entry.dir) icon.innerHTML = FOLDER;
     r.append(icon, el('div', 'nm', entry.name));
+    if (!entry.dir && entry.meta?.artist) r.appendChild(el('small', '', entry.meta.artist));
     if (entry.dir) {
       r.appendChild(el('span', 'go', '›'));
       r.onclick = () => openNas(nasServer, [...nasTrail, entry]);
@@ -728,14 +758,14 @@ function drawNas() {
         ev.stopPropagation();
         runNas('Adding ' + entry.name + '…', async () => {
           if (cur && cur.active) {
-            render(await post({ cmd: 'add', url: entry.url }));
+            render(await post({ cmd: 'add', url: entry.url, meta: entry.meta }));
             nasNotice = 'Added to Up next: ' + entry.name;
-          } else await startNas([entry.url]);
+          } else await startNas([entry]);
         });
       }, 'p-add');
       add.setAttribute('aria-label', 'Add ' + entry.name + ' to Up next');
       r.appendChild(add);
-      r.onclick = () => runNas('Starting ' + entry.name + '…', () => startNas([entry.url]));
+      r.onclick = () => runNas('Starting ' + entry.name + '…', () => startNas([entry]));
       if (cur?.active && cur.url === entry.url) r.classList.add('on');
     }
     r.onkeydown = nasRowKey;
@@ -900,9 +930,13 @@ function drawQueue() {
   if (!q.length || !(cur && cur.active)) { list.appendChild(el('div', 'r-empty', 'Nothing plays. Pick a song from USB or NAS.')); return; }
   const sv = el('button', 'btn sec', 'Save as playlist'); sv.type = 'button'; sv.onclick = () => newPlaylist(q.slice());
   tools.append(sv, el('span', 'msg', q.length === 1 ? '1 song' : q.length + ' songs'));
+  const names = cur.queue_meta || [];
   q.forEach((u, k) => {
     const r = el('div', 'p-row'); r.tabIndex = 0;
-    r.append(el('div', 'ic', String(k + 1)), el('div', 'nm', (u || '').split('/').pop()), el('small', '', folderOf(u)));
+    /* a song from the NAS tab: the server's names, not its file's */
+    const m = names[k] || {};
+    r.append(el('div', 'ic', String(k + 1)), el('div', 'nm', m.title || (u || '').split('/').pop()),
+      el('small', '', [m.artist, m.album].filter(Boolean).join(' · ') || folderOf(u)));
     if (k === cur.index) r.classList.add('on');
     r.onclick = async () => { try { render(await post({ cmd: 'jump', index: k })); } catch (e) { setMsg(String(e.message || e), true); } };
     list.appendChild(r);
@@ -920,7 +954,7 @@ function show(k) {
   setMsg(cur && cur.state === 'failed' && cur.message ? 'Last file: ' + cur.message : '', true);
   if (menuEl) { menuEl.remove(); menuEl = null; }
   if (k === 'usb') openDir(dir);
-  else if (k === 'nas') { if (!nasServers && !nasBusy) findNas(); else drawNas(); }
+  else if (k === 'nas') { if (!nasServers && !nasBusy) restoreNas(); else drawNas(); }
   else if (k === 'lists') { if (plOpen) openPlaylist(plOpen); else drawPlaylists(); }
   else drawQueue();
 }
@@ -982,7 +1016,9 @@ function drawGets(d) {
 function render(d) {
   /* The USB sound card's state for the Now playing card (speakers.html). */
   window.dispatchEvent(new CustomEvent('strm-usbcard', { detail: (d.usb && d.usb.card) || null }));
-  if (Array.isArray(d.queue)) { qCache = d.queue; qGen = d.queue_gen ?? -1; } else d.queue = qCache;
+  if (Array.isArray(d.queue)) { qCache = d.queue; qGen = d.queue_gen ?? -1; qMeta = Array.isArray(d.queue_meta) ? d.queue_meta : []; }
+  else d.queue = qCache;
+  d.queue_meta = qMeta;
   cur = d;
   const active = d.active || ['starting', 'playing', 'buffering', 'paused', 'finishing', 'stopping'].includes(d.state);
   const usb = d.url?.startsWith('usb:');

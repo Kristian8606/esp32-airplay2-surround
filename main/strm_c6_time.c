@@ -437,14 +437,6 @@ static bool c6_to_local_locked(uint64_t c6_ticks, int64_t *local_ns) {
   return true;
 }
 
-bool strm_c6_time_c6_to_local(uint64_t c6_ticks, int64_t *local_ns) {
-  if (!s_lock) return false;
-  xSemaphoreTake(s_lock, portMAX_DELAY);
-  const bool ok = c6_to_local_locked(c6_ticks, local_ns);
-  xSemaphoreGive(s_lock);
-  return ok;
-}
-
 bool strm_c6_time_ptp_rx(uint8_t type, uint16_t seq, const uint8_t port_id[10],
                        int64_t socket_ns, int64_t *rx_ns) {
   (void)socket_ns;

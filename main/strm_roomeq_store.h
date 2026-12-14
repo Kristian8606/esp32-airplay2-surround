@@ -32,7 +32,6 @@
 #define STRM_ROOMEQ_SLOT_BYTES 0x18000U  /* 96 KB, whole 4 KB sectors */
 #define STRM_ROOMEQ_FW_MAX     0x300000U /* the speakers' app slot (partitions.csv) */
 
-bool strm_roomeq_store_available(void);
 /* Where the store begins in partition p: p->size when it is not in p. A
  * speaker's firmware image kept in p must end before it. */
 size_t strm_roomeq_store_start_in(const esp_partition_t *p);

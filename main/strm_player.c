@@ -170,6 +170,7 @@ static uint16_t s_epoch = 0x5000;
 /* the queue: URLs in PSRAM under s_qlock */
 #define PL_QUEUE_MAX 500 /* also the longest playlist */
 static char (*s_queue)[PL_URL_MAX];
+static strm_player_meta_t *s_qmeta; /* one for each entry of s_queue */
 static int s_queue_n;
 static int s_queue_start;
 static SemaphoreHandle_t s_qlock;
@@ -3121,7 +3122,8 @@ static bool init_once(void) {
   if (!s_done) s_done = xSemaphoreCreateBinary();
   if (!s_qlock) s_qlock = xSemaphoreCreateMutex();
   if (!s_queue) s_queue = heap_caps_calloc(PL_QUEUE_MAX, PL_URL_MAX, MALLOC_CAP_SPIRAM);
-  return s_ctl && s_done && s_qlock && s_queue;
+  if (!s_qmeta) s_qmeta = heap_caps_calloc(PL_QUEUE_MAX, sizeof(*s_qmeta), MALLOC_CAP_SPIRAM);
+  return s_ctl && s_done && s_qlock && s_queue && s_qmeta;
 }
 
 static void stop_locked(void) {
@@ -3162,10 +3164,11 @@ bool strm_player_plays_usb(void) {
   return usb;
 }
 
-static esp_err_t start_queue(const char *const *urls, int n, int start, bool test);
+static esp_err_t start_queue(const char *const *urls, const strm_player_meta_t *meta, int n,
+                             int start, bool test);
 
 esp_err_t strm_player_play(const char *url, int volume_db) {
-  return strm_player_play_queue(&url, 1, 0, volume_db);
+  return strm_player_play_queue(&url, NULL, 1, 0, volume_db);
 }
 
 esp_err_t strm_player_play_test(const strm_player_test_t *t) {
@@ -3179,7 +3182,7 @@ esp_err_t strm_player_play_test(const strm_player_test_t *t) {
   s_test_anchor_ns = 0;
   taskEXIT_CRITICAL(&s_mux);
   const char *url = PL_TEST_URL;
-  return start_queue(&url, 1, 0, true);
+  return start_queue(&url, NULL, 1, 0, true);
 }
 
 bool strm_player_test_anchor(int64_t *anchor_ns, uint32_t *gen) {
@@ -3194,7 +3197,8 @@ bool strm_player_test_anchor(int64_t *anchor_ns, uint32_t *gen) {
 
 bool strm_player_running(void) { return atomic_load(&s_running); }
 
-esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int volume_db) {
+esp_err_t strm_player_play_queue(const char *const *urls, const strm_player_meta_t *meta, int n,
+                                 int start, int volume_db) {
   if (n < 1 || n > PL_QUEUE_MAX || start < 0 || start >= n) return ESP_ERR_INVALID_ARG;
   for (int i = 0; i < n; ++i)
     if (!url_ok(urls[i])) return ESP_ERR_INVALID_ARG;
@@ -3206,17 +3210,20 @@ esp_err_t strm_player_play_queue(const char *const *urls, int n, int start, int 
     const esp_err_t err = strm_local_volume_set(strm_local_volume_from_db(volume_db), true);
     if (err != ESP_OK) return err;
   }
-  return start_queue(urls, n, start, false);
+  return start_queue(urls, meta, n, start, false);
 }
 
 /* Stops what plays, then the queue from start; test: Room EQ's test. */
-static esp_err_t start_queue(const char *const *urls, int n, int start, bool test) {
+static esp_err_t start_queue(const char *const *urls, const strm_player_meta_t *meta, int n,
+                             int start, bool test) {
   xSemaphoreTake(s_ctl, portMAX_DELAY);
   stop_locked();
   (void)xSemaphoreTake(s_done, 0);
   atomic_store(&s_test_on, test);
   xSemaphoreTake(s_qlock, portMAX_DELAY);
   for (int i = 0; i < n; ++i) strlcpy(s_queue[i], urls[i], PL_URL_MAX);
+  if (meta) memcpy(s_qmeta, meta, (size_t)n * sizeof(*s_qmeta));
+  else memset(s_qmeta, 0, (size_t)n * sizeof(*s_qmeta));
   s_queue_n = n;
   s_queue_gen++;
   xSemaphoreGive(s_qlock);
@@ -3400,20 +3407,27 @@ esp_err_t strm_player_play_playlist(const char *url, int volume_db) {
     const int n = m3u_parse(url, list, NULL, PL_QUEUE_MAX);
     if (n >= 0) ESP_LOGI(TAG, "playlist %s: %d entries", url, n);
     for (int i = 0; i < n; ++i) ptrs[i] = list[i];
-    err = n < 0 ? ESP_ERR_NOT_FOUND : n ? strm_player_play_queue(ptrs, n, 0, volume_db) : ESP_ERR_NOT_FOUND;
+    err = n < 0 ? ESP_ERR_NOT_FOUND : n ? strm_player_play_queue(ptrs, NULL, n, 0, volume_db) : ESP_ERR_NOT_FOUND;
   }
   free(list);
   free(ptrs);
   return err;
 }
 
-esp_err_t strm_player_add(const char *url) {
+/* An entry's meta; zeros when meta is NULL. */
+static void set_qmeta(int k, const strm_player_meta_t *meta) {
+  if (meta) s_qmeta[k] = *meta;
+  else memset(&s_qmeta[k], 0, sizeof(s_qmeta[k]));
+}
+
+esp_err_t strm_player_add(const char *url, const strm_player_meta_t *meta) {
   if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
   if (!init_once()) return ESP_ERR_NO_MEM;
   if (atomic_load(&s_test_on)) return ESP_ERR_INVALID_STATE; /* Room EQ measures */
   xSemaphoreTake(s_qlock, portMAX_DELAY);
   const bool room = s_queue_n < PL_QUEUE_MAX;
   if (room) {
+    set_qmeta(s_queue_n, meta);
     strlcpy(s_queue[s_queue_n++], url, PL_URL_MAX);
     s_queue_gen++;
   }
@@ -3421,7 +3435,7 @@ esp_err_t strm_player_add(const char *url) {
   return room ? ESP_OK : ESP_ERR_NO_MEM;
 }
 
-esp_err_t strm_player_add_next(const char *url) {
+esp_err_t strm_player_add_next(const char *url, const strm_player_meta_t *meta) {
   if (!url_ok(url)) return ESP_ERR_INVALID_ARG;
   if (!init_once()) return ESP_ERR_NO_MEM;
   if (!atomic_load(&s_running) || atomic_load(&s_test_on)) return ESP_ERR_INVALID_STATE;
@@ -3436,7 +3450,9 @@ esp_err_t strm_player_add_next(const char *url) {
     if (at > s_queue_n) at = s_queue_n;
     if (at < 0) at = 0;
     memmove(s_queue[at + 1], s_queue[at], (size_t)(s_queue_n - at) * PL_URL_MAX);
+    memmove(&s_qmeta[at + 1], &s_qmeta[at], (size_t)(s_queue_n - at) * sizeof(*s_qmeta));
     strlcpy(s_queue[at], url, PL_URL_MAX);
+    set_qmeta(at, meta);
     s_queue_n++;
     s_queue_gen++;
   }
@@ -3527,11 +3543,36 @@ esp_err_t strm_player_seek(double position_s) {
  * server runs one handler at a time. */
 static long s_reply_qgen = -1;
 
+/* What the queue says about the track that plays, for the tags its file
+ * lacks (a WAV from a DLNA server has none). */
+static void fill_from_qmeta(player_status_t *st) {
+  if (!s_qlock || !s_qmeta || (st->title[0] && st->artist[0] && st->album[0])) return;
+  xSemaphoreTake(s_qlock, portMAX_DELAY);
+  if (st->index >= 0 && st->index < s_queue_n && strcmp(s_queue[st->index], st->url) == 0) {
+    const strm_player_meta_t *m = &s_qmeta[st->index];
+    if (!st->title[0]) strlcpy(st->title, m->title, sizeof(st->title));
+    if (!st->artist[0]) strlcpy(st->artist, m->artist, sizeof(st->artist));
+    if (!st->album[0]) strlcpy(st->album, m->album, sizeof(st->album));
+  }
+  xSemaphoreGive(s_qlock);
+}
+
+/* An entry's meta for the page: null when there is none. */
+static cJSON *qmeta_json(const strm_player_meta_t *m) {
+  if (!m->title[0] && !m->artist[0] && !m->album[0]) return cJSON_CreateNull();
+  cJSON *o = cJSON_CreateObject();
+  if (o && m->title[0]) cJSON_AddStringToObject(o, "title", m->title);
+  if (o && m->artist[0]) cJSON_AddStringToObject(o, "artist", m->artist);
+  if (o && m->album[0]) cJSON_AddStringToObject(o, "album", m->album);
+  return o;
+}
+
 static esp_err_t status_handler(httpd_req_t *req) {
   player_status_t st;
   taskENTER_CRITICAL(&s_mux);
   st = s_st;
   taskEXIT_CRITICAL(&s_mux);
+  if (st.state != P_IDLE) fill_from_qmeta(&st);
   cJSON *root = cJSON_CreateObject();
   if (!root) return httpd_resp_send_500(req);
   cJSON_AddStringToObject(root, "state", state_name(st.state));
@@ -3617,6 +3658,12 @@ static esp_err_t status_handler(httpd_req_t *req) {
       cJSON_AddNumberToObject(root, "queue_gen", s_queue_gen);
       cJSON *q = have == (long)s_queue_gen ? NULL : cJSON_AddArrayToObject(root, "queue");
       for (int i = 0; q && i < s_queue_n; ++i) cJSON_AddItemToArray(q, cJSON_CreateString(s_queue[i]));
+      /* names from a DLNA server, one for each entry; left out when none has one */
+      bool named = false;
+      for (int i = 0; q && i < s_queue_n && !named; ++i)
+        named = s_qmeta[i].title[0] || s_qmeta[i].artist[0] || s_qmeta[i].album[0];
+      cJSON *qm = named ? cJSON_AddArrayToObject(root, "queue_meta") : NULL;
+      for (int i = 0; qm && i < s_queue_n; ++i) cJSON_AddItemToArray(qm, qmeta_json(&s_qmeta[i]));
       xSemaphoreGive(s_qlock);
     } else {
       cJSON_AddArrayToObject(root, "queue");
@@ -3655,9 +3702,22 @@ static esp_err_t status_handler(httpd_req_t *req) {
   return r;
 }
 
+/* {"title", "artist", "album"} from the page (a DLNA item): false when o
+ * is not an object. */
+static bool meta_from_json(const cJSON *o, strm_player_meta_t *m) {
+  memset(m, 0, sizeof(*m));
+  if (!cJSON_IsObject(o)) return false;
+  const char *v;
+  if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "title")))) strlcpy(m->title, v, sizeof(m->title));
+  if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "artist")))) strlcpy(m->artist, v, sizeof(m->artist));
+  if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "album")))) strlcpy(m->album, v, sizeof(m->album));
+  return true;
+}
+
 static esp_err_t control_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
-  enum { BODY_MAX = PL_QUEUE_MAX * PL_URL_MAX + 512 };
+  /* a full queue, each URL with its names */
+  enum { BODY_MAX = PL_QUEUE_MAX * (PL_URL_MAX + 3 * 96 + 64) + 512 };
   if (req->content_len > BODY_MAX) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Too long");
   char *body = heap_caps_malloc((size_t)req->content_len + 1U, MALLOC_CAP_SPIRAM);
   if (!body) return httpd_resp_send_500(req);
@@ -3679,18 +3739,26 @@ static esp_err_t control_handler(httpd_req_t *req) {
   if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "play") == 0 && cJSON_IsArray(urls)) {
     const int n = cJSON_GetArraySize(urls);
     const char **list = n > 0 && n <= PL_QUEUE_MAX ? heap_caps_calloc((size_t)n, sizeof(char *), MALLOC_CAP_SPIRAM) : NULL;
-    if (list) {
+    /* "meta": the names, one for each URL (the NAS tab) */
+    const cJSON *metas = cJSON_GetObjectItem(j, "meta");
+    strm_player_meta_t *meta = list && cJSON_IsArray(metas)
+        ? heap_caps_calloc((size_t)n, sizeof(*meta), MALLOC_CAP_SPIRAM) : NULL;
+    if (list && (meta || !cJSON_IsArray(metas))) {
       bool strings = true;
       for (int i = 0; i < n; ++i) {
         const cJSON *u = cJSON_GetArrayItem(urls, i);
         strings &= cJSON_IsString(u);
         list[i] = strings ? u->valuestring : NULL;
+        if (meta) (void)meta_from_json(cJSON_GetArrayItem(metas, i), &meta[i]);
       }
       if (strings)
-        err = strm_player_play_queue(list, n, cJSON_IsNumber(index) ? index->valueint : 0,
+        err = strm_player_play_queue(list, meta, n, cJSON_IsNumber(index) ? index->valueint : 0,
                                    cJSON_IsNumber(vol) ? vol->valueint : STRM_LOCAL_VOLUME_KEEP_DB);
-      free(list);
+    } else if (list) {
+      err = ESP_ERR_NO_MEM;
     }
+    free(meta);
+    free(list);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "play") == 0 && cJSON_IsString(url)) {
     err = strm_player_play(url->valuestring, cJSON_IsNumber(vol) ? vol->valueint : STRM_LOCAL_VOLUME_KEEP_DB);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "play") == 0 &&
@@ -3698,9 +3766,13 @@ static esp_err_t control_handler(httpd_req_t *req) {
     err = strm_player_play_playlist(cJSON_GetObjectItem(j, "playlist")->valuestring,
                                   cJSON_IsNumber(vol) ? vol->valueint : STRM_LOCAL_VOLUME_KEEP_DB);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "add") == 0 && cJSON_IsString(url)) {
-    err = strm_player_add(url->valuestring);
+    strm_player_meta_t m;
+    const bool named = meta_from_json(cJSON_GetObjectItem(j, "meta"), &m);
+    err = strm_player_add(url->valuestring, named ? &m : NULL);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "add_next") == 0 && cJSON_IsString(url)) {
-    err = strm_player_add_next(url->valuestring);
+    strm_player_meta_t m;
+    const bool named = meta_from_json(cJSON_GetObjectItem(j, "meta"), &m);
+    err = strm_player_add_next(url->valuestring, named ? &m : NULL);
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "next") == 0) {
     err = strm_player_next();
   } else if (cJSON_IsString(cmd) && strcmp(cmd->valuestring, "prev") == 0) {

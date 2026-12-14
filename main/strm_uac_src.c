@@ -210,8 +210,6 @@ bool strm_uac_src_clock_line(apple_clock_line_t *out) {
   return true;
 }
 
-bool strm_uac_src_active(void) { return atomic_load(&s_owns); }
-
 void strm_uac_src_yield(void) {
   if (!atomic_load(&s_owns)) return;
   if (s_task && xTaskGetCurrentTaskHandle() == s_task) return;
