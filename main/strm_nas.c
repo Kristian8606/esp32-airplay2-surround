@@ -20,6 +20,7 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "web_server_internal.h"
@@ -46,11 +47,50 @@ typedef struct {
 /* The NAS worker is the sole reader and writer of the discovery cache. */
 static nas_server_t s_servers[NAS_SERVERS];
 static atomic_bool s_busy;
+/* The IPv4 address (network order) of every DLNA server that answered since
+ * boot, for strm_nas_serves(). Only the NAS worker writes it. */
+static _Atomic uint32_t s_hosts[NAS_SERVERS];
+static size_t s_hosts_next;
 
 static esp_err_t nas_error(httpd_req_t *req, const char *status, const char *message) {
   httpd_resp_set_status(req, status);
   httpd_resp_set_type(req, "text/plain");
   return httpd_resp_sendstr(req, message);
+}
+
+/* The page shows this text in the NAS tab; nothing has failed for good. */
+static esp_err_t nas_no_memory(httpd_req_t *req) {
+  return nas_error(req, "503 Service Unavailable",
+                   "The Streamer is short of memory right now. Try again in a moment.");
+}
+
+static void remember_host(uint32_t addr) {
+  for (size_t i = 0; i < NAS_SERVERS; ++i) {
+    const uint32_t known = atomic_load(&s_hosts[i]);
+    if (known == addr) return;
+    if (!known) {
+      atomic_store(&s_hosts[i], addr);
+      return;
+    }
+  }
+  atomic_store(&s_hosts[s_hosts_next], addr);
+  s_hosts_next = (s_hosts_next + 1) % NAS_SERVERS;
+}
+
+bool strm_nas_serves(const char *url) {
+  if (!url || strncasecmp(url, "http://", 7) != 0) return false;
+  const char *host = url + 7;
+  const size_t len = strcspn(host, ":/?#");
+  char ip[INET_ADDRSTRLEN];
+  struct in_addr addr;
+  if (!len || len >= sizeof(ip)) return false;
+  memcpy(ip, host, len);
+  ip[len] = '\0';
+  if (!inet_aton(ip, &addr) || !addr.s_addr) return false;
+  for (size_t i = 0; i < NAS_SERVERS; ++i) {
+    if (atomic_load(&s_hosts[i]) == addr.s_addr) return true;
+  }
+  return false;
 }
 
 static bool safe_path(const char *path) {
@@ -106,6 +146,7 @@ static void save_reply(nas_server_t found[NAS_SERVERS], char *reply, const struc
       *end = '\0';
       char location[NAS_URL_SIZE];
       if (!location_for_peer(value, peer, location)) return;
+      remember_host(peer->s_addr);
       for (size_t i = 0; i < NAS_SERVERS; ++i) {
         nas_server_t *server = &found[i];
         if (strcmp(server->location, location) == 0) return;
@@ -132,7 +173,7 @@ static esp_err_t scan(httpd_req_t *req) {
   if (!netif || esp_netif_get_ip_info(netif, &ip) != ESP_OK || !ip.ip.addr)
     return nas_error(req, "503 Service Unavailable", "Connect the Streamer to your network first.");
   int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-  if (fd < 0) return httpd_resp_send_500(req);
+  if (fd < 0) return nas_error(req, "503 Service Unavailable", "Could not search the local network.");
   const struct sockaddr_in local = {
       .sin_family = AF_INET, .sin_addr.s_addr = ip.ip.addr,
   };
@@ -154,7 +195,7 @@ static esp_err_t scan(httpd_req_t *req) {
   nas_server_t *found = heap_caps_calloc(NAS_SERVERS, sizeof(*found), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!found) {
     close(fd);
-    return httpd_resp_send_500(req);
+    return nas_no_memory(req);
   }
   const int64_t deadline = esp_timer_get_time() + NAS_SCAN_US;
   bool failed = false;
@@ -179,18 +220,18 @@ static esp_err_t scan(httpd_req_t *req) {
   if (failed) return nas_error(req, "503 Service Unavailable", "Could not finish searching the local network.");
 
   cJSON *result = cJSON_CreateArray();
-  if (!result) return httpd_resp_send_500(req);
+  if (!result) return nas_no_memory(req);
   for (size_t i = 0; i < NAS_SERVERS && s_servers[i].key[0]; ++i) {
     cJSON *entry = cJSON_CreateObject();
     if (!entry || !cJSON_AddItemToArray(result, entry)) {
       cJSON_Delete(entry);
       cJSON_Delete(result);
-      return httpd_resp_send_500(req);
+      return nas_no_memory(req);
     }
     if (!cJSON_AddStringToObject(entry, "key", s_servers[i].key) ||
         !cJSON_AddStringToObject(entry, "location", s_servers[i].location)) {
       cJSON_Delete(result);
-      return httpd_resp_send_500(req);
+      return nas_no_memory(req);
     }
   }
   web_send_json(req, result);
@@ -206,7 +247,7 @@ static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
       .timeout_ms = NAS_TIMEOUT_MS, .disable_auto_redirect = true,
   };
   esp_http_client_handle_t client = esp_http_client_init(&config);
-  if (!client) return httpd_resp_send_500(req);
+  if (!client) return nas_no_memory(req);
   if (soap) {
     esp_http_client_set_header(client, "Content-Type", "text/xml; charset=\"utf-8\"");
     esp_http_client_set_header(client, "SOAPACTION", action);
@@ -214,6 +255,7 @@ static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
   const int body_len = soap ? (int)strlen(soap) : 0;
   char *xml = NULL;
   int used = 0;
+  const char *status = "502 Bad Gateway";
   const char *error = "The NAS did not answer the DLNA request.";
   if (esp_http_client_open(client, body_len) != ESP_OK) goto done;
   for (int sent = 0; sent < body_len;) {
@@ -232,7 +274,11 @@ static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
   }
   const int limit = length > 0 ? (int)length : NAS_XML_LIMIT + 1;
   xml = heap_caps_malloc((size_t)limit, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!xml) goto done;
+  if (!xml) {
+    status = "503 Service Unavailable";
+    error = "The Streamer is short of memory right now. Try again in a moment.";
+    goto done;
+  }
   const int64_t deadline = esp_timer_get_time() + NAS_TIMEOUT_MS * INT64_C(1000);
   /* fetch_headers can have received the entire body. Read its buffered
    * bytes even if the HTTP parser already considers the message complete. */
@@ -255,7 +301,7 @@ done:
   esp_http_client_cleanup(client);
   esp_err_t err;
   if (error) {
-    err = nas_error(req, "502 Bad Gateway", error);
+    err = nas_error(req, status, error);
   } else {
     httpd_resp_set_type(req, "text/plain; charset=utf-8");
     httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
@@ -300,7 +346,7 @@ static esp_err_t browse(httpd_req_t *req, const nas_server_t *server, const cJSO
   char action[80];
   const size_t soap_size = sizeof(escaped) + 600;
   char *soap = heap_caps_malloc(soap_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (!soap) return httpd_resp_send_500(req);
+  if (!soap) return nas_no_memory(req);
   snprintf(action, sizeof(action), "\"%s%d#Browse\"", directory_type, version->valueint);
   snprintf(soap, soap_size,
            "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
@@ -350,7 +396,7 @@ static void worker(void *arg) {
   cJSON_Delete(body);
   httpd_req_async_handler_complete(req);
   atomic_store(&s_busy, false);
-  vTaskDelete(NULL);
+  vTaskDeleteWithCaps(NULL);
 }
 
 esp_err_t strm_nas_handler(httpd_req_t *req) {
@@ -369,11 +415,15 @@ esp_err_t strm_nas_handler(httpd_req_t *req) {
     free(job);
     cJSON_Delete(parsed);
     atomic_store(&s_busy, false);
-    return httpd_resp_send_500(req);
+    return nas_no_memory(req);
   }
   job->body = parsed;
-  if (xTaskCreate(worker, "strm_nas", 12288, job, 2, NULL) != pdPASS) {
-    httpd_resp_send_500(job->req);
+  /* PSRAM stack, as the player's tasks: internal RAM is the Streamer's scarce
+   * resource (12 KiB of it in one piece is often missing while music plays),
+   * and the worker never writes flash. */
+  if (xTaskCreateWithCaps(worker, "strm_nas", 12288, job, 2, NULL,
+                          MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
+    nas_no_memory(job->req);
     httpd_req_async_handler_complete(job->req);
     free(job);
     cJSON_Delete(parsed);

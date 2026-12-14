@@ -1871,6 +1871,18 @@ static const surround_config_t *calibration_speaker(const strm_cal_speaker_t *o,
   return NULL;
 }
 
+/* Why a speaker cannot take its result now, as its note says; NULL: it can.
+ * Only "another role" is not helped by Apply again. */
+static const char *apply_obstacle(const strm_cal_speaker_t *o, size_t count) {
+  for (size_t i = 0; i < count; ++i) {
+    if (memcmp(s_list[i].mac, o->mac, sizeof(o->mac)) != 0) continue;
+    if (!s_list[i].config_valid) return "Not ready yet. Apply again in a moment.";
+    if (s_list[i].config.channel != o->channel) return "Plays another role now. Calibrate again.";
+    return NULL;
+  }
+  return "Not connected. Apply again once it is back.";
+}
+
 esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
   if (applied) *applied = 0;
   if (remaining) *remaining = 0;
@@ -1887,13 +1899,15 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
   int wanted = 0, n = 0, waiting = 0;
   bool took[SURROUND_MAX_SPEAKERS] = {false};
   bool sent[SURROUND_MAX_SPEAKERS] = {false};
+  const char *why[SURROUND_MAX_SPEAKERS] = {NULL};
   surround_set_config_t request[SURROUND_MAX_SPEAKERS] = {0};
   size_t count = strm_speakers_list(s_list);
   for (int i = 0; i < st.count; ++i) {
     const strm_cal_speaker_t *o = &st.spk[i];
     if (!o->has_suggestion) continue;
     wanted++;
-    if (!calibration_speaker(o, count)) continue;
+    why[i] = apply_obstacle(o, count);
+    if (why[i]) continue;
     request[i] = (surround_set_config_t){
         .fields = SURROUND_SET_DELAY,
         .delay_us = (int32_t)lroundf(o->delay_ms * 1000.0f),
@@ -1905,6 +1919,8 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
     if (strm_speakers_set_config(o->mac, &request[i]) == ESP_OK) {
       sent[i] = true;
       waiting++;
+    } else {
+      why[i] = "Not reached. Apply again.";
     }
   }
   /* The control link publishes the speaker's CONFIG reply independently
@@ -1930,11 +1946,17 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
   if (n == wanted) {
     memset(&s_status, 0, sizeof(s_status));
   } else {
+    /* The rest stays for another Apply (or Discard), each with why. */
     for (int i = 0; i < st.count; ++i) {
-      if (!took[i]) continue;
-      s_status.spk[i].has_suggestion = false;
-      s_status.spk[i].has_trim = false;
-      strlcpy(s_status.spk[i].note, "Settings confirmed", sizeof(s_status.spk[i].note));
+      if (took[i]) {
+        s_status.spk[i].has_suggestion = false;
+        s_status.spk[i].has_trim = false;
+        strlcpy(s_status.spk[i].note, "Settings confirmed", sizeof(s_status.spk[i].note));
+      } else if (st.spk[i].has_suggestion) {
+        strlcpy(s_status.spk[i].note,
+                why[i] ? why[i] : "Did not confirm the settings. Apply again.",
+                sizeof(s_status.spk[i].note));
+      }
     }
   }
   s_running = false;

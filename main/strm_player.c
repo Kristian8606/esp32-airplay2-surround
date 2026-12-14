@@ -3538,6 +3538,8 @@ static esp_err_t status_handler(httpd_req_t *req) {
   cJSON_AddBoolToObject(root, "active", strm_player_active());
   cJSON_AddStringToObject(root, "message", st.message);
   cJSON_AddStringToObject(root, "url", st.url);
+  /* a song from a DLNA server the NAS tab found: the page lights NAS */
+  if (strm_nas_serves(st.url)) cJSON_AddBoolToObject(root, "nas", true);
   cJSON_AddStringToObject(root, "format", st.format);
   if (st.warning[0]) cJSON_AddStringToObject(root, "warning", st.warning);
   if (st.title[0]) cJSON_AddStringToObject(root, "title", st.title);

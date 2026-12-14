@@ -2000,8 +2000,14 @@ function lRender(c){
  step3Show();}
 async function lPost(action,extra){
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action},extra||{}))});const d=await r.json();
+  /* Apply: who confirmed, and each speaker still pending with why (its
+   * note), so Apply again is asked for only where it can help. */
+  if(action==='apply'&&(d.success||d.remaining)){const n=d.applied||0,p=Array.isArray(d.pending)?d.pending:[];
+   lMsg((n?n+(n===1?' speaker confirmed':' speakers confirmed')+' the settings.':'No speaker took the settings.')+
+    p.map(o=>' '+(TITLE[o.channel]||'Speaker')+' ('+o.name+'): '+(o.note||'Did not confirm the settings.')).join('')+
+    (d.remaining&&!p.length?' '+d.remaining+' pending.':''),d.remaining?(n?'':'err'):'ok');
+   if(n)loadSpeakers();return n>0;}
   if(!d.success){lMsg(d.error||'Error','err');return false;}
-  if(action==='apply'){const n=d.applied||0;lMsg(n+(n===1?' speaker confirmed':' speakers confirmed')+' the settings.'+(d.remaining?' '+d.remaining+' pending. Try Apply again.':''),d.remaining?'':'ok');loadSpeakers();}
   if(action==='discard')lMsg('');
   return true;
  }catch(e){lMsg('Error','err');return false;}

@@ -151,8 +151,11 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 Two runs in a quiet room should agree within a few centimetres and about
 0.5 dB; if they do not, measure again before applying.
 
-**Apply** checks the delay and level reported back by each speaker. If
-some speakers are still pending, **Apply** again to retry those settings.
+**Apply** checks the delay and level reported back by each speaker. A
+speaker that did not take its settings stays pending, and its line says
+why: not connected or not ready (**Apply** again once it is back), playing
+another role now (**Calibrate** again), or no confirmation (**Apply**
+again). **Discard** drops what is still pending.
 
 How it measures:
 

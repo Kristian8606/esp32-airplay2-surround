@@ -485,15 +485,18 @@ function drawSources(d, active, usbFile) {
   usbAudioButton.hidden = !u?.port;
   nasButton.hidden = false;
   const fileState = d.state === 'playing' ? 'playing' : active ? 'active' : d.state === 'failed' ? 'error' : '';
+  /* NAS only for a song from a DLNA server the Streamer found (d.nas); a link
+   * to any other web server lights neither button. */
   const onDrive = usbFile || !d.url;
+  const onNas = !usbFile && !!d.nas;
   setPlaybackSource(usbDriveButton, onDrive ? fileState : '');
-  setPlaybackSource(nasButton, onDrive ? '' : fileState);
+  setPlaybackSource(nasButton, onNas ? fileState : '');
   const cardHasSpeakers = !active && card?.speakers;
   const cardPlaying = cardHasSpeakers && card.state === 'playing' && card.playing;
   setPlaybackSource(usbAudioButton, cardPlaying ? 'playing' : cardHasSpeakers ? 'active' : cardMode() ? 'ready' : '');
   const fileError = d.state === 'failed' && d.message ? 'Last file: ' + d.message : '';
   usbDriveButton.title = (onDrive && fileError) || 'Browse music on the USB drive';
-  nasButton.title = (!onDrive && fileError) || 'Browse music on the network';
+  nasButton.title = (onNas && fileError) || 'Browse music on the network';
   usbAudioButton.title = cardMode() ? 'The Streamer is in USB sound card mode' : 'Use the Streamer as a USB sound card (the Streamer restarts)';
 }
 usbAudioButton.onclick = () => { if (!cardMode()) switchPort(true); };

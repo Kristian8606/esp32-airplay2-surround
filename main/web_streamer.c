@@ -634,6 +634,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   const char *action = cJSON_IsString(a) ? a->valuestring : "";
   esp_err_t e = ESP_ERR_INVALID_ARG;
   int applied = 0, remaining = 0;
+  cJSON *pending = NULL;
   const char *error = NULL;
   const bool measuring = strcmp(action, "test") == 0 || strcmp(action, "start") == 0 ||
                          strcmp(action, "sweep") == 0 || strcmp(action, "levels") == 0 ||
@@ -748,8 +749,25 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
                          ? tj->valuedouble : 0.0;
     e = strm_calib_apply(&applied, &remaining, (int64_t)t);
     if (e == ESP_ERR_INVALID_STATE) error = "no results to apply";
-    else if (e == ESP_ERR_NOT_FOUND) error = remaining ? "No speaker confirmed the settings. Try Apply again."
+    else if (e == ESP_ERR_NOT_FOUND) error = remaining ? "No speaker took the settings."
                                                        : "No results to apply";
+    /* The speakers still pending, each with why (its note): the page names
+     * them. The status is too big for this stack: PSRAM. */
+    strm_cal_status_t *st = remaining ? malloc(sizeof(*st)) : NULL;
+    if (st) {
+      strm_calib_get(st);
+      pending = cJSON_CreateArray();
+      for (int i = 0; pending && i < st->count; ++i) {
+        const strm_cal_speaker_t *o = &st->spk[i];
+        cJSON *p = o->has_suggestion ? cJSON_CreateObject() : NULL;
+        if (!p) continue;
+        cJSON_AddStringToObject(p, "name", o->name);
+        cJSON_AddNumberToObject(p, "channel", o->channel);
+        cJSON_AddStringToObject(p, "note", o->note);
+        cJSON_AddItemToArray(pending, p);
+      }
+      free(st);
+    }
   } else if (strcmp(action, "discard") == 0) {
     strm_calib_discard();
     e = ESP_OK;
@@ -762,6 +780,7 @@ static esp_err_t calibration_post_handler(httpd_req_t *req) {
   if (e != ESP_OK) cJSON_AddStringToObject(r, "error", error ? error : esp_err_to_name(e));
   if (applied) cJSON_AddNumberToObject(r, "applied", applied);
   if (remaining) cJSON_AddNumberToObject(r, "remaining", remaining);
+  if (pending && !cJSON_AddItemToObject(r, "pending", pending)) cJSON_Delete(pending);
   web_send_json(req, r);
   return ESP_OK;
 }

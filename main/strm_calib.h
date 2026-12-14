@@ -190,7 +190,9 @@ void strm_calib_sweep_done(void);
 void strm_calib_release_recording(void);
 void strm_calib_get(strm_cal_status_t *out);
 /* Send suggestions and check each speaker's reported settings. Unconfirmed
- * suggestions remain pending for a retry. t: page time in ms since 1970. */
+ * suggestions remain pending for a retry, each with why in its note (not
+ * connected, not ready, another role, no answer). t: page time in ms since
+ * 1970. */
 esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t);
 /* When Calibrate was last applied (ms since 1970, from the page; 0 never). */
 int64_t strm_calib_applied_t(void);
