@@ -23,6 +23,14 @@ typedef enum {
   AMP_TAS_COUNT_N
 } amp_tas_count_t;
 
+/* Why a TAS that was found is silent, besides its own fault bits. */
+typedef enum {
+  AMP_TAS_PROBLEM_NONE = 0,
+  AMP_TAS_PROBLEM_I2C,         /* no valid answer on I2C for a few reads */
+  AMP_TAS_PROBLEM_CONFIG,      /* the configuration was not written */
+  AMP_TAS_PROBLEM_NOT_PLAYING, /* should play, but is in another state */
+} amp_tas_problem_t;
+
 typedef struct {
   bool found;       /* answered on I2C */
   bool failed;      /* did not answer after the attempts: silent */
@@ -44,6 +52,7 @@ typedef struct {
   uint8_t modulation; /* 0 BD, 1 1SPW */
   uint8_t faults[4];  /* CHAN_FAULT, GLOBAL_FAULT1, GLOBAL_FAULT2, OT_WARNING */
   bool error;         /* an active error: the amplifier is silent */
+  amp_tas_problem_t problem; /* part of error */
   bool warning;       /* an active warning (over-temperature) */
   uint16_t count[AMP_TAS_COUNT_N];
   int fault_pin;      /* level of the FAULT GPIO, -1 not wired */

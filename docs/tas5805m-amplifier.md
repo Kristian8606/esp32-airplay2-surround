@@ -208,6 +208,15 @@ fault.
 | **PVDD under-voltage** | PVDD below about 4 V | outputs off until it rises | check the supply and its current |
 | **Clock error** | the I2S clocks stopped or are wrong | outputs off until they come back | normal for a moment after a pause or a format change; counted only when it stays while playing (check SCLK, LRCLK) |
 
+Three more problems keep the speaker silent without a fault bit. The card
+shows them as **Amplifier problem:** and says what to do:
+
+| Problem | What happened | What to do |
+|---|---|---|
+| **It stopped answering on I2C** | three reads in a row failed or came back impossible | the wiring and the supply of the TAS (a TAS that lost DVDD looks like this), then restart the speaker |
+| **Its settings could not be written** | the configuration at the start of playback failed | it tries again at the next start of playback; if it stays, the I2C wiring |
+| **It should play, but is in Hi-Z / Sleep / Deep sleep** | a session plays, the clocks run, no fault, but the TAS is not in Play for two seconds | **Clear faults** puts it back in Play; if it comes back, restart the speaker |
+
 ## Troubleshooting
 
 | The log says | Meaning | Check |

@@ -14,6 +14,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "amp_backend.h"
@@ -37,6 +38,28 @@ static const char *state_name(uint8_t s) {
     case 3: return "Play";
     default: return "-";
   }
+}
+
+/* The silence the fault bits do not explain, and what to do. */
+static void add_problem(cJSON *r, const amp_tas_info_t *i) {
+  char text[112];
+  switch (i->problem) {
+    case AMP_TAS_PROBLEM_I2C:
+      snprintf(text, sizeof(text), "It stopped answering on I2C. Check its "
+               "wiring and supply, then restart the speaker.");
+      break;
+    case AMP_TAS_PROBLEM_CONFIG:
+      snprintf(text, sizeof(text), "Its settings could not be written over "
+               "I2C. It tries again when playback starts.");
+      break;
+    case AMP_TAS_PROBLEM_NOT_PLAYING:
+      snprintf(text, sizeof(text), "It should play, but is in %s. Clear the "
+               "faults, or restart the speaker.", state_name(i->state));
+      break;
+    default:
+      return;
+  }
+  cJSON_AddStringToObject(r, "problem", text);
 }
 
 static void add_faults(cJSON *r, const amp_tas_info_t *i) {
@@ -95,6 +118,7 @@ static cJSON *amp_json(void) {
   cJSON_AddBoolToObject(r, "error", i.error || i.failed);
   cJSON_AddBoolToObject(r, "warning", i.warning);
   if (i.fault_pin >= 0) cJSON_AddBoolToObject(r, "fault_pin_low", i.fault_pin == 0);
+  add_problem(r, &i);
   add_faults(r, &i);
   return r;
 }

@@ -40,6 +40,11 @@ static const char *TAG = "amp_tas5805m";
 #define TAS_ATTEMPTS       3U
 #define TAS_ATTEMPT_GAP_MS 300U
 #define TAS_POLL_MS        1000U
+/* Bad fault reads in a row (one per poll) before the page and the
+ * Streamer show the TAS as not answering. */
+#define TAS_BAD_READS_ALERT 3U
+/* Polls in a row in another state while it should play. */
+#define TAS_NOT_PLAYING_ALERT 2U
 /* 7.6.1.3 MUTE ramps the volume down; with the reset ramp (7.6.1.16, 0.5 dB
  * per sample) 0 dB to mute takes about 5 ms at 44.1 kHz. */
 #define TAS_MUTE_RAMP_MS   10U
@@ -86,13 +91,30 @@ static uint16_t s_count[AMP_TAS_COUNT_N];
 static unsigned s_clk_strikes; /* clock fault while the clocks run */
 static bool s_error;
 static bool s_warning;
+static bool s_cfg_failed;          /* the last configuration was not written */
+static unsigned s_not_play_strikes; /* polls not in Play while it should be */
 
 /* The copy the page reads, and the alerts for STATUS. */
 static portMUX_TYPE s_info_mux = portMUX_INITIALIZER_UNLOCKED;
 static amp_tas_info_t s_info;
 static atomic_uint s_alerts;
 
+/* A silence the fault bits do not explain. Bad reads first: then the
+ * state and the faults are old copies. A fault in Hi-Z is not counted
+ * twice. */
+static amp_tas_problem_t tas_problem(void) {
+  if (!s_found) return AMP_TAS_PROBLEM_NONE;
+  if (s_bad_reads >= TAS_BAD_READS_ALERT) return AMP_TAS_PROBLEM_I2C;
+  if (s_cfg_failed) return AMP_TAS_PROBLEM_CONFIG;
+  if (s_not_play_strikes >= TAS_NOT_PLAYING_ALERT && !s_error &&
+      (s_faults[0] | s_faults[1] | s_faults[2]) == 0U)
+    return AMP_TAS_PROBLEM_NOT_PLAYING;
+  return AMP_TAS_PROBLEM_NONE;
+}
+
 static void tas_publish(void) {
+  const amp_tas_problem_t problem = tas_problem();
+  const bool error = s_error || problem != AMP_TAS_PROBLEM_NONE;
   amp_tas_info_t i = {
       .found = s_found,
       .failed = s_failed,
@@ -112,7 +134,8 @@ static void tas_publish(void) {
       .pvdd_saved = s_pvdd_saved,
       .pbtl = s_pbtl,
       .modulation = s_mod == TAS_DAMP_MOD_1SPW ? 1U : 0U,
-      .error = s_error,
+      .error = error,
+      .problem = problem,
       .warning = s_warning,
 #if CONFIG_SPK_TAS5805M_FAULT_GPIO >= 0
       .fault_pin = gpio_get_level((gpio_num_t)CONFIG_SPK_TAS5805M_FAULT_GPIO),
@@ -125,7 +148,7 @@ static void tas_publish(void) {
   portENTER_CRITICAL(&s_info_mux);
   s_info = i;
   portEXIT_CRITICAL(&s_info_mux);
-  atomic_store(&s_alerts, ((s_failed || s_error) ? AMP_ALERT_FAULT : 0U) |
+  atomic_store(&s_alerts, ((s_failed || error) ? AMP_ALERT_FAULT : 0U) |
                               (s_warning ? AMP_ALERT_WARN : 0U));
 }
 
@@ -460,6 +483,9 @@ static void tas_detect(void) {
   s_found = found;
   s_failed = !found;
   s_configured = false;
+  s_cfg_failed = false;
+  s_bad_reads = 0U;
+  s_not_play_strikes = 0U;
   if (!found) {
     /* No fallback: PDN stays low, nothing is played to the amplifier. */
     tas_pdn(false);
@@ -474,6 +500,8 @@ static void tas_detect(void) {
     if (tas_configure() == ESP_OK) {
       s_configured = true;
       tas_check_faults(false);
+    } else {
+      s_cfg_failed = true;
     }
   }
   tas_publish();
@@ -659,10 +687,12 @@ static void tas_play(void) {
     if (err != ESP_OK) {
       ESP_LOGE(TAG, "configuration failed: %s (next try at the next clock "
                "start)", esp_err_to_name(err));
+      s_cfg_failed = true;
       tas_publish();
       return;
     }
     s_configured = true;
+    s_cfg_failed = false;
     tas_check_faults(false);
     tas_publish();
     return;
@@ -679,6 +709,7 @@ static void tas_play(void) {
 static void tas_idle(void) {
   s_clocks = false;
   s_clk_strikes = 0U;
+  s_not_play_strikes = 0U;
   /* Nothing to write: with the clocks halted the TAS goes Hi-Z by itself
    * and reports a clock fault (7.3.4). */
   if (s_found) ESP_LOGI(TAG, "clocks stopped");
@@ -716,10 +747,28 @@ static void tas_power_off(void) {
   tas_publish();
 }
 
+/* Counts the polls that find it out of Play while a session plays to it.
+ * Only with a fresh state read. */
+static void tas_check_playing(bool state_read) {
+  const bool should = s_configured && s_powered && s_clocks;
+  if (!should || (state_read && s_state == TAS_STATE_PLAY)) {
+    s_not_play_strikes = 0U;
+    return;
+  }
+  if (!state_read) return;
+  if (++s_not_play_strikes == TAS_NOT_PLAYING_ALERT)
+    ESP_LOGW(TAG, "should play, but the TAS is in %s", state_name(s_state));
+}
+
 static void tas_poll(void) {
   if (!s_configured) return;
+  const uint8_t before = s_state;
+  s_state = 0xFF;
   tas_read_state();
+  const bool state_read = s_state != 0xFF;
+  if (!state_read) s_state = before;
   tas_check_faults(false);
+  tas_check_playing(state_read);
   tas_publish();
 }
 
