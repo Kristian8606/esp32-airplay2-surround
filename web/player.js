@@ -23,13 +23,6 @@ const css = `
 .p-get{font-size:11px;padding:4px 10px;border-radius:10px;background:#0a0a0b;border:1px solid var(--line);color:var(--text);white-space:nowrap}
 .p-get b{font-weight:600;margin-right:6px}
 .p-get small{color:var(--muted);margin-left:6px}
-.p-path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--muted);margin-top:12px}
-.p-path button{background:#0a0a0b;border:1px solid var(--line2);border-radius:999px;color:var(--text);font-size:14px;cursor:pointer;font-family:inherit;padding:8px 14px;min-height:38px}
-.p-path button:hover{border-color:#fff}
-.p-path button.cur{background:var(--panel2);border-color:transparent;color:var(--muted);cursor:default}
-.p-path .p-back{background:#fff;color:#000;border-color:#fff;font-weight:600;padding:8px 18px}
-.p-path .p-back:hover{background:#dcdcdc}
-.p-path.p-nav{display:block}
 .p-lib{display:flex;gap:14px;flex:1;min-height:0}
 .p-pane{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
 .p-pane .p-list{flex:1;min-height:0}
@@ -46,14 +39,6 @@ const css = `
 .p-tn.here{background:var(--accent-soft,rgba(139,92,255,.16));color:var(--accent-2,#c4b2ff)}
 .p-tn.here .tn{font-weight:600}
 .p-tn .wait{color:var(--muted);font-size:12px;padding-left:6px}
-.p-path .p-crumbs .p-treebtn{border:1px solid var(--line2);color:var(--text);font-size:15px;padding:3px 9px;margin-right:6px}
-
-.p-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-top:10px;font-size:13px;color:var(--muted)}
-.p-path .p-crumbs button{background:none;border:0;border-radius:6px;color:var(--muted);font-size:13px;padding:4px 6px;min-height:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.p-path .p-crumbs button:hover{color:var(--text);background:rgba(255,255,255,.06)}
-.p-path .p-crumbs button.cur{color:var(--text);font-weight:600;cursor:default;background:none}
-.p-title h3{font-size:26px;font-weight:700;line-height:1.15;margin:4px 0 2px;color:var(--text);overflow-wrap:anywhere}
-.p-title .p-sub{font-size:12px;color:var(--muted)}
 .p-row.came{border-color:var(--accent,#8b5cff)}
 .p-tree .p-retry,.r-msg .p-retry{margin-left:8px;background:none;border:1px solid var(--line2);border-radius:999px;color:var(--text);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer}
 .p-list{overflow-y:auto;margin-top:10px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-bottom:4px}
@@ -64,6 +49,7 @@ const css = `
 .p-row .ic{flex:none;width:40px;height:40px;border-radius:10px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent-2,#c4b2ff);letter-spacing:.3px}
 .p-row .ic.dir{background:var(--accent-soft,rgba(139,92,255,.16));color:var(--accent-2,#c4b2ff)}
 .p-row .ic svg{width:24px;height:24px;fill:currentColor}
+.p-row .ic img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 .p-row .go{flex:none;color:var(--muted);font-size:20px;line-height:1;padding:0 4px}
 .p-row .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p-row small{color:var(--muted);font-size:11px;white-space:nowrap}
@@ -107,6 +93,62 @@ const css = `
 .p-volrow .r-vol{max-width:440px}
 .np .p-gets{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;justify-content:center}
 @media(max-width:560px){.np .p-art{width:100%;height:auto;aspect-ratio:1/1}.p-ctl{flex-wrap:wrap;row-gap:12px}.np .p-btns{order:-1;width:100%;justify-content:center;gap:18px}}
+.p-sheet.r-sheet{border-radius:12px 12px 0 0}
+@media(min-width:760px){.p-sheet.r-sheet{border-radius:0}}
+.p-sheet .r-head{border-bottom:1px solid var(--line);flex-wrap:nowrap;align-items:stretch}
+.p-sheet .r-tabs{gap:22px;flex-wrap:nowrap;overflow-x:auto}
+.p-sheet .r-tab{border:0;border-radius:0;background:none;color:var(--muted);padding:10px 0 9px;font-size:13px;font-weight:500;box-shadow:inset 0 -2px 0 transparent;white-space:nowrap}
+.p-sheet .r-tab:hover{color:var(--text)}
+.p-sheet .r-tab.on{background:none;color:var(--text);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent,#8b5cff)}
+.p-sheet .r-x{align-self:center}
+.p-top{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.p-top:empty{display:none}
+.p-path{display:flex;align-items:center;flex-wrap:wrap;gap:2px;flex:1 1 240px;min-width:0;font-size:13px;color:var(--muted)}
+.p-path:empty{display:none}
+.p-nb{flex:none;width:30px;height:30px;border:1px solid var(--line2);border-radius:4px;background:none;color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;margin-right:6px;font-family:inherit}
+.p-nb:hover,.p-nb.on{border-color:var(--text)}
+.p-nb svg{width:16px;height:16px}
+.p-cr{flex:none;background:none;border:0;border-radius:3px;color:var(--muted);font:inherit;font-size:13px;padding:3px 4px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-cr:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.p-cr.cur{flex:0 1 auto;color:var(--text);font-weight:600;cursor:default;background:none}
+.p-sep{flex:none;color:var(--muted);font-size:12px;padding:0 1px}
+.p-cnt{flex:none;color:var(--muted);font-size:12px;margin-left:10px;white-space:nowrap}
+.p-top .p-tools{margin:0 0 0 auto;flex:0 1 auto;gap:6px}
+.p-top .p-tools:empty{display:none}
+.p-sheet .p-tools .btn{border-radius:4px;padding:6px 12px;font-size:12px;font-weight:600;letter-spacing:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.p-sheet .p-tools .btn svg{width:14px;height:14px}
+.p-sheet .p-tools .msg{font-size:12px;color:var(--muted)}
+.p-sheet .p-seg{border-radius:4px}
+.p-sheet .p-seg button{padding:6px 12px;font-size:12px}
+.p-sheet .p-list{gap:0;margin-top:0}
+.p-sheet .p-row{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:48px;padding:7px 8px;font-size:14px}
+.p-sheet .p-row:hover{background:rgba(255,255,255,.04)}
+.p-sheet .p-row.on{box-shadow:none;background:var(--accent-soft,rgba(139,92,255,.16))}
+.p-sheet .p-row.on .nm{color:var(--accent-2,#c4b2ff)}
+.p-sheet .p-row.came{box-shadow:inset 3px 0 0 var(--accent,#8b5cff)}
+.p-sheet .p-row.drag{box-shadow:inset 0 0 0 1px var(--accent,#8b5cff)}
+.p-sheet .p-row .ic{width:32px;height:32px;border-radius:4px;font-size:10px}
+.p-sheet .p-row .ic svg{width:18px;height:18px}
+.p-sheet .p-add{border:0;border-radius:4px;width:30px;height:30px;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
+.p-sheet .p-add:hover{background:rgba(255,255,255,.08);color:var(--text)}
+.p-sheet .p-add svg{width:18px;height:18px}
+.p-sheet .p-grp{margin:16px 8px 6px}
+.p-sheet .p-grp .cv{width:40px;height:40px;border-radius:4px}
+.p-sheet .p-menu{border-radius:6px}
+.p-sheet .p-menu button{border-radius:4px}
+.p-sheet .p-tree{margin-top:0;padding-top:10px}
+.p-sheet .p-tree.pop{border-radius:6px}
+.p-sheet .p-tn{border-radius:4px}
+.p-sheet .p-tn .tn{border-radius:3px}
+.p-sheet .p-tn{min-height:36px}
+.p-sheet .p-tn .ar{width:30px;height:32px;border-radius:4px;color:var(--text)}
+.p-sheet .p-tn .ar:hover{background:rgba(255,255,255,.08)}
+.p-sheet .p-tn .ar svg{width:18px;height:18px}
+.p-sheet .p-tn .more{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;padding:6px;cursor:pointer;font-style:italic}
+.p-sheet .p-tn .more:hover{color:var(--text)}
+.p-sheet .p-retry{border-radius:4px}
+.p-sheet .r-msg{margin-top:8px}
+.p-more{padding:14px 8px;text-align:center;color:var(--muted);font-size:12px;cursor:pointer}
 `;
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -164,7 +206,8 @@ const msg = el('div', 'r-msg'), path = el('div', 'p-path'), tools = el('div', 'p
 /* the USB tab: the folder tree on the left (wide) or over the list (narrow) */
 const tree = el('div', 'p-tree'), pane = el('div', 'p-pane'), lib = el('div', 'p-lib');
 tree.setAttribute('aria-label', 'Folders');
-pane.append(path, tools, list); lib.append(tree, pane);
+const navTop = el('div', 'p-top'); navTop.append(path, tools);
+pane.append(navTop, list); lib.append(tree, pane);
 sheet.classList.add('p-sheet');
 sheet.append(el('div', 'r-grip'), head, msg, lib);
 let tab = 'usb';
@@ -188,6 +231,47 @@ const folderOf = u => { const p = (u || '').replace(/^usb:/, '').split('/'); p.p
 const join = (d, n) => (d.endsWith('/') ? d : d + '/') + n;
 const FOLDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.2l2 2.2h6.8A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>';
 function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'r-msg' + (err ? ' err' : ''); }
+/* the side panel's line icons */
+const lineIcon = (d, fill) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="' + (fill ? 'currentColor' : 'none') + '" stroke="' + (fill ? 'none' : 'currentColor') +
+  '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+const NI = {
+  back: lineIcon('M15 5l-7 7 7 7'),
+  tree: lineIcon('M4 6h16M4 12h16M4 18h16'),
+  add: lineIcon('M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7'),
+  remove: lineIcon('M6 6l12 12M18 6L6 18'),
+  play: lineIcon('M7 5v14l12-7z', true),
+  find: lineIcon('M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7'),
+  shut: lineIcon('M9 6l6 6-6 6'),
+  open: lineIcon('M6 9l6 6 6-6'),
+  plus: lineIcon('M12 5v14M5 12h14')
+};
+function iconButton(cls, icon, label, fn) {
+  const b = el('button', cls); b.type = 'button'; b.innerHTML = icon;
+  b.title = label; b.setAttribute('aria-label', label);
+  if (fn) b.onclick = fn;
+  return b;
+}
+/* The line above the list: back, crumbs (the last is where you are), a
+ * count. On a narrow screen a long way shows first › … › parent › here,
+ * and … shows it whole (redraw: draws the bar again). Returns the count,
+ * for later changes. */
+function navBar({ back, lead, crumbs, count, redraw }) {
+  path.textContent = ''; path.className = 'p-path';
+  if (back) path.appendChild(iconButton('p-nb', NI.back, 'Back', back));
+  if (lead) path.appendChild(lead);
+  const narrow = (sheet.clientWidth || window.innerWidth) < 560;
+  if (narrow && !crumbsOpen && redraw && crumbs.length > 3)
+    crumbs = [crumbs[0], ['…', () => { crumbsOpen = true; redraw(); }]].concat(crumbs.slice(-2));
+  crumbs.forEach(([label, fn], i) => {
+    if (i) path.appendChild(el('span', 'p-sep', '›'));
+    const last = i === crumbs.length - 1;
+    const b = el('button', 'p-cr' + (last ? ' cur' : ''), label); b.type = 'button'; b.title = label;
+    if (!last && fn) b.onclick = fn;
+    path.appendChild(b);
+  });
+  const c = el('span', 'p-cnt', count || ''); path.appendChild(c);
+  return c;
+}
 function chip(t, c) { return el('span', 'chip ' + c, t); }
 
 /* ---- the folder tree ----
@@ -222,7 +306,7 @@ function treeNode(d, depth, box) {
   const open = opened.has(d), k = kids[d], leaf = Array.isArray(k) && !k.length;
   const row = el('div', 'p-tn' + (here ? ' here' : onPath ? ' path' : ''));
   row.style.paddingLeft = (depth * 14) + 'px';
-  const ar = el('button', 'ar', leaf ? '' : open ? '\u25be' : '\u25b8'); ar.type = 'button';
+  const ar = el('button', 'ar'); ar.type = 'button'; if (!leaf) ar.innerHTML = open ? NI.open : NI.shut;
   ar.setAttribute('aria-label', (open ? 'Close ' : 'Open ') + nameOf(d));
   if (!leaf) ar.onclick = () => { if (open) opened.delete(d); else { opened.add(d); readKids(d); } drawTree(false); };
   const nm = el('button', 'tn', nameOf(d)); nm.type = 'button'; nm.title = nameOf(d);
@@ -246,24 +330,26 @@ function treeNode(d, depth, box) {
 }
 /* toHere: scroll the tree to the folder you are in */
 function drawTree(toHere) {
-  if (tab !== 'usb' || !tree.classList.contains('show')) return;
+  if (!tree.classList.contains('show')) return;
   const top = tree.scrollTop;
   tree.textContent = '';
-  treeNode('/', 0, tree);
+  if (tab === 'usb') treeNode('/', 0, tree);
+  else if (tab === 'nas') (nasServers || []).forEach(s => ntNode(ntRoot(s), 0, tree));
   tree.scrollTop = top;
   const h = toHere && tree.querySelector('.p-tn.here');
   if (h) h.scrollIntoView({ block: 'nearest' });
 }
-/* where the tree goes: beside the list, over it, or nowhere */
+/* where the tree goes: beside the list, over it, or nowhere (the NAS tab:
+ * once it knows a server) */
 function layoutTree() {
-  const on = tab === 'usb' && (isWide() || treePop);
+  const on = (tab === 'usb' || (tab === 'nas' && !!nasServers?.length)) && (isWide() || treePop);
   tree.classList.toggle('show', on);
   tree.classList.toggle('pop', on && !isWide());
   if (isWide()) { if (tree.parentNode !== lib) lib.insertBefore(tree, pane); }
-  else if (tree.parentNode !== pane) pane.insertBefore(tree, tools);
+  else if (tree.parentNode !== pane) pane.insertBefore(tree, list);
   if (on) drawTree(true);
 }
-wideQ.addEventListener('change', () => { treePop = false; layoutTree(); if (tab === 'usb') drawPath(); });
+wideQ.addEventListener('change', () => { treePop = false; layoutTree(); if (tab === 'usb') drawPath(); else if (tab === 'nas') drawNas(); });
 
 /* ---- the drive ----
  * One folder at a time: a newer click cancels the older request, and the
@@ -357,8 +443,7 @@ function drawDeep() {
       const i = k++, url = 'usb:' + join(g.dir ? join(dir, g.dir) : dir, x.name);
       const r = el('div', 'p-row'); r.tabIndex = 0;
       r.append(el('div', 'ic', (x.type || '·').toUpperCase().slice(0, 4)), el('div', 'nm', x.name));
-      const add = el('button', 'p-add', '+'); add.type = 'button'; add.title = 'Add to Up next or a playlist';
-      add.onclick = ev => { ev.stopPropagation(); addMenu(r, [url], url, true); };
+      const add = iconButton('p-add', NI.add, 'Add to Up next or a playlist', ev => { ev.stopPropagation(); addMenu(r, [url], url, true); });
       r.append(add);
       if (url === playing) r.classList.add('on');
       r.onclick = () => playUrls(deepUrls(), i, x.name);
@@ -376,35 +461,19 @@ async function playUrls(urls, i, name) {
 async function deepAll() { const r = deep || await loadDeep(dir); return r ? deepUrls() : []; }
 let pathSub = null;
 function drawPath() {
-  path.textContent = ''; path.className = 'p-path p-nav'; pathSub = null;
+  path.textContent = ''; pathSub = null;
   if (tab !== 'usb') return;
   const parts = dir.split('/').filter(Boolean);
-  if (parts.length && !isWide()) { /* wide: the tree shows the way up */
-    const up = parentOf(dir);
-    const back = el('button', 'p-back', '‹ Up to ' + nameOf(up)); back.type = 'button'; back.onclick = () => openDir(up);
-    path.appendChild(back);
-  }
-  /* USB › … › parent › here on a narrow screen; … shows every folder */
   const all = [['USB', '/']].concat(parts.map((p, i) => [p, '/' + parts.slice(0, i + 1).join('/')]));
-  const narrow = (sheet.clientWidth || window.innerWidth) < 560;
-  const shown = !crumbsOpen && narrow && all.length > 3 ? [all[0], null].concat(all.slice(-2)) : all;
-  const crumbs = el('div', 'p-crumbs');
-  if (!isWide()) {
-    const tb = el('button', 'p-treebtn', '\u2630'); tb.type = 'button'; tb.title = 'Folders';
-    tb.setAttribute('aria-label', 'Folders'); tb.setAttribute('aria-expanded', String(treePop));
-    tb.onclick = () => { treePop = !treePop; layoutTree(); drawPath(); };
-    crumbs.appendChild(tb);
+  let lead = null;
+  if (!isWide()) { /* narrow: the tree over the list, on request */
+    lead = iconButton('p-nb' + (treePop ? ' on' : ''), NI.tree, 'Folders', () => { treePop = !treePop; layoutTree(); drawPath(); });
+    lead.setAttribute('aria-expanded', String(treePop));
   }
-  shown.forEach((c, i) => {
-    if (i) crumbs.appendChild(el('span', '', '›'));
-    let b;
-    if (!c) { b = el('button', '', '…'); b.title = 'Show every folder'; b.onclick = () => { crumbsOpen = true; drawPath(); drawSub(); }; }
-    else { b = el('button', c[1] === dir ? 'cur' : '', c[0]); b.title = c[0]; if (c[1] !== dir) b.onclick = () => openDir(c[1]); }
-    b.type = 'button'; crumbs.appendChild(b);
+  pathSub = navBar({
+    back: parts.length ? () => openDir(parentOf(dir)) : null, lead, redraw: drawPath,
+    crumbs: all.map(c => [c[0], () => openDir(c[1])])
   });
-  const title = el('div', 'p-title'); pathSub = el('div', 'p-sub');
-  title.append(el('h3', '', nameOf(dir)), pathSub);
-  path.append(crumbs, title);
   drawSub();
 }
 /* Under the name: what the folder holds, or where All songs come from. */
@@ -436,8 +505,7 @@ function drawTools(more) {
   if (sub && deepMode) {
     const c = deep ? deep.songs || 0 : null;
     if (c !== 0) {
-      const b = el('button', 'btn', c ? 'Play all (' + c + (deep.more ? '+' : '') + ')' : 'Play all'); b.type = 'button';
-      b.onclick = async () => playUrls(await deepAll(), 0);
+      const b = libraryButton(c ? 'Play all (' + c + (deep.more ? '+' : '') + ')' : 'Play all', async () => playUrls(await deepAll(), 0), 'btn', NI.play);
       const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
       a.onclick = async () => { const u = await deepAll(); if (u.length) addMenu(tools, u, 'all:' + dir, false); };
       tools.append(b, a);
@@ -445,7 +513,7 @@ function drawTools(more) {
     if (deep && deep.more) tools.appendChild(el('span', 'msg', 'The first ' + QMAX + ' songs.'));
   } else {
     if (n) {
-      const b = el('button', 'btn', 'Play folder (' + n + ')'); b.type = 'button'; b.onclick = () => playFrom(0);
+      const b = libraryButton('Play folder (' + n + ')', () => playFrom(0), 'btn', NI.play);
       const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
       a.onclick = () => addMenu(tools, playable().map(e => 'usb:' + join(dir, e.name)), n + ' songs', false);
       tools.append(b, a);
@@ -519,8 +587,7 @@ function drawList() {
       r.onclick = () => playList(e.name);
     } else if (e.play) {
       r.append(el('small', '', sizeOf(e.size || 0)));
-      const add = el('button', 'p-add', '+'); add.type = 'button'; add.title = 'Add to Up next or a playlist';
-      add.onclick = ev => { ev.stopPropagation(); addMenu(r, ['usb:' + join(dir, e.name)], e.name, true); };
+      const add = iconButton('p-add', NI.add, 'Add to Up next or a playlist', ev => { ev.stopPropagation(); addMenu(r, ['usb:' + join(dir, e.name)], e.name, true); });
       r.append(add);
       const url = 'usb:' + join(dir, e.name);
       if (url === playing) r.classList.add('on');
@@ -557,7 +624,15 @@ async function addOne(url) {
 }
 
 /* ---- music from a UPnP ContentDirectory server ---- */
-let nasServers = null, nasServer = null, nasTrail = [], nasOffsets = [0], nasPage = null;
+let nasServers = null, nasServer = null, nasTrail = [], nasPage = null, nasMore = false;
+/* The NAS folder tree, as the drive's, every server found at its top. A
+ * node is a folder on its way down from its server's top, keyed by the
+ * server and the ids on that way (one album can sit under Artists and
+ * under Albums): ntNodes[key] = the folder, its server's location (loc)
+ * and its parent's key; ntKids[key]: undefined not read, null being read,
+ * false failed, else the keys of its subfolders (.more: the list has
+ * more). */
+let ntNodes = {}, ntKids = {}, ntOpen = new Set();
 let nasBusy = '', nasError = '', nasNotice = '';
 const xmlChild = (node, name) => Array.from(node?.children || []).find(n => n.localName === name);
 const xmlText = (node, name) => xmlChild(node, name)?.textContent.trim() || '';
@@ -566,11 +641,23 @@ function parseNasXml(text) {
   if (doc.doctype || doc.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('Invalid DLNA reply from the NAS.');
   return doc;
 }
-async function nasRequest(body) {
-  const r = await fetch('/api/player/nas', { method: 'POST', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(await r.text() || r.status);
-  return r;
+/* The Streamer reads one NAS request at a time (another gets "already
+ * reading"): the list, the tree, scrolling and Play wait for each other. */
+let nasChain = Promise.resolve();
+function nasRequest(body) {
+  const run = nasChain.then(async () => {
+    const r = await fetch('/api/player/nas', { method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const text = await r.text();
+    if (!r.ok) {
+      const e = new Error(text || r.status);
+      e.upnp = +(r.headers.get('X-UPnP-Error') || 0); // 709: the server cannot sort
+      throw e;
+    }
+    return { text: () => Promise.resolve(text), json: () => Promise.resolve(JSON.parse(text)) };
+  });
+  nasChain = run.catch(() => {});
+  return run;
 }
 async function describeNas(server) {
   const r = await nasRequest({ cmd: 'describe', key: server.key });
@@ -623,12 +710,57 @@ function restoreNas() {
     try { last = JSON.parse(localStorage.getItem(NAS_LAST) || 'null'); } catch (e) {}
     const server = last && nasServers.find(s => s.location === last.location);
     if (!server || !Array.isArray(last.trail) || !last.trail.length) return;
-    try { await loadNasFolder(server, last.trail, Array.isArray(last.offsets) ? last.offsets : [0]); }
+    try { await loadNasFolder(server, last.trail); }
     catch (e) {
       // the folder is gone (the NAS indexed its music again): its top
       try { await loadNasFolder(server, last.trail.slice(0, 1)); } catch (e2) { saveNasLast(null); }
     }
   });
+}
+/* "H:MM:SS.mmm" (res@duration) as the player shows times */
+function nasDuration(v) {
+  const m = /^(\d+):(\d\d):(\d\d(?:\.\d+)?)$/.exec(v || '');
+  return m ? mmss(+m[1] * 3600 + +m[2] * 60 + +m[3]) : '';
+}
+/* The server's cover in a list icon once it loads; what the icon shows
+ * stays until then (and when it does not load). Not lazy: the image joins
+ * the page only once it has loaded. One loaded before goes in at once (Up
+ * next is drawn again every second). */
+const coversLoaded = new Set();
+function coverIcon(icon, src) {
+  if (!src) return;
+  const im = el('img'); im.alt = ''; im.referrerPolicy = 'no-referrer';
+  const put = () => { icon.textContent = ''; icon.appendChild(im); };
+  im.onload = () => { coversLoaded.add(src); put(); };
+  im.src = src;
+  if (coversLoaded.has(src)) put();
+}
+/* The server's cover: a whole http(s) address only. */
+function nasArt(node, base) {
+  const v = xmlText(node, 'albumArtURI');
+  if (!v) return '';
+  try { const u = new URL(v, base); return /^https?:$/.test(u.protocol) && u.href.length < 256 ? u.href : ''; } catch (e) { return ''; }
+}
+/* The album's cover for one of its songs without a cover of its own, only
+ * when the song belongs to it: the same album title, and the album's
+ * artist (in the song's, as "A feat. B" holds "A"). A server can put two
+ * albums of one name in one container: without the album's artist, its
+ * songs must then share one artist, or they get no cover (rather none
+ * than another artist's). "Various Artists" covers any of its songs. */
+function nasAlbumArt(items, opt) {
+  if (!opt.art) return () => '';
+  const low = v => (v || '').trim().toLowerCase();
+  const artistOf = item => low(xmlText(item, 'artist') || xmlText(item, 'creator'));
+  const album = low(opt.album), albumArtist = low(opt.artist);
+  const various = /^various( artists)?$/.test(albumArtist);
+  const songArtists = new Set(items.filter(i => i.localName === 'item').map(artistOf).filter(Boolean));
+  return item => {
+    const a = low(xmlText(item, 'album')), who = artistOf(item);
+    if (a && album && a !== album) return '';
+    if (various || !who) return opt.art;
+    if (albumArtist) return who.includes(albumArtist) || albumArtist.includes(who) ? opt.art : '';
+    return songArtists.size <= 1 ? opt.art : '';
+  };
 }
 function nasAudio(item, base) {
   let best = null;
@@ -644,13 +776,26 @@ function nasAudio(item, base) {
     const audio = /^audio\/(?:x-)?(flac|wav|wave|mpeg|mp3|aac|aacp|mp4|m4a|alac)(?:$|;)/i.exec(mime)?.[1];
     if (!audio && (!ext || (mime && mime !== '*' && !/^application\/octet-stream$/i.test(mime)))) continue;
     const score = (/DLNA\.ORG_CI=1(?:;|$)/i.test(details) ? 0 : 2) + (audio ? 1 : 0);
-    if (!best || score > best.score) best = { url: url.href, format: (ext || audio).toUpperCase(), score };
+    if (!best || score > best.score)
+      best = { url: url.href, format: (ext || audio).toUpperCase(), score, time: nasDuration(res.getAttribute('duration')) };
   }
   return best;
 }
-async function readNasPage(server, object, start) {
-  const r = await nasRequest({ cmd: 'browse', key: server.key, path: server.path,
-    version: server.version, object, start });
+/* opt.count: up to 50 (to read a whole folder), opt.sort 'track': an
+ * album in its order, when the server can sort (else as it comes);
+ * opt.art: the album's cover, for its songs that have none of their own
+ * (opt.album, opt.artist: the album's title and artist, see nasAlbumArt). */
+async function readNasPage(server, object, start, opt = {}) {
+  const sort = opt.sort && !server.noSort ? opt.sort : undefined;
+  let r;
+  try {
+    r = await nasRequest({ cmd: 'browse', key: server.key, path: server.path,
+      version: server.version, object, start, count: opt.count, sort });
+  } catch (e) {
+    if (!sort || e.upnp !== 709) throw e;
+    server.noSort = true;
+    return readNasPage(server, object, start, { ...opt, sort: undefined });
+  }
   const soap = parseNasXml(await r.text());
   const reply = soap.getElementsByTagNameNS('*', 'BrowseResponse')[0];
   const result = xmlChild(reply, 'Result');
@@ -659,14 +804,17 @@ async function readNasPage(server, object, start) {
   if (directory && directory.localName !== 'DIDL-Lite') throw new Error('The NAS returned an invalid music directory.');
   const items = Array.from(directory?.children || []);
   const entries = [];
+  const albumArt = nasAlbumArt(items, opt);
   for (const item of items) {
     const id = item.getAttribute('id'), name = xmlText(item, 'title') || 'Untitled';
     if (item.localName === 'container' && id) {
-      entries.push({ id, name, dir: true, album: xmlText(item, 'class').startsWith('object.container.album.musicAlbum') });
+      entries.push({ id, name, dir: true, album: xmlText(item, 'class').startsWith('object.container.album.musicAlbum'),
+        art: nasArt(item, server.base), artist: xmlText(item, 'artist') || xmlText(item, 'creator') });
     } else if (item.localName === 'item') {
       const audio = nasAudio(item, server.base);
-      if (audio) entries.push({ name, ...audio, meta: { title: xmlText(item, 'title'),
-        artist: xmlText(item, 'artist') || xmlText(item, 'creator'), album: xmlText(item, 'album') } });
+      const art = nasArt(item, server.base) || albumArt(item);
+      if (audio) entries.push({ name, ...audio, art, meta: { title: xmlText(item, 'title'),
+        artist: xmlText(item, 'artist') || xmlText(item, 'creator'), album: xmlText(item, 'album'), art } });
     }
   }
   const count = (name, fallback) => {
@@ -675,54 +823,215 @@ async function readNasPage(server, object, start) {
   };
   const returned = count('NumberReturned', items.length), total = count('TotalMatches', 0);
   const end = start + returned;
-  const more = returned > 0 && end <= 0x7fffffff && (total ? end < total : returned >= 24);
+  const more = returned > 0 && end <= 0x7fffffff && (total ? end < total : returned >= (opt.count || 24));
   return { entries, next: more ? end : null };
 }
-async function loadNasFolder(server, trail, offsets = [0]) {
+async function loadNasFolder(server, trail) {
   server = server.path ? server : await describeNas(server);
-  const data = await readNasPage(server, trail.at(-1).id, offsets.at(-1));
+  const data = await readNasPage(server, trail.at(-1).id, 0, nasFolderOpt(trail.at(-1)));
   nasServer = server; nasTrail = [{ ...trail[0], name: server.name }, ...trail.slice(1)];
-  nasOffsets = offsets; nasPage = data;
-  saveNasLast({ location: server.location, trail: nasTrail, offsets });
+  nasPage = data; crumbsOpen = false;
+  const known = (nasServers || []).findIndex(s => s.location === server.location);
+  if (known >= 0) nasServers[known] = server; /* described, for the tree */
+  saveNasLast({ location: server.location, trail: nasTrail });
+  ntFollow(data);
   if (tab === 'nas') list.scrollTop = 0;
 }
-function openNas(server, trail, offsets = [0]) {
-  return runNas('Reading ' + trail.at(-1).name + '…', () => loadNasFolder(server, trail, offsets));
+/* ---- the NAS folder tree ---- */
+const ntKey = (loc, trail) => loc + '\u0002' + trail.map(t => t.id).join('\u0001');
+const ntServerOf = loc => (nasServers || []).find(s => s.location === loc) || (nasServer?.location === loc ? nasServer : null);
+/* A server's top in the tree. */
+function ntRoot(s) {
+  const k = ntKey(s.location, [{ id: '0' }]);
+  ntNodes[k] = { ...(ntNodes[k] || {}), id: '0', name: s.name || new URL(s.location).host, loc: s.location, parent: null };
+  return k;
 }
+const ntTrail = k => {
+  const out = [];
+  for (let n = ntNodes[k]; n; n = n.parent !== null ? ntNodes[n.parent] : null)
+    out.unshift({ id: n.id, name: n.name, dir: true, album: n.album, art: n.art, artist: n.artist });
+  return out;
+};
+/* The folder the list shows, in the tree: the way to it open and read.
+ * Its first page gives its subfolders without another request (servers
+ * list folders first); a longer folder shows "More in the list" rather
+ * than read on through its songs, ahead of what you do next. */
+function ntFollow(page) {
+  const loc = nasServer.location;
+  nasTrail.forEach((t, i) => {
+    const k = ntKey(loc, nasTrail.slice(0, i + 1));
+    ntNodes[k] = { ...(ntNodes[k] || {}), id: t.id, name: t.name, album: t.album, art: t.art, artist: t.artist, loc,
+      parent: i ? ntKey(loc, nasTrail.slice(0, i)) : null };
+  });
+  const here = ntKey(loc, nasTrail);
+  if (!Array.isArray(ntKids[here]) || (ntKids[here].more && page.next === null))
+    ntSetKids(here, page.entries.filter(e => e.dir), page.next !== null);
+  nasTrail.forEach((t, i) => { const k = ntKey(loc, nasTrail.slice(0, i + 1)); ntOpen.add(k); ntRead(k); });
+  drawTree(true);
+}
+function ntSetKids(k, dirs, more) {
+  const keys = dirs.map(d => {
+    const ck = k + '\u0001' + d.id;
+    ntNodes[ck] = { ...(ntNodes[ck] || {}), id: d.id, name: d.name, album: d.album, art: d.art, artist: d.artist, loc: ntNodes[k].loc, parent: k };
+    return ck;
+  });
+  keys.more = more;
+  ntKids[k] = keys;
+}
+/* A folder's subfolders, read once: up to 200 (an album holds songs only,
+ * so it is not read). One read at a time, after the list's (nasRequest). */
+async function ntRead(k) {
+  const n = ntNodes[k];
+  if (!n || (ntKids[k] !== undefined && ntKids[k] !== false)) return;
+  if (n.album) { ntSetKids(k, [], false); return; }
+  ntKids[k] = null;
+  const dirs = [];
+  let offset = 0;
+  try {
+    let server = ntServerOf(n.loc);
+    if (!server) throw new Error('gone');
+    if (!server.path) { /* another server's top, opened in the tree first */
+      server = await describeNas(server);
+      const i = nasServers.findIndex(s => s.location === n.loc);
+      if (i >= 0) nasServers[i] = server;
+    }
+    for (let reads = 0; offset !== null && dirs.length < 200 && reads < 8; ++reads) {
+      const page = await readNasPage(server, n.id, offset, { count: 50 });
+      dirs.push(...page.entries.filter(e => e.dir));
+      offset = page.next;
+    }
+  } catch (e) {
+    ntKids[k] = false; drawTree(false);
+    return;
+  }
+  ntSetKids(k, dirs, offset !== null);
+  drawTree(false);
+}
+function ntNode(k, depth, box) {
+  const n = ntNodes[k], cur = nasServer ? ntKey(nasServer.location, nasTrail) : '';
+  const here = k === cur, onPath = here || cur.startsWith(k + '\u0001');
+  const open = ntOpen.has(k), kids = ntKids[k], leaf = n.album || (Array.isArray(kids) && !kids.length && !kids.more);
+  const row = el('div', 'p-tn' + (here ? ' here' : onPath ? ' path' : ''));
+  row.style.paddingLeft = (depth * 14) + 'px';
+  const ar = el('button', 'ar'); ar.type = 'button'; if (!leaf) ar.innerHTML = open ? NI.open : NI.shut;
+  ar.setAttribute('aria-label', (open ? 'Close ' : 'Open ') + n.name);
+  if (!leaf) ar.onclick = () => { if (open) ntOpen.delete(k); else { ntOpen.add(k); ntRead(k); } drawTree(false); };
+  const nm = el('button', 'tn', n.name); nm.type = 'button'; nm.title = n.name;
+  nm.onclick = () => { if (!isWide()) { treePop = false; layoutTree(); } if (!here) openNas(ntServerOf(n.loc), ntTrail(k)); else drawNas(); };
+  row.append(ar, nm); box.appendChild(row);
+  if (!open || leaf) return;
+  if (Array.isArray(kids)) {
+    kids.forEach(c => ntNode(c, depth + 1, box));
+    if (kids.more) {
+      const w = el('div', 'p-tn'); w.style.paddingLeft = ((depth + 1) * 14 + 30) + 'px';
+      const b = el('button', 'more', 'More in the list…'); b.type = 'button';
+      b.onclick = () => { if (!isWide()) { treePop = false; layoutTree(); } if (!here) openNas(ntServerOf(n.loc), ntTrail(k)); };
+      w.appendChild(b); box.appendChild(w);
+    }
+    return;
+  }
+  const w = el('div', 'p-tn'); w.style.paddingLeft = ((depth + 1) * 14 + 30) + 'px';
+  if (kids === false) {
+    w.appendChild(el('span', 'wait', 'Not read.'));
+    const b = el('button', 'p-retry', 'Try again'); b.type = 'button'; b.onclick = () => { ntRead(k); drawTree(false); };
+    w.appendChild(b);
+  } else {
+    if (kids === undefined) setTimeout(() => ntRead(k)); /* open but never asked */
+    w.appendChild(el('span', 'wait', 'Reading\u2026'));
+  }
+  box.appendChild(w);
+}
+function openNas(server, trail) {
+  return runNas('Reading ' + trail.at(-1).name + '…', () => loadNasFolder(server, trail));
+}
+/* The folder's next page, added below as the list nears its end. */
+async function nasLoadMore(tapped) {
+  if (nasMore || nasBusy || !nasPage || nasPage.next === null || tab !== 'nas') return;
+  if (nasPage.failed && tapped !== true) return;
+  const page = nasPage, folder = nasTrail.at(-1);
+  nasMore = true; drawNasMore();
+  try {
+    const data = await readNasPage(nasServer, folder.id, page.next, { count: 50, ...nasFolderOpt(folder) });
+    if (nasPage === page) { nasPage = { entries: page.entries.concat(data.entries), next: data.next }; nasError = ''; }
+  } catch (e) {
+    if (nasPage === page) { nasError = String(e.message || e); page.failed = true; }
+  }
+  nasMore = false;
+  if (tab === 'nas' && !nasBusy) { const at = list.scrollTop; drawNas(); list.scrollTop = at; }
+}
+/* The last line: more to come, or being read (a tap reads it too). */
+function drawNasMore() {
+  const old = list.querySelector('.p-more');
+  if (!nasPage || nasPage.next === null) { if (old) old.remove(); return; }
+  const m = old || el('div', 'p-more');
+  m.textContent = nasMore ? 'Reading more…' : nasPage.failed ? 'Not read. Tap to try again.' : 'More load as you scroll';
+  m.onclick = () => nasLoadMore(true);
+  if (!old) list.appendChild(m);
+}
+list.addEventListener('scroll', () => {
+  if (tab === 'nas' && list.scrollTop + list.clientHeight > list.scrollHeight - 300) nasLoadMore();
+}, { passive: true });
 /* Songs of the NAS tab, with their names for Up next and Now playing. */
 async function startNas(songs) {
   render(await post({ cmd: 'play', urls: songs.map(s => s.url), meta: songs.map(s => s.meta || {}) }));
   if (tab === 'nas') close();
   poll(500);
 }
+/* How a folder is read: an album in its order and with its cover. */
+const nasFolderOpt = folder => folder.album ? { sort: 'track', art: folder.art, album: folder.name, artist: folder.artist } : {};
+/* A folder's songs from offset on, after those in songs: its pages, 50 at
+ * a time, as many as the queue takes. */
+async function nasFolderSongs(folder, offset, songs = []) {
+  for (let reads = 0; offset !== null && songs.length < QMAX && reads < 40; ++reads) {
+    const page = await readNasPage(nasServer, folder.id, offset, { count: 50, ...nasFolderOpt(folder) });
+    songs.push(...page.entries.filter(e => e.url));
+    offset = page.next;
+  }
+  return songs.slice(0, QMAX);
+}
 function nasPlayAlbum(folder) {
   return runNas('Reading ' + folder.name + '…', async () => {
-    const songs = [];
-    // Add only as many catalog entries as the player can queue.
-    for (let offset = 0; offset !== null && offset < QMAX && songs.length < QMAX;) {
-      const page = await readNasPage(nasServer, folder.id, offset);
-      songs.push(...page.entries.filter(e => e.url));
-      offset = page.next;
-    }
+    const songs = await nasFolderSongs(folder, 0);
     if (!songs.length) throw new Error(folder.album ? 'This album has no playable songs.' : 'This folder has no playable songs.');
-    await startNas(songs.slice(0, QMAX));
+    await startNas(songs);
   });
 }
-function libraryButton(label, fn, cls = 'btn sec') {
-  const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; return b;
+/* A song tapped: it and the folder's songs after it, as on USB. */
+function nasPlayFrom(entry) {
+  return runNas('Starting ' + entry.name + '…', async () => {
+    const here = nasPage.entries.filter(e => e.url);
+    const folder = nasTrail.at(-1);
+    await startNas(await nasFolderSongs(folder, nasPage.next, here.slice(Math.max(0, here.indexOf(entry)))));
+  });
+}
+function libraryButton(label, fn, cls = 'btn sec', icon) {
+  const b = el('button', cls, label); b.type = 'button'; b.onclick = fn;
+  if (icon) b.insertAdjacentHTML('afterbegin', icon);
+  return b;
 }
 function drawNas() {
   if (tab !== 'nas') return;
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   setMsg(nasBusy || nasError || nasNotice, !!nasError);
   const folder = nasServer && nasTrail.at(-1);
-  const title = el('div', 'p-title');
-  title.appendChild(el('h3', '', folder ? (nasTrail.length === 1 ? nasServer.name : folder.name) : 'NAS servers'));
-  if (folder && nasTrail.length > 1) title.appendChild(el('span', 'p-sub', nasTrail.slice(0, -1).map(f => f.name).join(' › ')));
-  path.appendChild(title);
+  const toServers = () => { nasServer = null; nasError = ''; treePop = false; saveNasLast(null); drawNas(); };
+  /* NAS servers › server › folder › …: any of them goes back there */
+  const crumbs = [['NAS servers', toServers]];
+  if (folder) nasTrail.forEach((f, i) => crumbs.push([f.name, () => openNas(nasServer, nasTrail.slice(0, i + 1))]));
+  const n = folder && nasPage ? nasPage.entries.filter(e => !e.dir).length : 0;
+  layoutTree(); /* the tree once a server is open */
+  let lead = null;
+  if (folder && !isWide()) { /* narrow: the tree over the list, on request */
+    lead = iconButton('p-nb' + (treePop ? ' on' : ''), NI.tree, 'Folders', () => { treePop = !treePop; drawNas(); });
+    lead.setAttribute('aria-expanded', String(treePop));
+  }
+  navBar({
+    back: folder ? (nasTrail.length > 1 ? () => openNas(nasServer, nasTrail.slice(0, -1)) : toServers) : null, lead, redraw: drawNas,
+    crumbs, count: n ? (n === 1 ? '1 song' : n + (nasPage.next !== null ? '+' : '') + ' songs') : ''
+  });
   if (nasBusy) return;
   if (!folder) {
-    tools.appendChild(libraryButton('Find servers', findNas));
+    tools.appendChild(libraryButton('Find servers', findNas, 'btn sec', NI.find));
     for (const server of nasServers || []) {
       const location = new URL(server.location), name = server.name || location.host;
       const row = el('div', 'p-row'); row.tabIndex = 0;
@@ -735,26 +1044,22 @@ function drawNas() {
     if (!nasServers?.length && !nasError) list.appendChild(el('div', 'r-empty', 'Enable DLNA on your NAS and connect it to the same network as the Streamer.'));
     return;
   }
-  tools.appendChild(libraryButton(nasTrail.length > 1 ? 'Back' : 'Servers', () => {
-    if (nasTrail.length > 1) openNas(nasServer, nasTrail.slice(0, -1));
-    else { nasServer = null; nasError = ''; saveNasLast(null); drawNas(); }
-  }));
   /* a folder's songs (all its pages), not those of its subfolders */
   if (folder.album || nasPage.entries.some(e => !e.dir))
-    tools.appendChild(libraryButton(folder.album ? 'Play album' : 'Play all', () => nasPlayAlbum(folder), 'btn'));
-  if (nasOffsets.length > 1) tools.appendChild(libraryButton('Previous page', () => openNas(nasServer, nasTrail, nasOffsets.slice(0, -1))));
-  if (nasPage.next !== null) tools.appendChild(libraryButton('Next page', () => openNas(nasServer, nasTrail, [...nasOffsets, nasPage.next])));
+    tools.appendChild(libraryButton(folder.album ? 'Play album' : 'Play all', () => nasPlayAlbum(folder), 'btn', NI.play));
   for (const entry of nasPage.entries) {
     const r = el('div', 'p-row'); r.tabIndex = 0;
     const icon = el('div', entry.dir ? 'ic dir' : 'ic', entry.format || '');
     if (entry.dir) icon.innerHTML = FOLDER;
+    coverIcon(icon, entry.art);
     r.append(icon, el('div', 'nm', entry.name));
-    if (!entry.dir && entry.meta?.artist) r.appendChild(el('small', '', entry.meta.artist));
+    const info = entry.dir ? '' : [entry.meta?.artist, entry.time].filter(Boolean).join(' · ');
+    if (info) r.appendChild(el('small', '', info));
     if (entry.dir) {
       r.appendChild(el('span', 'go', '›'));
       r.onclick = () => openNas(nasServer, [...nasTrail, entry]);
     } else {
-      const add = libraryButton('+', ev => {
+      const add = iconButton('p-add', NI.add, 'Add ' + entry.name + ' to Up next', ev => {
         ev.stopPropagation();
         runNas('Adding ' + entry.name + '…', async () => {
           if (cur && cur.active) {
@@ -762,16 +1067,18 @@ function drawNas() {
             nasNotice = 'Added to Up next: ' + entry.name;
           } else await startNas([entry]);
         });
-      }, 'p-add');
-      add.setAttribute('aria-label', 'Add ' + entry.name + ' to Up next');
+      });
       r.appendChild(add);
-      r.onclick = () => runNas('Starting ' + entry.name + '…', () => startNas([entry]));
+      r.onclick = () => nasPlayFrom(entry);
       if (cur?.active && cur.url === entry.url) r.classList.add('on');
     }
     r.onkeydown = nasRowKey;
     list.appendChild(r);
   }
-  if (!nasPage.entries.length) list.appendChild(el('div', 'r-empty', 'No music or folders on this page.'));
+  if (!nasPage.entries.length) list.appendChild(el('div', 'r-empty', 'No music or folders here.'));
+  drawNasMore();
+  /* a short first page leaves nothing to scroll: read on at once */
+  requestAnimationFrame(() => { if (tab === 'nas' && list.scrollHeight <= list.clientHeight + 40) nasLoadMore(); });
 }
 function nasRowKey(ev) {
   if (ev.target === ev.currentTarget && ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.click(); }
@@ -825,10 +1132,9 @@ async function drawPlaylists() {
   if (tab !== 'lists' || plOpen) return;
   list.textContent = '';
   if (r.usb !== 'ready') { noDrive(r); return; }
-  const b = el('button', 'btn', '+ New playlist'); b.type = 'button';
-  b.onclick = async () => { const f = await newPlaylist([]); if (f) openPlaylist(f); };
-  tools.appendChild(b);
-  if (!plFiles.length) { list.appendChild(el('div', 'r-empty', 'No playlists yet. Make one here, or add songs with + on the USB tab.')); return; }
+  navBar({ crumbs: [['Playlists']], count: plFiles.length ? (plFiles.length === 1 ? '1 playlist' : plFiles.length + ' playlists') : '' });
+  tools.appendChild(libraryButton('New playlist', async () => { const f = await newPlaylist([]); if (f) openPlaylist(f); }, 'btn sec', NI.plus));
+  if (!plFiles.length) { list.appendChild(el('div', 'r-empty', 'No playlists yet. Make one here, or add songs from the USB tab.')); return; }
   plFiles.forEach(p => {
     const r = el('div', 'p-row'); r.tabIndex = 0;
     r.append(el('div', 'ic dir', 'LIST'), el('div', 'nm', plName(p.file)), el('small', '', p.count === 1 ? '1 song' : (p.count < 0 ? '?' : p.count) + ' songs'), el('span', 'go', '›'));
@@ -862,13 +1168,11 @@ async function plPlay(order) {
 function drawPlaylist() {
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   const file = plOpen;
-  const back = el('button', 'p-back', '‹ Back'); back.type = 'button'; back.onclick = drawPlaylists;
-  const top = el('button', '', 'Playlists'); top.type = 'button'; top.onclick = drawPlaylists;
-  path.append(back, top, el('span', '', '›'), el('button', 'cur', plName(file)));
-  const mk = (t, cls, fn) => { const b = el('button', cls, t); b.type = 'button'; b.onclick = fn; tools.appendChild(b); return b; };
   const n = plEntries.length;
+  navBar({ back: drawPlaylists, crumbs: [['Playlists', drawPlaylists], [plName(file)]], count: n === 1 ? '1 song' : n + ' songs' });
+  const mk = (t, cls, fn, icon) => { const b = libraryButton(t, fn, cls, icon); tools.appendChild(b); return b; };
   if (n) {
-    mk('Play', 'btn', () => plPlay(plEntries));
+    mk('Play', 'btn', () => plPlay(plEntries), NI.play);
     mk('Shuffle', 'btn sec', () => { const a = plEntries.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } plPlay(a); });
   }
   mk('Rename', 'btn sec', async () => {
@@ -879,15 +1183,13 @@ function drawPlaylist() {
     if (!confirm('Delete the playlist ' + plName(file) + '? The songs stay on the drive.')) return;
     try { await plPost({ cmd: 'delete', file }); setMsg('Deleted ' + plName(file)); drawPlaylists(); } catch (e) { setMsg(String(e.message || e), true); }
   });
-  tools.appendChild(el('span', 'msg', n === 1 ? '1 song' : n + ' songs'));
-  if (!n) { list.appendChild(el('div', 'r-empty', 'Empty. Add songs with + on the USB tab.')); return; }
+  if (!n) { list.appendChild(el('div', 'r-empty', 'Empty. Add songs on the USB tab.')); return; }
   const playing = cur && cur.active ? cur.url : '';
   plEntries.forEach((e, i) => {
     const r = el('div', 'p-row'); r.dataset.i = i;
     const hd = el('span', 'p-hd', '⋮⋮'); hd.title = 'Drag to move';
     const nm = el('div', 'nm', baseName(e.url)); nm.appendChild(el('span', 'sub', e.missing ? 'not on the drive' : folderOf(e.url)));
-    const rm = el('button', 'p-add', '×'); rm.type = 'button'; rm.title = 'Remove from the playlist';
-    rm.onclick = ev => { ev.stopPropagation(); plEntries.splice(i, 1); drawPlaylist(); plSave(); };
+    const rm = iconButton('p-add', NI.remove, 'Remove from the playlist', ev => { ev.stopPropagation(); plEntries.splice(i, 1); drawPlaylist(); plSave(); });
     r.append(hd, el('div', 'ic', String(i + 1)), nm, rm);
     if (e.missing) r.classList.add('off');
     else r.onclick = () => plPlay(plEntries.slice(i));
@@ -928,14 +1230,16 @@ function drawQueue() {
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
   const q = (cur && cur.queue) || [];
   if (!q.length || !(cur && cur.active)) { list.appendChild(el('div', 'r-empty', 'Nothing plays. Pick a song from USB or NAS.')); return; }
-  const sv = el('button', 'btn sec', 'Save as playlist'); sv.type = 'button'; sv.onclick = () => newPlaylist(q.slice());
-  tools.append(sv, el('span', 'msg', q.length === 1 ? '1 song' : q.length + ' songs'));
+  navBar({ crumbs: [['Up next']], count: q.length === 1 ? '1 song' : q.length + ' songs' });
+  tools.appendChild(libraryButton('Save as playlist', () => newPlaylist(q.slice()), 'btn sec', NI.plus));
   const names = cur.queue_meta || [];
   q.forEach((u, k) => {
     const r = el('div', 'p-row'); r.tabIndex = 0;
     /* a song from the NAS tab: the server's names, not its file's */
     const m = names[k] || {};
-    r.append(el('div', 'ic', String(k + 1)), el('div', 'nm', m.title || (u || '').split('/').pop()),
+    const icon = el('div', 'ic', String(k + 1));
+    coverIcon(icon, m.art); // a NAS song's cover in place of its number
+    r.append(icon, el('div', 'nm', m.title || (u || '').split('/').pop()),
       el('small', '', [m.artist, m.album].filter(Boolean).join(' · ') || folderOf(u)));
     if (k === cur.index) r.classList.add('on');
     r.onclick = async () => { try { render(await post({ cmd: 'jump', index: k })); } catch (e) { setMsg(String(e.message || e), true); } };
@@ -948,7 +1252,7 @@ function show(k) {
   path.className = 'p-path';
   if (k !== 'usb' && navAbort) { ++navSeq; navAbort.abort(); }
   tab = k; try { localStorage.setItem('playerTab', k); } catch (e) {}
-  if (k !== 'usb') treePop = false;
+  treePop = false;
   layoutTree();
   [...tabs.children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
   setMsg(cur && cur.state === 'failed' && cur.message ? 'Last file: ' + cur.message : '', true);
@@ -1027,17 +1331,19 @@ function render(d) {
   if (root.classList.contains('r-open') && tab === 'next') drawQueue();
   if (!active) { lastKib = {}; kbps = {}; return; }
   const fmt = d.format || '';
-  /* the cover when there is one, the codec's name otherwise */
-  const artKey = d.cover || ('fmt:' + fmt);
+  /* the cover when there is one (the file's, else the DLNA server's), the
+   * codec's name otherwise */
+  const cover = d.cover || d.art || '';
+  const artKey = cover || ('fmt:' + fmt);
   if (art.dataset.k !== artKey) {
     art.dataset.k = artKey;
     art.textContent = (fmt.split(' ')[0] || '♪').slice(0, 4);
-    if (d.cover) {
-      const im = el('img'); im.alt = '';
+    if (cover) {
+      const im = el('img'); im.alt = ''; if (!d.cover) im.referrerPolicy = 'no-referrer';
       im.onload = () => {
         if (art.dataset.k !== artKey) return;
         art.textContent = '';
-        if (d.cover_original) {
+        if (d.cover && d.cover_original) {
           const full = el('a'); full.href = d.cover_original;
           full.target = '_blank'; full.rel = 'noopener';
           full.title = 'Open original cover'; full.setAttribute('aria-label', full.title);
@@ -1046,7 +1352,7 @@ function render(d) {
           art.appendChild(im);
         }
       };
-      im.src = d.cover;
+      im.src = cover;
     }
   }
   bName.textContent = d.title || baseName(d.url) || 'Starting…';

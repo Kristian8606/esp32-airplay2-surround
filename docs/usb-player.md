@@ -37,7 +37,7 @@ receiver.
   or play your **m3u playlists**. **All songs** shows an artist's folder
   with every song of its album folders at once, album by album.
 - 📝 **Your own playlists:** make them on the page, add a song, a folder or
-  a whole artist with **+**, drag the songs into order, play or shuffle.
+  a whole artist with the add button, drag the songs into order, play or shuffle.
   They are kept on the stick (see **Playlists** below).
 - ⏯️ **All the controls:** seek, pause, next, previous and volume (shared
   with the web radio and kept over a restart), from the page or the
@@ -108,7 +108,7 @@ The **Playlists** tab lists your playlists with their number of songs;
 **+ New playlist** makes one. In a playlist: **Play**, **Shuffle**,
 **Rename** and **Delete** (the songs stay on the stick), tap a song to play
 from it, drag ⋮⋮ to move it, × to take it out. Every change is saved at
-once. To fill one, tap **+** on a song (while something plays **Play
+once. To fill one, tap the add button on a song (while something plays **Play
 next**, which puts it right after the song that plays, and **Add to Up
 next**, which puts it at the end; **Play now** while nothing plays; then
 your playlists and **+ New playlist…**), **Add to playlist** next to
@@ -134,15 +134,24 @@ the NAS and the Streamer to the same IPv4 subnet. In the Streamer's web
 page, open **NAS** under **Now playing** and select the server. Use **Find servers** to
 refresh the list after starting the NAS or changing its settings.
 
-Open a folder or album, select a track to play it, or use **+** to add it
-to the current queue. **Play album** queues the tracks from an album, and
-**Play all** the tracks of a folder (not those of its subfolders). The NAS
-provides the catalog one page at a time, and the Streamer reads the
-selected audio from the HTTP address the server provides. Up next and Now
-playing show the names the server gives, also for files without tags (WAV).
+Open a folder or album and select a track: it plays, followed by the
+tracks after it in that folder, as on the USB drive. The add button at the
+end of a row adds one track to the current queue. **Play album** queues the tracks from an album, and
+**Play all** the tracks of a folder (not those of its subfolders). Albums
+are listed in track order when the server can sort them. The NAS provides
+the catalog in pieces: the next ones load as you scroll down. The line
+above the list shows the way back (the arrow, or any name in the path),
+and the Streamer reads the selected audio
+from the HTTP address the server provides. The lists, Up next and Now
+playing show the names, covers and lengths the server gives, also for
+files without tags or a cover of their own (WAV). The covers load from the
+NAS directly, so the phone or computer must be on the same network.
 
-The tab opens where you left it: the servers the Streamer found last and
-the folder you had open. A NAS whose disks sleep can take several seconds
+As on the USB tab, the folders show as a tree beside the list, every
+server the Streamer found at its top
+(on a phone: the folder button in the bar); a folder's subfolders are
+read when you open it there, up to 200 of them. The tab opens where you
+left it: the servers the Streamer found last and the folder you had open. A NAS whose disks sleep can take several seconds
 to answer the first time.
 
 ## Build

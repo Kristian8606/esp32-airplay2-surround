@@ -50,9 +50,11 @@ esp_err_t strm_player_play(const char *url, int volume_db);
  * (the drive mounted at /usb). */
 
 /* What a DLNA server says about a song: shown where the file has no tags
- * of its own, and in Up next. Empty strings when unknown. */
+ * (or cover) of its own, and in Up next. Empty strings when unknown; art is
+ * the server's http(s) address of the cover, which the page loads itself. */
 typedef struct {
   char title[96], artist[96], album[96];
+  char art[256];
 } strm_player_meta_t;
 
 /* A queue of up to 500 URLs from index start; same-format

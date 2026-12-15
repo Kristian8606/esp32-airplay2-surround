@@ -3543,27 +3543,35 @@ esp_err_t strm_player_seek(double position_s) {
  * server runs one handler at a time. */
 static long s_reply_qgen = -1;
 
+static bool qmeta_empty(const strm_player_meta_t *m) {
+  return !m->title[0] && !m->artist[0] && !m->album[0] && !m->art[0];
+}
+
 /* What the queue says about the track that plays, for the tags its file
- * lacks (a WAV from a DLNA server has none). */
-static void fill_from_qmeta(player_status_t *st) {
-  if (!s_qlock || !s_qmeta || (st->title[0] && st->artist[0] && st->album[0])) return;
+ * lacks (a WAV from a DLNA server has none); art (may be NULL): the
+ * server's cover. */
+static void fill_from_qmeta(player_status_t *st, char *art, size_t art_len) {
+  if (art) art[0] = '\0';
+  if (!s_qlock || !s_qmeta) return;
   xSemaphoreTake(s_qlock, portMAX_DELAY);
   if (st->index >= 0 && st->index < s_queue_n && strcmp(s_queue[st->index], st->url) == 0) {
     const strm_player_meta_t *m = &s_qmeta[st->index];
     if (!st->title[0]) strlcpy(st->title, m->title, sizeof(st->title));
     if (!st->artist[0]) strlcpy(st->artist, m->artist, sizeof(st->artist));
     if (!st->album[0]) strlcpy(st->album, m->album, sizeof(st->album));
+    if (art) strlcpy(art, m->art, art_len);
   }
   xSemaphoreGive(s_qlock);
 }
 
 /* An entry's meta for the page: null when there is none. */
 static cJSON *qmeta_json(const strm_player_meta_t *m) {
-  if (!m->title[0] && !m->artist[0] && !m->album[0]) return cJSON_CreateNull();
+  if (qmeta_empty(m)) return cJSON_CreateNull();
   cJSON *o = cJSON_CreateObject();
   if (o && m->title[0]) cJSON_AddStringToObject(o, "title", m->title);
   if (o && m->artist[0]) cJSON_AddStringToObject(o, "artist", m->artist);
   if (o && m->album[0]) cJSON_AddStringToObject(o, "album", m->album);
+  if (o && m->art[0]) cJSON_AddStringToObject(o, "art", m->art);
   return o;
 }
 
@@ -3572,9 +3580,14 @@ static esp_err_t status_handler(httpd_req_t *req) {
   taskENTER_CRITICAL(&s_mux);
   st = s_st;
   taskEXIT_CRITICAL(&s_mux);
-  if (st.state != P_IDLE) fill_from_qmeta(&st);
+  char *art = heap_caps_malloc(sizeof(((strm_player_meta_t *)0)->art), MALLOC_CAP_SPIRAM);
+  if (art) art[0] = '\0';
+  if (st.state != P_IDLE) fill_from_qmeta(&st, art, sizeof(((strm_player_meta_t *)0)->art));
   cJSON *root = cJSON_CreateObject();
-  if (!root) return httpd_resp_send_500(req);
+  if (!root) {
+    free(art);
+    return httpd_resp_send_500(req);
+  }
   cJSON_AddStringToObject(root, "state", state_name(st.state));
   cJSON_AddBoolToObject(root, "active", strm_player_active());
   cJSON_AddStringToObject(root, "message", st.message);
@@ -3597,7 +3610,11 @@ static esp_err_t status_handler(httpd_req_t *req) {
       snprintf(c, sizeof(c), "/api/player/cover?id=%" PRIu32 "&original=1", st.cover.id);
       cJSON_AddStringToObject(root, "cover_original", c);
     }
+  } else if (art && art[0]) {
+    /* no cover in the file: the DLNA server's, which the page loads itself */
+    cJSON_AddStringToObject(root, "art", art);
   }
+  free(art);
   cJSON_AddNumberToObject(root, "rate", st.rate);
   cJSON_AddNumberToObject(root, "bits", st.bits);
   cJSON_AddNumberToObject(root, "channels", st.channels);
@@ -3660,8 +3677,7 @@ static esp_err_t status_handler(httpd_req_t *req) {
       for (int i = 0; q && i < s_queue_n; ++i) cJSON_AddItemToArray(q, cJSON_CreateString(s_queue[i]));
       /* names from a DLNA server, one for each entry; left out when none has one */
       bool named = false;
-      for (int i = 0; q && i < s_queue_n && !named; ++i)
-        named = s_qmeta[i].title[0] || s_qmeta[i].artist[0] || s_qmeta[i].album[0];
+      for (int i = 0; q && i < s_queue_n && !named; ++i) named = !qmeta_empty(&s_qmeta[i]);
       cJSON *qm = named ? cJSON_AddArrayToObject(root, "queue_meta") : NULL;
       for (int i = 0; qm && i < s_queue_n; ++i) cJSON_AddItemToArray(qm, qmeta_json(&s_qmeta[i]));
       xSemaphoreGive(s_qlock);
@@ -3711,13 +3727,17 @@ static bool meta_from_json(const cJSON *o, strm_player_meta_t *m) {
   if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "title")))) strlcpy(m->title, v, sizeof(m->title));
   if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "artist")))) strlcpy(m->artist, v, sizeof(m->artist));
   if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "album")))) strlcpy(m->album, v, sizeof(m->album));
+  /* the cover: only a whole http(s) address (the page puts it in an <img>) */
+  if ((v = cJSON_GetStringValue(cJSON_GetObjectItem(o, "art"))) && strlen(v) < sizeof(m->art) &&
+      (strncmp(v, "http://", 7) == 0 || strncmp(v, "https://", 8) == 0))
+    strlcpy(m->art, v, sizeof(m->art));
   return true;
 }
 
 static esp_err_t control_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
   /* a full queue, each URL with its names */
-  enum { BODY_MAX = PL_QUEUE_MAX * (PL_URL_MAX + 3 * 96 + 64) + 512 };
+  enum { BODY_MAX = PL_QUEUE_MAX * (PL_URL_MAX + sizeof(strm_player_meta_t) + 96) + 512 };
   if (req->content_len > BODY_MAX) return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Too long");
   char *body = heap_caps_malloc((size_t)req->content_len + 1U, MALLOC_CAP_SPIRAM);
   if (!body) return httpd_resp_send_500(req);

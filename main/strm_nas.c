@@ -29,7 +29,9 @@
 #define NAS_URL_SIZE 512
 #define NAS_OBJECT_SIZE 512
 #define NAS_PAGE_SIZE 24
-#define NAS_XML_LIMIT (128 * 1024)
+/* Longer pages when the page reads a whole folder to play it. */
+#define NAS_PAGE_MAX 50
+#define NAS_XML_LIMIT (256 * 1024)
 /* A NAS whose disks sleep takes 5-15 s to answer its first request. */
 #define NAS_TIMEOUT_MS 12000
 #define NAS_SCAN_US INT64_C(1800000)
@@ -258,6 +260,35 @@ static esp_err_t send_servers(httpd_req_t *req) {
   return ESP_OK;
 }
 
+/* A SOAP fault's UPnP errorCode (7.3 of the ContentDirectory spec): the
+ * page reads it from X-UPnP-Error (709: the server cannot sort), and the
+ * text says what to do. */
+static void upnp_error(esp_http_client_handle_t client, httpd_req_t *req, char code[8],
+                       char *text, size_t text_len, const char **error) {
+  enum { FAULT_MAX = 2048 }; /* a fault is short; the worker's stack is not large */
+  char *body = heap_caps_malloc(FAULT_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!body) return;
+  int used = 0;
+  for (int n; used < FAULT_MAX - 1 &&
+              (n = esp_http_client_read(client, body + used, FAULT_MAX - 1 - used)) > 0;)
+    used += n;
+  body[used] = '\0';
+  const char *at = strstr(body, "errorCode>");
+  const long value = at ? strtol(at + 10, NULL, 10) : 0;
+  free(body);
+  if (value < 400 || value > 999) return;
+  snprintf(code, 8, "%ld", value);
+  httpd_resp_set_hdr(req, "X-UPnP-Error", code);
+  if (value == 701) {
+    *error = "This folder is no longer on the NAS (it indexed its music again). Open the server again.";
+  } else if (value == 709) {
+    *error = "The NAS cannot sort this folder.";
+  } else {
+    snprintf(text, text_len, "The NAS rejected the DLNA request (UPnP error %ld).", value);
+    *error = text;
+  }
+}
+
 /* Device and Browse replies are XML, served as plain text to the authenticated
  * application. Keep the document out of internal RAM and cap each transfer. */
 static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
@@ -275,6 +306,7 @@ static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
   const int body_len = soap ? (int)strlen(soap) : 0;
   char *xml = NULL;
   int used = 0;
+  char upnp_code[8], upnp_text[160];
   const char *status = "502 Bad Gateway";
   const char *error = "The NAS did not answer the DLNA request.";
   if (esp_http_client_open(client, body_len) != ESP_OK) goto done;
@@ -286,6 +318,7 @@ static esp_err_t fetch_xml(httpd_req_t *req, const char *url, const char *soap,
   const int64_t length = esp_http_client_fetch_headers(client);
   if (esp_http_client_get_status_code(client) != 200) {
     error = "The NAS rejected the DLNA request.";
+    if (soap) upnp_error(client, req, upnp_code, upnp_text, sizeof(upnp_text), &error);
     goto done;
   }
   if (length > NAS_XML_LIMIT) {
@@ -353,6 +386,12 @@ static esp_err_t browse(httpd_req_t *req, const nas_server_t *server, const cJSO
   const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(body, "object"));
   const cJSON *version = cJSON_GetObjectItemCaseSensitive(body, "version");
   const cJSON *start = cJSON_GetObjectItemCaseSensitive(body, "start");
+  /* optional: how many (to NAS_PAGE_MAX), and "track" for an album's order */
+  const cJSON *count = cJSON_GetObjectItemCaseSensitive(body, "count");
+  const char *sort = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(body, "sort"));
+  const int wanted = cJSON_IsNumber(count) && count->valueint >= 1 && count->valueint <= NAS_PAGE_MAX
+      ? count->valueint : NAS_PAGE_SIZE;
+  const char *criteria = sort && strcmp(sort, "track") == 0 ? "+upnp:originalTrackNumber" : "";
   char escaped[NAS_OBJECT_SIZE * 6];
   if (!path || !safe_path(path) || !escape_object(id, escaped) ||
       !cJSON_IsNumber(version) || version->valueint < 1 || version->valueint > 99 ||
@@ -364,7 +403,7 @@ static esp_err_t browse(httpd_req_t *req, const nas_server_t *server, const cJSO
   if (snprintf(url, sizeof(url), "%.*s%s", origin_len, server->location, path) >= (int)sizeof(url))
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "DLNA control path is too long.");
   char action[80];
-  const size_t soap_size = sizeof(escaped) + 600;
+  const size_t soap_size = sizeof(escaped) + 1024; /* the envelope, filter and sort */
   char *soap = heap_caps_malloc(soap_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (!soap) return nas_no_memory(req);
   snprintf(action, sizeof(action), "\"%s%d#Browse\"", directory_type, version->valueint);
@@ -374,11 +413,11 @@ static esp_err_t browse(httpd_req_t *req, const nas_server_t *server, const cJSO
            "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
            "<u:Browse xmlns:u=\"%s%d\"><ObjectID>%s</ObjectID>"
            "<BrowseFlag>BrowseDirectChildren</BrowseFlag>"
-           "<Filter>dc:title,dc:creator,upnp:class,upnp:artist,upnp:album,res,"
-           "res@protocolInfo</Filter>"
+           "<Filter>dc:title,dc:creator,upnp:class,upnp:artist,upnp:album,upnp:albumArtURI,"
+           "upnp:originalTrackNumber,res,res@protocolInfo,res@duration</Filter>"
            "<StartingIndex>%d</StartingIndex><RequestedCount>%d</RequestedCount>"
-           "<SortCriteria></SortCriteria></u:Browse></s:Body></s:Envelope>",
-           directory_type, version->valueint, escaped, start->valueint, NAS_PAGE_SIZE);
+           "<SortCriteria>%s</SortCriteria></u:Browse></s:Body></s:Envelope>",
+           directory_type, version->valueint, escaped, start->valueint, wanted, criteria);
   const esp_err_t err = fetch_xml(req, url, soap, action);
   free(soap);
   return err;
