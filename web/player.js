@@ -505,20 +505,18 @@ function drawTools(more) {
   if (sub && deepMode) {
     const c = deep ? deep.songs || 0 : null;
     if (c !== 0) {
-      const b = libraryButton(c ? 'Play all (' + c + (deep.more ? '+' : '') + ')' : 'Play all', async () => playUrls(await deepAll(), 0), 'btn', NI.play);
-      const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
-      a.onclick = async () => { const u = await deepAll(); if (u.length) addMenu(tools, u, 'all:' + dir, false); };
+      const b = libraryButton('Play all', async () => playUrls(await deepAll(), 0), 'btn', NI.play);
+      const a = libraryButton('Add to playlist', async () => { const u = await deepAll(); if (u.length) addMenu(tools, u, 'all:' + dir, false); });
       tools.append(b, a);
     }
     if (deep && deep.more) tools.appendChild(el('span', 'msg', 'The first ' + QMAX + ' songs.'));
   } else {
     if (n) {
-      const b = libraryButton('Play folder (' + n + ')', () => playFrom(0), 'btn', NI.play);
-      const a = el('button', 'btn sec', 'Add to playlist'); a.type = 'button';
-      a.onclick = () => addMenu(tools, playable().map(e => 'usb:' + join(dir, e.name)), n + ' songs', false);
+      const b = libraryButton('Play all', () => playFrom(0), 'btn', NI.play);
+      const a = libraryButton('Add to playlist', () => addMenu(tools, playable().map(e => 'usb:' + join(dir, e.name)), n + ' songs', false));
       tools.append(b, a);
     }
-    if (sub) { const b = el('button', 'btn sec', 'Play all with subfolders'); b.type = 'button'; b.onclick = async () => playUrls(await deepAll(), 0); tools.appendChild(b); }
+    if (sub) tools.appendChild(libraryButton('Play with subfolders', async () => playUrls(await deepAll(), 0)));
     if (more) tools.appendChild(el('span', 'msg', 'The first 400 shown.'));
   }
 }
@@ -615,11 +613,13 @@ async function playList(name) {
   catch (e) { setMsg('The playlist does not play: ' + String(e.message || e), true); }
   poll(500);
 }
-async function addOne(url) {
-  const name = baseName(url);
+/* A song's name for a message: the DLNA server's (meta), else its file's. */
+const songName = (url, meta) => (meta && meta.title) || baseName(url);
+async function addOne(url, meta) {
+  const name = songName(url, meta);
   try {
-    if (cur && cur.active) { render(await post({ cmd: 'add', url })); setMsg('Added to Up next: ' + name); }
-    else { render(await post({ cmd: 'play', url })); close(); }
+    if (cur && cur.active) { render(await post({ cmd: 'add', url, meta })); setMsg('Added to Up next: ' + name); }
+    else { render(await post(meta ? { cmd: 'play', urls: [url], meta: [meta] } : { cmd: 'play', url })); close(); }
   } catch (e) { setMsg(String(e.message || e), true); }
 }
 
@@ -633,7 +633,7 @@ let nasServers = null, nasServer = null, nasTrail = [], nasPage = null, nasMore 
  * false failed, else the keys of its subfolders (.more: the list has
  * more). */
 let ntNodes = {}, ntKids = {}, ntOpen = new Set();
-let nasBusy = '', nasError = '', nasNotice = '';
+let nasBusy = '', nasError = '';
 const xmlChild = (node, name) => Array.from(node?.children || []).find(n => n.localName === name);
 const xmlText = (node, name) => xmlChild(node, name)?.textContent.trim() || '';
 function parseNasXml(text) {
@@ -679,7 +679,7 @@ async function describeNas(server) {
 }
 async function runNas(message, fn) {
   if (nasBusy) return;
-  nasBusy = message; nasError = ''; nasNotice = ''; drawNas();
+  nasBusy = message; nasError = ''; drawNas();
   try { await fn(); } catch (e) { nasError = String(e.message || e); }
   finally { nasBusy = ''; drawNas(); }
 }
@@ -1012,7 +1012,7 @@ function libraryButton(label, fn, cls = 'btn sec', icon) {
 function drawNas() {
   if (tab !== 'nas') return;
   path.textContent = ''; tools.textContent = ''; list.textContent = '';
-  setMsg(nasBusy || nasError || nasNotice, !!nasError);
+  setMsg(nasBusy || nasError, !!nasError);
   const folder = nasServer && nasTrail.at(-1);
   const toServers = () => { nasServer = null; nasError = ''; treePop = false; saveNasLast(null); drawNas(); };
   /* NAS servers › server › folder › …: any of them goes back there */
@@ -1046,7 +1046,7 @@ function drawNas() {
   }
   /* a folder's songs (all its pages), not those of its subfolders */
   if (folder.album || nasPage.entries.some(e => !e.dir))
-    tools.appendChild(libraryButton(folder.album ? 'Play album' : 'Play all', () => nasPlayAlbum(folder), 'btn', NI.play));
+    tools.appendChild(libraryButton('Play all', () => nasPlayAlbum(folder), 'btn', NI.play));
   for (const entry of nasPage.entries) {
     const r = el('div', 'p-row'); r.tabIndex = 0;
     const icon = el('div', entry.dir ? 'ic dir' : 'ic', entry.format || '');
@@ -1059,14 +1059,8 @@ function drawNas() {
       r.appendChild(el('span', 'go', '›'));
       r.onclick = () => openNas(nasServer, [...nasTrail, entry]);
     } else {
-      const add = iconButton('p-add', NI.add, 'Add ' + entry.name + ' to Up next', ev => {
-        ev.stopPropagation();
-        runNas('Adding ' + entry.name + '…', async () => {
-          if (cur && cur.active) {
-            render(await post({ cmd: 'add', url: entry.url, meta: entry.meta }));
-            nasNotice = 'Added to Up next: ' + entry.name;
-          } else await startNas([entry]);
-        });
+      const add = iconButton('p-add', NI.add, 'Play next or add to Up next', ev => {
+        ev.stopPropagation(); addMenu(r, [entry.url], entry.url, true, { meta: [entry.meta], playlists: false });
       });
       r.appendChild(add);
       r.onclick = () => nasPlayFrom(entry);
@@ -1102,19 +1096,23 @@ async function newPlaylist(urls) {
   try { await plPost({ cmd: 'create', file, urls: urls || [] }); await plLoad(); setMsg('Playlist ' + plName(file) + (urls && urls.length ? ': ' + urls.length + ' added' : ' made')); return file; }
   catch (e) { setMsg(String(e.message || e), true); return null; }
 }
-/* The menu of a + : Up next, a playlist, or a new one. after: the row it
- * opens under (or the tools row); one song plays at once when nothing plays. */
-async function addMenu(after, urls, what, one) {
+/* The add menu, the same on every tab: Play next and Up next (Play now
+ * while nothing plays), then the playlists. after: the row it opens under
+ * (or the tools row). opt.meta: the songs' names (NAS); opt.playlists
+ * false: no playlists (a NAS song: the stick's lists keep no names yet). */
+async function addMenu(after, urls, what, one, opt = {}) {
+  const meta = opt.meta && opt.meta[0];
   if (menuEl) { const was = menuEl.dataset.for === what; menuEl.remove(); menuEl = null; if (was) return; }
   const m = el('div', 'p-menu'); m.dataset.for = what; m.onclick = ev => ev.stopPropagation();
   const item = (t, fn, cls) => { const b = el('button', cls || '', t); b.type = 'button'; b.onclick = async () => { m.remove(); menuEl = null; await fn(); }; m.appendChild(b); };
   if (one && cur && cur.active) {
-    item('Play next', async () => { try { render(await post({ cmd: 'add_next', url: urls[0] })); setMsg('Plays next: ' + baseName(urls[0])); } catch (e) { setMsg(String(e.message || e), true); } });
-    item('Add to Up next', () => addOne(urls[0]));
-  } else if (one) item('Play now', () => addOne(urls[0]));
-  m.appendChild(el('div', 'lbl', 'Add to playlist'));
+    item('Play next', async () => { try { render(await post({ cmd: 'add_next', url: urls[0], meta })); setMsg('Plays next: ' + songName(urls[0], meta)); } catch (e) { setMsg(String(e.message || e), true); } });
+    item('Add to Up next', () => addOne(urls[0], meta));
+  } else if (one) item('Play now', () => addOne(urls[0], meta));
   menuEl = m;
   if (after.classList.contains('p-tools')) after.appendChild(m); else after.after(m);
+  if (opt.playlists === false) return;
+  m.appendChild(el('div', 'lbl', 'Add to playlist'));
   try { if (!plFiles) await plLoad(); } catch (e) {}
   (plFiles || []).forEach(p => item(plName(p.file), async () => {
     try { await plPost({ cmd: 'add', file: p.file, urls }); p.count += urls.length; setMsg((urls.length > 1 ? urls.length + ' songs' : baseName(urls[0])) + ' added to ' + plName(p.file)); }
@@ -1172,7 +1170,7 @@ function drawPlaylist() {
   navBar({ back: drawPlaylists, crumbs: [['Playlists', drawPlaylists], [plName(file)]], count: n === 1 ? '1 song' : n + ' songs' });
   const mk = (t, cls, fn, icon) => { const b = libraryButton(t, fn, cls, icon); tools.appendChild(b); return b; };
   if (n) {
-    mk('Play', 'btn', () => plPlay(plEntries), NI.play);
+    mk('Play all', 'btn', () => plPlay(plEntries), NI.play);
     mk('Shuffle', 'btn sec', () => { const a = plEntries.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } plPlay(a); });
   }
   mk('Rename', 'btn sec', async () => {

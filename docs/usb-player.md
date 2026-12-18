@@ -97,23 +97,22 @@ folder and of its subfolders, down to 4 levels, album folder by album
 folder, each with its cover: `cover.jpg`, `folder.jpg` or `front.jpg` in the
 folder, or else the picture in its first FLAC or MP3 file. Tap a song and everything from it on plays; **Play all** plays all
 of them, **Add to playlist** adds all of them. In the Folders view, **Play
-folder** plays the songs of that folder alone and **Play all with
-subfolders** the songs under it. One view and the queue take up to 500
+all** plays the songs of that folder alone and **Play with subfolders**
+the songs under it. One view and the queue take up to 500
 songs. The Streamer reads the folders when you open them; there is no
 library index to build.
 
 **Playlists**
 
 The **Playlists** tab lists your playlists with their number of songs;
-**+ New playlist** makes one. In a playlist: **Play**, **Shuffle**,
+**New playlist** makes one. In a playlist: **Play all**, **Shuffle**,
 **Rename** and **Delete** (the songs stay on the stick), tap a song to play
 from it, drag ⋮⋮ to move it, × to take it out. Every change is saved at
 once. To fill one, tap the add button on a song (while something plays **Play
 next**, which puts it right after the song that plays, and **Add to Up
 next**, which puts it at the end; **Play now** while nothing plays; then
 your playlists and **+ New playlist…**), **Add to playlist** next to
-**Play folder** or **Play all**, or **Save as playlist** on the **Up next**
-tab.
+**Play all**, or **Save as playlist** on the **Up next** tab.
 
 They are `.m3u8` files in the folder `Playlists` on the stick, one song a
 line, as its path from the stick's root (`/Bonnie Tyler/1983/Total Eclipse
@@ -136,8 +135,10 @@ refresh the list after starting the NAS or changing its settings.
 
 Open a folder or album and select a track: it plays, followed by the
 tracks after it in that folder, as on the USB drive. The add button at the
-end of a row adds one track to the current queue. **Play album** queues the tracks from an album, and
-**Play all** the tracks of a folder (not those of its subfolders). Albums
+end of a row opens the same menu as on the USB tab: **Play next**, **Add to
+Up next** (**Play now** while nothing plays); the playlists on the stick
+do not take NAS songs yet. **Play all** queues the tracks of an album or
+a folder (not those of its subfolders). Albums
 are listed in track order when the server can sort them. The NAS provides
 the catalog in pieces: the next ones load as you scroll down. The line
 above the list shows the way back (the arrow, or any name in the path),
