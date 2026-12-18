@@ -443,36 +443,43 @@ floor's comes 1.5 to 2 ms later at a seat).
    with 0.01 ms steps. The tweeter is flipped if it plays the other way up.
    When timing is within a sixteenth of a period and polarity is correct,
    there is nothing to change.
-4. It is **checked**, and nothing is proposed (*Unclear*) when:
-   - with the room's noise added again, as it was before the sound arrived,
-     the answer moves to another polarity or by more than an eighth of a
-     period;
-   - too little of the band around the crossover adds up at that delay:
-     reflections, more often with a crossover under 2 kHz;
-   - lined up, the drivers would sum clearly worse than the best delay or
-     polarity can;
-   - in the sweep of both together the timing, polarity or driver balance
-     differs too much from the separate sweeps: the balance may differ by
-     up to 3 dB in the same run. How far the sum is from the expected one
-     is shown, not judged: when the drivers start out of phase the sum at
-     the crossover is small, and a few microseconds between the sweeps
-     move it by a dB or two.
+4. **When the timing is not clear**, because too little of the band around
+   the crossover adds up (a real driver's own phase, reflections), or lined
+   up the drivers would sum clearly worse than the best delay or polarity
+   can, **the sum decides**: the delay and polarity that make the two add
+   up best around the crossover. Of those that add up nearly as well (within
+   0.3 dB, such as half a period later with the other polarity), it takes the
+   smallest change, since a speaker's drivers sit a few centimetres apart.
+   When that gains under 1 dB, there is nothing to change.
+5. It is **checked**: with the room's noise added again, as it was before
+   the sound arrived, the answer must not move to another polarity or by
+   more than an eighth of a period. Otherwise it is *Unclear* and nothing is
+   proposed.
 
-It shows the sum now and with the proposal around the crossover, on a
-graph of its own, how much the sum loses there and the new delay and
-polarity of each output. Nothing changes until **Apply & Save**, which sets
+The sweep of both together in the same run is shown with the dip it has
+around the crossover. It is not judged: on a real speaker it does not
+always add up to the two separate sweeps.
+
+The result says it in four lines: the **problem** (the dip around the
+crossover, as measured with both playing), its **cause** (the woofer's
+sound arriving later or earlier, as if it sat that many centimetres
+further back, and/or the tweeter playing the other way round), the
+**correction** (which output gets how much delay, whether the tweeter is
+inverted) and the **result** (the dip that is left). A table shows each
+output's delay and polarity now and after; a graph shows the sum now and
+after the correction. The numbers behind it are under *Details*. Nothing changes until **Apply & Save**, which sets
 only the delays and the polarity. Changes to the crossover, EQ, routing or
 polarity since the measurement require a new sweep. When the best polarity is not the usual
 one for the slope (LR2 inverted, LR4 and LR8 not), a driver is probably
 wired the other way round. Its sweeps do not go on the card, and nothing
 else on the card (a check, an EQ measurement) changes the alignment.
 
-**Measure both together** afterwards says whether the saved setting holds.
-It checks each driver's polarity, relative arrival within an eighth of a
-period, and relative level within 6 dB of the expected balance. The sum
-deviation around the crossover is shown separately because moving the
-microphone alters the measured response at the seat. The comparison
-compensates for a common level change, which is shown from 0.5 dB up.
+**Measure both together** afterwards says whether the saved setting holds,
+by the dip around the crossover: how much the sum loses there against both
+drivers in phase, smoothed over 1/12 octave. It holds at 3 dB or less (or
+2 dB over what the proposal itself leaves). A common level change, from a
+louder run or a microphone a little nearer, is taken out and shown from
+0.5 dB up.
 
 Put the microphone at the seat, at ear height, and do not move it during
 the sweeps. Each driver's level is judged in its own band (the tweeter

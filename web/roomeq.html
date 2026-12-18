@@ -98,6 +98,14 @@ table.ftab input{width:16px;height:16px;accent-color:#8b7bff}
 .quiet b{color:var(--text)}
 .quiet.down{border-color:rgba(245,165,36,.55)}
 .quiet.down b{color:#f7c46c}
+.quiet.ok{border-color:rgba(126,226,160,.5)}
+.quiet.ok b{color:#7ee2a0}
+.alsum{margin-top:12px;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px;line-height:1.5}
+.alsum dt{color:var(--muted)}
+.alsum dd{margin:0}
+table.ftab.atab{max-width:420px}
+table.ftab.atab th,table.ftab.atab td{text-align:left}
+table.ftab.atab td.chg{color:#7ee2a0}
 .out h3{font-size:14px;font-weight:600}
 .out h3 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -307,7 +315,7 @@ table.ltab .ltest{margin-top:6px}
 <p class='help more' hidden>For this speaker only, from its measurements shown on its graph with its EQ off (several positions are averaged). Below about 500 Hz it works on what you hear in the room and cuts its peaks precisely. As in REW, everything above the target line is cut down to it; below it, a dip no deeper than <b>Raise dips by at most … each</b> (REW's individual max boost) is raised to the line, and a deeper one is left as it is, as a deep dip from a reflection does not fill in with more power (each dip on its own: two side by side are two where the curve rises at least the flatness target between them). All filters together raise no frequency by more than <b>… in all</b> (REW's overall max boost): with a high limit each (say +12 dB) and a low one in all (say +3 dB), dips up to 12 dB deep are raised, but by 3 dB at most. 0 dB each: cuts only. A narrow dip is never raised, and neither are the two ends where the speaker itself rolls off (below its lowest note, above its crossover): the line reaches over them, the correction works from where the curve first meets the line to where it last does. How narrow a filter may be is set as in REW: <b>Allow narrow filters below 200 Hz</b> allows Q up to 10 there, for a room's resonances (with averaged positions); above 200 Hz Q is 5 at most, or, with <b>Vary max Q above 200 Hz</b>, from 10 at 200 Hz down to 3 at 10 kHz and above. Without narrow filters, Q is 5 at most everywhere. A boost is never narrower than Q 3. <b>Allow low shelf</b> and <b>Allow high shelf</b> (off by default) add a shelf at that end of the range, as REW does, only where the curve stays above or below the line for at least half an octave there; the number beside each is the largest shelf gain either way (a boost still within the max boost limits). <b>Match range</b> is where filters may go at all (REW's match range); inside it, the curve's own crossings of the line still decide where correction starts and ends. It may use all 24 bands of an output (but for its own high- and low-pass bands, which it keeps; a bi-amp crossover is apart from them). Above the filters it says how much quieter (or louder) the speaker plays than before the correction, measured as <b>Calibrate</b> measures level. <b>Flatness target</b> is how close it goes: it stops once nothing is further than that from the line, and drops a filter of less than half of it; a wider one (up to &plusmn;6 dB) gives fewer, broader filters that depend less on where the microphone was. As REW, it works on the room's response (the 500 ms window) at all frequencies, smoothed with REW's Var smoothing; <b>Direct sound above 500 Hz</b> uses the speaker's own sound there instead (the frequency-dependent window). The <b>target type</b> is REW's: Full range (an LF cutoff and slope, 0 for flat), Bass limited (the bass management high-pass, 80 Hz) or Subwoofer, with REW's room curve (HF fall, LF rise) on top. Drag the dashed target line up or down on the graph to set its level. A ticked <b>Lock</b> keeps that filter as it is when you calculate again; the others fit around it. It corrects only from where the curve first reaches the target line up to where it last does (as REW does), so a speaker's own roll-off is never boosted, and never above the microphone's range. <b>Target level</b> is where the target line sits at 1 kHz, on the graph's scale (dB re the level played): by default (<b>Auto</b>) the speaker's typical level between 200 Hz and 2 kHz (its woofer's with bi-amp; the subwoofer's from 35 Hz), the median of its curve, so its peaks do not lift the line; a line under it cuts the flat part too, not only the peaks; type another one to move the line, as in REW, and everything above it is cut, below it raised within the max boost limits. It is kept with the speaker's card; <b>Auto</b> goes back to the default. The graph shows the target and the expected curve on the measurement's scale; the level of each output below includes the cut that keeps headroom for the boosts. A subwoofer is corrected up to 300 Hz at most, through the Streamer's crossover. With <b>bi-amp</b> each driver gets its own filters, and the tweeter's level is matched to the woofer's, raised by at most <b>Overall max boost</b> (filters and level together). <b>Apply</b> sends the result to the speaker now, <b>Apply &amp; Save</b> also keeps it after a restart. On the speaker it replaces the EQ bands and levels of its outputs and keeps their high- and low-pass bands; its outputs, crossover, polarity and delay stay as they are. After <b>Apply &amp; Save</b>, <b>Measure with EQ</b> is its check: the speaker is measured again with its new EQ (keep the microphone where it was), and the graph draws that curve over the one before, without calculating anything again; a bi-amp speaker is measured driver by driver and then with both together, drawn green against the target they should add up to, which shows a dip or a peak at the crossover; <b>Calculate</b> and the apply buttons rest until a setting or a measurement changes. Afterwards run <b>Calibrate</b> in Levels and delays, at the top, as the correction changes the speaker's level.</p>
  </div>
 </div>
-<template id='al-help'>For a bi-amp speaker: the delay and polarity of its outputs that line woofer and tweeter up, so they add up in phase around the crossover. It sweeps the tweeter, the woofer and both together as the speaker plays now (its EQ, crossover, polarity and delay on), one 5.5 s sweep each from 20 Hz to 20 kHz, whatever the measurement settings above (they are for the EQ), and looks at their direct sound only, before the room's reflections. Each driver's own band says when its sound arrives and which way up it plays; their phase at the crossover gives the exact delay between them. The proposal delays the earlier driver by that much (0 to 2 ms, in 0.01 ms steps) and sets the polarity. Within a sixteenth of a period it is already lined up: nothing to change. It is checked: with the room's noise added again the answer must stay the same, and in the sweep of both together each driver must play as it did on its own. If not, the measurement is unclear and nothing is proposed. Put the microphone at the seat, at ear height, and do not move it during the sweeps. Nothing changes until <b>Apply &amp; Save</b>. <b>Measure both together</b> afterwards says whether the saved setting holds, by when each driver's sound arrives: a louder run or a microphone a few centimetres off does not matter.</template>
+<template id='al-help'>For a bi-amp speaker: the delay and polarity of its outputs that line woofer and tweeter up, so they add up in phase around the crossover. It sweeps the tweeter, the woofer and both together as the speaker plays now (its EQ, crossover, polarity and delay on), one 5.5 s sweep each from 20 Hz to 20 kHz, whatever the measurement settings above (they are for the EQ), and looks at their direct sound only, before the room's reflections. Each driver's own band says when its sound arrives and which way up it plays; their phase at the crossover gives the exact delay between them. When that is not clear, the sum decides: the delay and polarity that make the two add up best around the crossover, and of those that add up nearly as well, the smallest change. The proposal delays the earlier driver (0 to 2 ms, in 0.01 ms steps) and sets the polarity. Within a sixteenth of a period the delay stays as it is. It is checked: with the room's noise added again the answer must stay the same; if not, the measurement is unclear and nothing is proposed. The sweep of both together is shown with the dip it has around the crossover. Put the microphone at the seat, at ear height, and do not move it during the sweeps. Nothing changes until <b>Apply &amp; Save</b>. <b>Measure both together</b> afterwards says whether the dip around the crossover is gone: the sum against both drivers in phase, its overall level taken out, so a louder run or a microphone a few centimetres off does not matter.</template>
 </div><script>
 const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Surround Left',5:'Surround Right',6:'Top Left',7:'Top Right'};
 const COLORS=['#8b7bff','#ff3d7f','#3bc9ff','#f5a524','#7ee2a0','#ff8a80','#c4b2ff','#7fe0e0','#ffbd85','#9dbaff'];
@@ -1135,15 +1143,18 @@ $id('clear').onclick=()=>{
  * it plays, from its own band, then their phase around the crossover: the
  * woofer's sound that much later than the tweeter's. The proposal lines them
  * up: the earlier driver delayed (0..2 ms), the tweeter flipped when it
- * plays the other way up. Not the best sum on its own: around the crossover
- * half a period later and the other way up sums nearly as well, and which
- * one wins moves with the microphone, the room and the noise. Checked: lined
- * up they must sum about as well as the best delay or polarity can, and in
- * the two measured together each must play when and as it did on its own
- * (alHeard); otherwise the measurement is unclear and nothing is proposed.
- * Measure both together, later, is told the same way: by when each driver's
- * sound arrives, not by how loud the sum is. */
-const AL_MAX=0.002,AL_STEP=0.00001,AL_CYCLES=3,AL_CLEAR=0.7,AL_NOISE=1.5,AL_PART=0.5,AL_BALANCE=3,AL_LATER_BALANCE=6,AL_DEV=1.5,AL_SWEEP={length_ms:5461,lo_hz:20,hi_hz:20000,repeats:1};
+ * plays the other way up. Lined up they must sum about as well as the best
+ * delay or polarity can. When the timing is not clear (a real speaker's own
+ * phase, the room), or lined up they do not sum as well, the sum decides
+ * (alSumPick): the delay and polarity that lose least around the crossover,
+ * the smallest change among those that sum nearly as well (half a period
+ * later and the other way up does, around a steep crossover). Either way the
+ * room's noise added again must not move the answer; if it does, the
+ * measurement is unclear and nothing is proposed. The sweep of both
+ * together is shown, not judged: on a real speaker it does not always add
+ * up to the two on their own. Measure both together, later, is judged by
+ * the dip around the crossover (alDip): the sum against both in phase. */
+const AL_MAX=0.002,AL_STEP=0.00001,AL_CYCLES=3,AL_CLEAR=0.7,AL_NOISE=1.5,AL_PART=0.5,AL_BALANCE=3,AL_TIE=0.3,AL_HOLD=3,AL_SWEEP={length_ms:5461,lo_hz:20,hi_hz:20000,repeats:1};
 function burstIR(s,x,b,R,P,eps){
  const rate=s.rate,M=R[0].length,pre=Math.round(0.05*rate),i0=Math.round(b.start),s0=i0-pre,frac=b.start-i0;
  const re=new Float64Array(M),im=new Float64Array(M),n=Math.min(Math.ceil(s.period_s*rate)+pre,M);
@@ -1279,27 +1290,58 @@ function alBest(A,rel0){
  for(const pol of [1,-1])for(let i=Math.floor(lo/AL_STEP);i<=Math.ceil(hi/AL_STEP);i++){const d=Math.max(lo,Math.min(hi,i*AL_STEP)),L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
   if(!best||L.mean<best.mean)best={d,pol,mean:L.mean,worst:L.worst};}
  return best||{d:0,pol:1,mean:0,worst:0};}
+/* The delay and polarity by the sum alone (s of the tweeter later, as
+ * alBest): for each polarity the local least mean losses over the 0..2 ms
+ * the outputs can give; of those within AL_TIE dB of the least on average
+ * (the worst is one frequency, which noise moves), the smallest change of
+ * delay (a speaker's drivers sit a few centimetres apart). sure: with the
+ * room's noise added again (as alArrival: each window before the sound,
+ * four ways, AL_NOISE) the answer stays within 1/8 of a period in the same
+ * polarity, or moves to one that sums as well without that noise (the same
+ * tie): either is right for the sum. */
+function alSumPick(A,rel0){
+ const lo=-AL_MAX-rel0,hi=AL_MAX-rel0,i0=Math.ceil(lo/AL_STEP-1e-9),i1=Math.floor(hi/AL_STEP+1e-9);
+ const pick=(T,W)=>{const B={...A,T,W},c=[];
+  for(const pol of [1,-1]){const L=[];
+   for(let i=i0;i<=i1;i++){const d=i*AL_STEP,l=alLoss(B,alSum(B,Math.max(d,0),Math.max(-d,0),pol));L.push({d,pol,mean:l.mean,worst:l.worst});}
+   L.forEach((x,j)=>{if((!j||x.mean<=L[j-1].mean)&&(j===L.length-1||x.mean<=L[j+1].mean))c.push(x);});}
+  const m=Math.min(...c.map(x=>x.mean));
+  return c.filter(x=>x.mean<=m+AL_TIE).sort((a,b)=>Math.abs(a.d)-Math.abs(b.d))[0];};
+ const r=pick(A.T,A.W),plus=(H,N,c,s)=>[H[0].map((v,k)=>v+c*N[0][k]-s*N[1][k]),H[1].map((v,k)=>v+c*N[1][k]+s*N[0][k])];
+ let sure=true;
+ for(const [NT,NW] of A.noise)for(const [c,s] of [[1,0],[0,1],[-1,0],[0,-1]]){if(!sure)break;
+  const x=pick(plus(A.T,NT,c*AL_NOISE,s*AL_NOISE),plus(A.W,NW,c*AL_NOISE,s*AL_NOISE));
+  const l=x.pol===r.pol&&Math.abs(x.d-r.d)<=1/(8*A.fx)?r:alLoss(A,alSum(A,Math.max(x.d,0),Math.max(-x.d,0),x.pol));
+  if(l.mean>r.mean+AL_TIE)sure=false;}
+ return {...r,sure};}
 /* The proposal: the drivers lined up as alArrival finds them, within the
- * 0..2 ms of each output (limit: how much is left over, s). Already within
- * 1/16 of a period (22 degrees, under 0.2 dB in the sum) and in the same
- * polarity: nothing to change. unclear, and nothing proposed:
- * - 'noise': the room's noise moves the timing to another polarity or
- *   cycle (alArrival's sure): which one is a guess.
- * - 'timing': under AL_CLEAR of the band adds up (the room scatters it; a
- *   real speaker reads 0.9 and more).
- * - 'sum': lined up, the sum loses clearly more than the best delay or
- *   polarity would (best, alBest): the measurement does not hold together. */
+ * 0..2 ms of each output (limit: how much is left over, s). When their
+ * timing is not clear (alArrival unsure, or under AL_CLEAR of the band adds
+ * up), or lined up they sum clearly worse than the best delay or polarity
+ * (best, alBest), the sum decides (alSumPick; by: 'sum', why: the reason).
+ * Within 1/16 of a period (22 degrees, under 0.2 dB in the sum) the delay
+ * stays; in the same polarity too: nothing to change; by the sum also when it gains
+ * under 1 dB at worst and 0.2 dB on average. unclear, and nothing proposed:
+ * 'noise', the room's noise moves the sum's answer to another polarity or
+ * cycle: which one is a guess. */
 function alPropose(A,rel0,best){
- const why=!A.arr.sure?'noise':A.arr.clear<AL_CLEAR?'timing':'';
- if(why){const C=alLoss(A,alSum(A,0,0,1));return {d:0,pol:1,mean:C.mean,worst:C.worst,unclear:true,why};}
- const lo=-AL_MAX-rel0,hi=AL_MAX-rel0;
- const pol=A.arr.pol,want=A.arr.d;
- let d=Math.round(want/AL_STEP)*AL_STEP;const limit=want<lo?want-lo:want>hi?want-hi:0;d=Math.max(lo,Math.min(hi,d));
- if(pol>0&&Math.abs(d)<=1/(16*A.fx))d=0;
+ const lo=-AL_MAX-rel0,hi=AL_MAX-rel0,C=alLoss(A,alSum(A,0,0,1));
+ let why=!A.arr.sure?'noise':A.arr.clear<AL_CLEAR?'timing':'';
+ if(!why){
+  const pol=A.arr.pol,want=A.arr.d;
+  let d=Math.round(want/AL_STEP)*AL_STEP;const limit=want<lo?want-lo:want>hi?want-hi:0;d=Math.max(lo,Math.min(hi,d));
+  if(Math.abs(d)<=1/(16*A.fx))d=0;
+  const L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
+  if(limit||!best||!(L.mean-best.mean>0.5||L.worst-best.worst>2))return {d,pol,want,mean:L.mean,worst:L.worst,limit};
+  why='sum';}
+ const p=alSumPick(A,rel0);
+ if(!p.sure)return {d:0,pol:1,mean:C.mean,worst:C.worst,unclear:true,why:'noise'};
+ let {d,pol}=p;
+ if(Math.abs(d)<=1/(16*A.fx))d=0;
+ if(C.worst-p.worst<1&&C.mean-p.mean<0.2){d=0;pol=1;}
+ if(!d&&pol>0)return {d:0,pol:1,want:0,mean:C.mean,worst:C.worst,limit:0,by:'sum',why};
  const L=alLoss(A,alSum(A,Math.max(d,0),Math.max(-d,0),pol));
- if(!limit&&best&&(L.mean-best.mean>0.5||L.worst-best.worst>2)){const C=alLoss(A,alSum(A,0,0,1));
-  return {d:0,pol:1,mean:C.mean,worst:C.worst,unclear:true,why:'sum',lined:L};}
- return {d,pol,want,mean:L.mean,worst:L.worst,limit};}
+ return {d,pol,want:d,mean:L.mean,worst:L.worst,limit:0,by:'sum',why};}
 /* A measurement M of the two together against what they should give (I, from
  * alIn). level: its overall level over the expected one (dB, the median over
  * every frequency; in the same run it cannot change: 0). dev: how far the
@@ -1308,10 +1350,20 @@ function alPropose(A,rel0,best){
  * difference in parts of both in phase, as dB. In those parts a notch in the
  * sum, where noise is all there is, counts for little. */
 function alDev(I,M,same){const n=M[0].length,h=(H,k)=>Math.hypot(H[0][k],H[1][k])+1e-30,m=M[0].map((v,k)=>h(M,k));let s=0,c=0;
- const g=same?1:m.map((v,k)=>v/h(I.S,k)).sort()[n>>1];
+ const g=same?1:m.map((v,k)=>v/h(I.S,k)).sort((a,b)=>a-b)[n>>1];
  for(let k=0;k<n;k++){const at=h(I.T,k),aw=h(I.W,k);if(Math.min(at,aw)<0.25*Math.max(at,aw))continue;
   const v=(m[k]/g-h(I.S,k))/(at+aw);s+=v*v;c++;}
  return {level:20*Math.log10(g),dev:20*Math.log10(1+(c?Math.sqrt(s/c):0))};}
+/* The dip around the crossover in a measurement M of the two together: its
+ * loss against both drivers in phase (|T| + |W| of I, at the level g over
+ * it), weighted as alLoss; each smoothed over 1/12 octave (power), as the
+ * graph shows it. What a listener hears, whatever made it. */
+function alDip(I,M,g){const n=M[0].length,p=(H,k)=>H[0][k]*H[0][k]+H[1][k]*H[1][k];let sl=0,sw=0,worst=0;
+ for(let k=0;k<n;k++){let m=0,e=0,at=0,aw=0;
+  for(let j=Math.max(0,k-2);j<=Math.min(n-1,k+2);j++){const t=Math.sqrt(p(I.T,j)),w=Math.sqrt(p(I.W,j));m+=p(M,j);e+=(t+w)*(t+w);at+=t*t;aw+=w*w;}
+  const w=Math.sqrt(Math.min(at,aw)/(Math.max(at,aw)+1e-30)),l=10*Math.log10(g*g*e/(m+1e-30)+1e-30);
+  sl+=w*l;sw+=w;if(w>=0.25&&l>worst)worst=l;}
+ return {mean:sw?sl/sw:0,worst};}
 /* When each driver plays in M, a measurement of the two together: M as the
  * tweeter and the woofer as they should be in it (I, from alIn), each up to
  * R s off that and at its own level; least squares over every frequency f, as
@@ -1374,31 +1426,27 @@ async function alignSweep(s,x,R,P,eps){
 /* Require both drivers at the expected relative levels and timing
  * (within 1/8 of a period, 45 degrees). Allow more level variation in a
  * later run because a small microphone move can affect the drivers unequally. */
-function alHolds(h,fx,same=false){return h.part>=AL_PART&&h.pol>0&&Math.abs(h.late)<=1/(8*fx)&&Math.abs(h.balance)<=(same?AL_BALANCE:AL_LATER_BALANCE);}
+function alHolds(h,fx){return h.part>=AL_PART&&h.pol>0&&Math.abs(h.late)<=1/(8*fx)&&Math.abs(h.balance)<=AL_BALANCE;}
 /* Both drivers together (EQ on), in the run that measured them one by one
- * (same) or in a later one (Measure both together): when each plays in it
- * (alHeard) and the sum against the expected one (alDev). In the same run,
- * if they do not play as they did on their own,
- * a.inconsistent says how and nothing is proposed. A later run, after Apply
- * & Save with the saved delays and polarity, says whether the setting holds
- * (ok). */
+ * (same) or in a later one (Measure both together): the dip around the
+ * crossover (alDip), the overall level of a later run taken out (alDev).
+ * In the same run, note: how it does not add up to the two on their own
+ * (alHeard), shown, not judged; the proposal comes from those two. A later
+ * run after Apply & Save, with the saved delays and polarity: the setting
+ * holds (ok) when the dip is at most AL_HOLD dB, or 2 dB over what the
+ * proposal itself leaves. */
 function alignBoth(s,x,R,P,eps,same){
  const cd=cards[s.mac],a=cd&&cd.align,b=s.bursts.find(x=>x.way==='both')||(s.bursts.length===1?s.bursts[0]:null);if(!a||!b)return;
  const A=a.A,nw=alNew(a),after=!same&&!!a.appliedAt,sT=after?nw.t-a.dT:0,sW=after?nw.w-a.dW:0,pol=after?a.best.pol:1;
  const I=alIn(A,sT,sW,pol),S=irSpec(burstIR(s,x,b,R,P,eps),I.ts,A.pre,I.win,A.freqs);
- /* Judged by the driver fit alone, in the same run as in a later one; the
-  * sum's deviation is shown, not judged. With the drivers out of phase the
-  * sum at the crossover is small, and the few microseconds each sweep's
-  * start can be off move it by a dB or two (0.9 dB on a real 3.3 kHz LR8
-  * speaker): judged, it blocked the proposal the speaker needed most. A
-  * later sweep may also come from a slightly different position. */
- const h=alHeard(A.freqs,I,S,0.001+Math.abs(sT-sW)),d=alDev(I,S,same),ok=alHolds(h,A.fx,same);
- const why=ok?'':h.part<AL_PART?'the two driver measurements explain too little of the sum':
-  !(Math.abs(h.balance)<=(same?AL_BALANCE:AL_LATER_BALANCE))?'the balance between the drivers changed':
-  h.pol<0?'the tweeter plays in the opposite polarity':
-  'the relative timing changed by '+msTxt(Math.abs(h.late),3);
- a.both={S,same:!!same,after,ok,why,t:Date.now(),level:d.level,dev:d.dev,pol:h.pol*(after?1:A.arr.pol),arr:A.arr.d+sW-sT+h.late};
- if(same)a.inconsistent=why;
+ const d=alDev(I,S,same),dip=alDip(I,S,Math.pow(10,d.level/20));
+ let note='';
+ if(same){const h=alHeard(A.freqs,I,S,0.001);
+  note=alHolds(h,A.fx)?'':h.part<AL_PART?'the two explain too little of it':
+   !(Math.abs(h.balance)<=AL_BALANCE)?'the balance between the drivers is '+Math.abs(h.balance).toFixed(1)+' dB off':
+   h.pol<0?'the tweeter plays in the opposite polarity in it':'their relative timing is '+msTxt(Math.abs(h.late),3)+' off';}
+ a.both={S,same:!!same,after,ok:after&&dip.worst<=Math.max(AL_HOLD,a.best.worst+2),note,dip,t:Date.now(),level:d.level,dev:d.dev};
+ if(same){a.nowDip=dip.worst;a.nowNote=note;}
  cd.amsg=null;showAlign(cd);
 }
 const msTxt=(v,places=2)=>(v*1000).toFixed(places)+' ms';
@@ -1416,10 +1464,10 @@ function alignRender(cd){const box=cd.el&&cd.el.querySelector('[data-r=align]');
  const a=cd.align;
  box.innerHTML="<div class='out' style='margin-top:0'><h3>Alignment of the drivers<small>"+(a?'measured '+timeOf(a.t):'the delay and polarity that make them add up')+"</small></h3>"+
   "<div class='actions' style='margin-top:8px'><button class='btn"+(a?' sec':'')+"' type='button' data-a='al-go'>Measure for alignment</button><span class='msg' data-r='amsg'></span></div>"+
-  "<div class='lvl-hint'>Each driver and both together, as the speaker plays now (its EQ, crossover, polarity and delay on).</div>"+
-  (a?"<svg class='graph' id='al-"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:10px'></svg><div class='keys'>"+(a.keys||'')+"</div>"+
-   a.html+"<div class='actions'><button class='btn' type='button' data-a='al-save'>Apply &amp; Save</button><button class='btn sec' type='button' data-a='al-both'>Measure both together</button></div>":'')+
-  "<details class='adv'><summary>How it works</summary><p class='help'>"+$id('al-help').innerHTML+"</p></details></div>";
+  "<div class='lvl-hint'>The tweeter, the woofer and both together, as the speaker plays now.</div>"+
+  (a?a.html+"<svg class='graph' id='al-"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:10px'></svg><div class='keys'>"+(a.keys||'')+"</div>"+
+   "<div class='actions'><button class='btn' type='button' data-a='al-save'>Apply &amp; Save</button><button class='btn sec' type='button' data-a='al-both'>Measure both together</button></div>"+(a.check||''):'')+
+  "<details class='adv'><summary>"+(a?'Details and how it works':'How it works')+"</summary>"+(a&&a.details||'')+"<p class='help'>"+$id('al-help').innerHTML+"</p></details></div>";
  alDraw(cd);
  if(cd.amsg)alMsg(cd,cd.amsg.t,cd.amsg.c);cardButtons(cd);}
 /* The Alignment tab's graph: half to twice the crossover and a little
@@ -1436,36 +1484,59 @@ function showAlign(cd){
  const pts=H=>{const n=A.freqs.length,p=new Array(n);
   for(let k=0;k<n;k++){let s=0,c=0;for(let j=Math.max(0,k-2);j<=Math.min(n-1,k+2);j++){s+=H[0][j]*H[0][j]+H[1][j]*H[1][j];c++;}p[k]=[A.freqs[k],10*Math.log10(s/c+1e-30)];}
   return p;};
- a.series=[{pts:pts(S1),color:'#7ee2a0',width:2.2,op:1,name:'sum with the proposal'},{pts:pts(S0),color:'#ffffff',width:1.1,dash:'6 5',op:0.8,name:'sum now'}];
+ a.series=[{pts:pts(S1),color:'#7ee2a0',width:2.2,op:1,name:'after the correction'},{pts:pts(S0),color:'#ffffff',width:1.1,dash:'6 5',op:0.8,name:'now'}];
  const B=a.both;
  if(B)a.series.push({pts:pts(B.S).map(q=>[q[0],q[1]-B.level]),color:'#ffffff',width:1.3,dash:'2 3',op:0.95,name:'measured together'});
- const bothNote=B?'measured both together, '+(B.after?'with the proposal applied':'before the proposal'):'';
- a.keys="<span><i style='border-color:#fff;border-top-style:dashed'></i>sum now</span><span><i style='border-color:#7ee2a0;border-top-width:3px'></i>sum with the proposal</span>"+(B?"<span><i style='border-color:#fff;border-top-style:dotted'></i>"+bothNote+"</span>":'');
+ a.keys="<span><i style='border-color:#fff;border-top-style:dashed'></i>sum now</span><span><i style='border-color:#7ee2a0;border-top-width:3px'></i>sum after the correction</span>"+
+  (B?"<span><i style='border-color:#fff;border-top-style:dotted'></i>measured with both playing"+(B.after?', after Apply &amp; Save':'')+"</span>":'');
  const d1=v=>(Math.abs(v)<0.05?0:v).toFixed(1); /* no "-0.0" */
  const kHz=v=>v>=1000?(v/1000).toFixed(2)+' kHz':Math.round(v)+' Hz',none=!b.unclear&&Math.abs(b.d)<AL_STEP/2&&b.pol>0;
  const who=b.d>0?'tweeter':'woofer',band=a.cur.lo?kHz(a.cur.lo)+' to '+kHz(a.cur.hi):kHz(A.fx/2)+' to '+kHz(2*A.fx);
- const lateness=(v,pol)=>(Math.abs(v)<AL_STEP/2?'at the same time as the tweeter\'s':msTxt(Math.abs(v))+(v>0?' after':' before')+' the tweeter\'s')+(pol<0?', the tweeter in the opposite polarity':'');
- const arr=b.want!==undefined?b.want:A.arr.d;
- a.none=none;a.unclear=!!b.unclear||!!a.inconsistent;
- /* Both together against the drivers one by one (alignBoth). */
- let cons='';
- if(B&&!(B.same&&a.inconsistent)){
-  const sum=" The sum is "+B.dev.toFixed(1)+" dB from the expected one around the crossover"+(Math.abs(B.level)>=0.5?", its overall level taken out ("+Math.abs(B.level).toFixed(1)+" dB "+(B.level>0?'louder':'quieter')+" than before)":'')+".";
-  cons=B.same||a.unclear?"<p class='help'>Measured both together"+(B.same?', in the same run':' again')+"."+sum+"</p>":
-   "<div class='quiet"+(B.ok?'':' down')+"'>Measured both together "+(B.after?'after Apply &amp; Save':'again')+": "+
-   (B.ok?"the woofer's sound arrives "+lateness(B.arr,B.pol)+(B.after?(B.dev>AL_DEV?": <b>the saved timing and driver balance hold</b>.":": <b>"+(b.limit?'':'lined up, ')+"the saved setting holds</b>."):", <b>as before</b>."):
-    B.why+". <b>Measure for alignment again.</b>")+sum+"</div>";}
- a.html="<div class='quiet"+(!a.unclear&&a.cur.worst-b.worst>1?' down':'')+"'>From "+band+" (crossover "+kHz(A.fx)+(a.slope?' LR'+a.slope/6:'')+", where both drivers play) the sum loses at most <b>"+d1(a.cur.worst)+" dB</b> now against both drivers in phase."+
-  (b.why==='timing'||b.why==='noise'||a.inconsistent?"":" The woofer's sound arrives "+lateness(arr,b.pol)+".")+
-  (a.unclear?" <b>Unclear:</b> "+(!b.unclear?"the separate and combined measurements disagree ("+a.inconsistent+").":b.why==='noise'?"with the room's noise added again, their timing around the crossover moves to another polarity or another cycle: which one would be a guess.":b.why==='timing'?"their timing around the crossover is not clear (only "+Math.round(100*A.arr.clear)+" % of the band adds up: reflections or noise).":"lined up as their timing says, the sum would lose "+d1(b.lined.mean-a.top.mean)+" dB more than the best delay or polarity can give.")+" Nothing is proposed: keep the microphone still at the seat, the room quiet, raise the measurement level if it is low, and measure again.</div>":
-   none?" They are lined up: <b>nothing to change</b>.</div>":" Lined up, the sum loses at most <b>"+d1(b.worst)+" dB</b> (on average "+d1(a.cur.mean)+" → "+d1(b.mean)+" dB).</div>")+
-  cons+
-  (a.unclear?"":
-  "<div class='out'><h3>Proposal<small>a change from what played: "+(Math.abs(b.d)<AL_STEP/2?'no delay change':who+' '+msTxt(Math.abs(b.d))+' later')+", tweeter polarity "+(b.pol<0?'flipped':'as it was')+"</small></h3><div class='chips'>"+
-  "<span class='chip'>"+a.tw+" output (tweeter): "+msTxt(nw.t)+(nw.inv?' · inverted':' · normal')+"</span><span class='chip'>"+a.wf+" output (woofer): "+msTxt(nw.w)+(a.eq[a.wf+'_invert']?' · inverted':' · normal')+"</span></div>"+
-  (b.limit?"<p class='help'>The output delays are limited to 2 ms each. The proposal leaves "+msTxt(Math.abs(b.limit))+" of timing difference.</p>":'')+
-  (nw.inv!==(a.slope===12)?"<p class='help'><b>Polarity:</b> with LR"+(a.slope/6)+" the tweeter is usually "+(a.slope===12?'inverted':'not inverted')+"; the measurement says it adds up best "+(nw.inv?'inverted':'not inverted')+". A driver wired the other way round (+/−) does this: keep it in the DSP, or swap its wires and measure again.</p>":'')+
-  "<p class='help'>The speaker delays in whole samples: the tweeter "+realised(nw.t)+" ms, the woofer "+realised(nw.w)+" ms at 44.1 / 48 kHz. Measured "+timeOf(a.t)+".</p></div>");
+ const ms2=v=>(Math.abs(v)*1000).toFixed(2)+' ms',cm=v=>(Math.abs(v)*34300).toFixed(1)+' cm';
+ const arr=b.want!==undefined?b.want:A.arr.d,tw0=!!a.eq[a.tw+'_invert'],wf0=!!a.eq[a.wf+'_invert'];
+ /* The dip as it played: measured with both playing in the same run, or
+  * from the two on their own. */
+ const was=a.nowDip!==undefined?a.nowDip:a.cur.worst,flip=b.pol<0,move=Math.abs(b.d)>=AL_STEP/2;
+ a.none=none;a.unclear=!!b.unclear;
+ const row=(k,v)=>"<dt>"+k+"</dt><dd>"+v+"</dd>";
+ let top;
+ if(a.unclear)top="<div class='quiet down'><b>Could not tell:</b> "+(b.why==='noise'?"the room's noise changes the answer.":"the timing around the crossover is not clear.")+
+  " Keep the microphone still at the seat and the room quiet, raise the measurement level if it is low, and measure again.</div>";
+ else if(none)top="<div class='quiet ok'><b>No problem:</b> the drivers already add up around the crossover (the dip there is "+d1(was)+" dB). Nothing to change.</div>";
+ else{
+  const cause=[],fix=[];
+  if(move)cause.push("the woofer's sound reaches you "+ms2(arr)+(arr>0?' after':' before')+" the tweeter's, as if the "+(arr>0?'woofer':'tweeter')+" sat about "+cm(arr)+" further back");
+  if(flip)cause.push("the tweeter plays the other way round (+/−) against the woofer: one pushes while the other pulls");
+  if(move)fix.push("delay the "+who+" by "+ms2(b.d));
+  if(flip)fix.push(tw0?"set the tweeter back to normal polarity":"invert the tweeter");
+  const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+  const cell=(d,inv,chg)=>"<td"+(chg?" class='chg'":"")+">"+msTxt(d)+" · "+(inv?'inverted':'normal')+"</td>";
+  top="<dl class='alsum'>"+
+   row('Problem',"A dip of <b>"+d1(was)+" dB</b> around the crossover ("+kHz(A.fx)+"): the tweeter and the woofer partly cancel each other there.")+
+   row('Cause',cap(cause.join('; and '))+".")+
+   row('Correction',"<b>"+cap(fix.join(' and '))+"</b>."+(!flip?" Polarity: no change.":!move?" Delay: no change.":""))+
+   row('Result',"The dip becomes <b>"+d1(b.worst)+" dB</b>."+(b.limit?" The outputs go up to 2 ms each: "+ms2(b.limit)+" of difference is left.":""))+
+   "</dl><table class='ftab atab'><tr><th></th><th>"+(a.appliedAt?'Before':'Now')+"</th><th>After</th></tr>"+
+   "<tr><td>Tweeter ("+a.tw+")</td>"+cell(a.dT,tw0,false)+cell(nw.t,nw.inv,Math.abs(nw.t-a.dT)>=AL_STEP/2||nw.inv!==tw0)+"</tr>"+
+   "<tr><td>Woofer ("+a.wf+")</td>"+cell(a.dW,wf0,false)+cell(nw.w,wf0,Math.abs(nw.w-a.dW)>=AL_STEP/2)+"</tr></table>";}
+ a.html=top;
+ /* A later Measure both together: the dip now against the one before. */
+ a.check='';
+ if(B&&!B.same){
+  const now="the dip around the crossover is <b>"+d1(B.dip.worst)+" dB</b>";
+  a.check=B.after?"<div class='quiet "+(B.ok?'ok':'down')+"'><b>Checked:</b> "+now+" (it was "+d1(was)+" dB). "+(B.ok?"<b>✓ The correction works.</b>":"<b>✗ Measure for alignment again.</b>")+"</div>":
+   "<div class='quiet'>Measured both together again: "+now+".</div>";}
+ /* Everything else, for who wants it. */
+ const det=[];
+ det.push("Crossover "+kHz(A.fx)+(a.slope?' LR'+a.slope/6:'')+": both drivers play from "+band+". From the two measured one by one the sum loses there at most "+d1(a.cur.worst)+" dB now (on average "+d1(a.cur.mean)+" dB)"+
+  (a.unclear?'':", "+d1(b.worst)+" dB after the correction (on average "+d1(b.mean)+" dB)")+"; with both playing it measured "+(a.nowDip!==undefined?d1(a.nowDip)+" dB":"nothing yet")+".");
+ if(!a.unclear)det.push(b.by?"Their arrival "+(b.why==='sum'?"would line them up worse than the best delay or polarity":"alone was not clear")+": the delay and polarity come from the sum around the crossover, the smallest change of those that add up as well.":
+  "From when each driver's sound arrives (in its own band) and their phase at the crossover.");
+ if(a.nowNote)det.push("The sweep of both together does not add up to the two on their own ("+a.nowNote+"). The correction comes from those two; Measure both together after Apply &amp; Save shows what the sum does.");
+ if(B&&!B.same&&Math.abs(B.level)>=0.5)det.push("The last Measure both together was "+Math.abs(B.level).toFixed(1)+" dB "+(B.level>0?'louder':'quieter')+" overall than before: taken out.");
+ if(!a.unclear&&nw.inv!==(a.slope===12))det.push("Polarity: with LR"+(a.slope/6)+" the tweeter is usually "+(a.slope===12?'inverted':'not inverted')+"; here it adds up best "+(nw.inv?'inverted':'not inverted')+". A driver wired the other way round (+/−) does this: keep it in the DSP, or swap its wires and measure again.");
+ if(!a.unclear)det.push("The speaker delays in whole samples: the tweeter "+realised(nw.t)+" ms, the woofer "+realised(nw.w)+" ms at 44.1 / 48 kHz.");
+ a.details=det.map(t=>"<p class='help' style='margin-top:6px'>"+t+"</p>").join('');
  alignRender(cd);cd.dirty=true;drawCard(cd);
 }
 /* Settings that change the measured response, apart from the two delays
