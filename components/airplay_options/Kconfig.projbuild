@@ -732,18 +732,20 @@ menu "I2S Playout"
         default 4
 
     config AIRPLAY_I2S_KEEP_RUNNING
-        bool "Keep I2S running (zeros) on pause, seek and track change"
+        bool "Keep I2S running (zeros) on pause, seek, track and stream change"
         default y
         help
-            On pause, FLUSH, seek and next/previous track the audio already
+            On pause, FLUSH, seek, next/previous track and at the end of a
+            stream (a new video or an ad in a video app) the audio already
             queued fades out (~60 ms), the I2S clocks keep running and the DAC
             gets digital silence (zeros) until playback resumes; the next
-            start is aligned on the running clocks. Most DACs like this best:
-            no lost lock, no relock pop. Every start after a stop fades in
-            (~87 ms) in both modes; a running stream (gapless, AutoMix) is
-            never faded.
-            I2S is still stopped at a session end, a codec change and after a
-            DMA fault.
+            start is aligned on the running clocks. Most DACs and amplifiers
+            like this best: no lost lock, no relock pop. Every start after a
+            stop fades in (~87 ms) in both modes; a running stream (gapless,
+            AutoMix) is never faded.
+            I2S still stops for a new sample rate (only after the fade, in
+            silence, between two songs), after a DMA fault, and 5 s after the
+            amplifier went off when no stream came back (amp off delay).
             Turn it off if your DAC pops or clicks with it, or needs the
             clocks to stop to go to standby: then I2S stops on every pause.
 

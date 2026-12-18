@@ -120,6 +120,15 @@
  * real audio, avoiding non-repeatable second-enable latency.
  * (Blocks are AUDIO_PLAYOUT_FRAMES = 480 frames, 10.9 ms.) */
 #define AP2_START_SILENCE_FUTURE_BLOCKS    2U
+/* After a stream stop the clocks run on zeros (CONFIG_AIRPLAY_I2S_KEEP_RUNNING)
+ * until a next stream, or until this long after the stop: 5 s after the
+ * amplifier went off (amp_control), so neither hears the clocks stop. */
+#if defined(CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC)
+#define AP2_IDLE_CLOCKS_STOP_US \
+  (((int64_t)CONFIG_AIRPLAY_AMP_OFF_DELAY_SEC + 5LL) * 1000000LL)
+#else
+#define AP2_IDLE_CLOCKS_STOP_US (60LL * 1000000LL)
+#endif
 #define AP2_START_REAL_BOUNDARY_BLOCKS \
   (AP2_START_SILENCE_FUTURE_BLOCKS + AUDIO_PLAYOUT_DMA_BLOCKS)
 /* Longest wait for a probe EOF: a warm prime's probe plays after up to all
@@ -3099,12 +3108,19 @@ static bool playout_flush_checked(const char *reason) {
  * running, a stop retry pending, descriptors not known yet): the caller then
  * stops I2S as before. */
 #if CONFIG_AIRPLAY_I2S_KEEP_RUNNING
+/* Zero blocks written since the last soft stop. Once every descriptor has
+ * been refilled with them (AUDIO_PLAYOUT_DMA_BLOCKS), the DMA holds nothing
+ * but silence: the clocks can then stop (a rate change) without cutting
+ * into sound. Playout task only. */
+static uint32_t s_idle_zero_blocks;
+
 static bool playout_keep_running_stop(const char *reason, bool *idle_zeros) {
   uint32_t faded_frames = 0U;
   if (s_stop_retry || !audio_playout_is_enabled() ||
       audio_playout_fade_out_queued(&faded_frames) != ESP_OK) {
     return false;
   }
+  s_idle_zero_blocks = 0U;
   /* What plays next starts from silence, as after a real stop. */
   audio_xover_reset(&s_lfe_lowpass);
   audio_xover_reset(&s_front_highpass);
@@ -3134,6 +3150,22 @@ static inline bool playout_keep_running_stop(const char *reason,
  * the idle zeros and the latency measurement (zero-initialised, never
  * written). */
 static audio_out_sample_t s_silence_block[AUDIO_PLAYOUT_FRAMES * 2U];
+
+#if CONFIG_AIRPLAY_I2S_KEEP_RUNNING
+/* Stopped with the clocks running: keep every descriptor fed with tagged
+ * zeros (an EOF without a tag would be a fault). Sleeps until a batch is
+ * free, else writes one block. */
+static esp_err_t playout_idle_zero_step(void) {
+  if (audio_playout_free_blocks() == 0U) {
+    (void)audio_playout_wait_free(AUDIO_PLAYOUT_BATCH, pdMS_TO_TICKS(50));
+    return ESP_OK;
+  }
+  const esp_err_t err =
+      audio_playout_write_tagged(s_silence_block, AUDIO_PLAYOUT_FRAMES, 0U, 0U);
+  if (err == ESP_OK && s_idle_zero_blocks < UINT32_MAX) s_idle_zero_blocks++;
+  return err;
+}
+#endif
 
 /* ---- wired latency measurement: the I2S side ----
  * Runs like the Wi-Fi scan. The web handler stops RTSP and releases
@@ -3500,6 +3532,10 @@ static void ap2_playout_task(void *arg) {
   bool retune_pending = false;
   int32_t retune_ppm = 0;
   bool idle_zeros = false;   /* currently feeding zeros while not RUNNING */
+  /* When the stream stopped (CMD stop) with the clocks kept running; 0
+   * while a stream plays or the clocks are stopped. */
+  int64_t stream_stopped_us = 0;
+  (void)stream_stopped_us; /* read only with CONFIG_AIRPLAY_I2S_KEEP_RUNNING */
   uint32_t warm_probe_seq = 0;
 #if defined(CONFIG_AIRPLAY_DIAG_PLAYOUT) && CONFIG_AIRPLAY_DIAG_PLAYOUT
   int64_t pd_last_write_us = 0;
@@ -3523,13 +3559,25 @@ static void ap2_playout_task(void *arg) {
       /* A codec/session boundary is stronger than a normal timeline change:
        * I2S goes back to nominal, and the next timeline starts at the last
        * line rate (servo_seed_pending). Ordinary buffered cursor/anchor
-       * changes keep the running correction. */
-      if (!playout_flush_checked("servo-reset")) {
+       * changes keep the running correction.
+       * With CONFIG_AIRPLAY_I2S_KEEP_RUNNING the stream's end is a soft
+       * stop too: the queued audio fades out and the clocks keep running on
+       * zeros, so a next stream at the same rate (a new video, an ad) starts
+       * warm and the DAC or amplifier never loses its clock (no pop). The
+       * clocks stop only for a rate change (after the fade, below) or a
+       * while after the amplifier went off. */
+      bool soft = false;
+#if CONFIG_AIRPLAY_I2S_KEEP_RUNNING
+      soft = audio_playout_is_enabled() &&
+             playout_keep_running_stop("stream stop", &idle_zeros);
+#endif
+      if (!soft && !playout_flush_checked("servo-reset")) {
         __atomic_store_n(&s.playout_servo_reset_requested, true,
                          __ATOMIC_RELEASE);
         vTaskDelay(1);
         continue;
       }
+      /* A live write of the divider: also while the clocks run. */
       esp_err_t re = audio_playout_reset_tune();
 
       if (re != ESP_OK) {
@@ -3545,7 +3593,8 @@ static void ap2_playout_task(void *arg) {
       servo_ppm = 0;
       servo_target_ppm = 0;
       servo_seed_pending = true;
-      idle_zeros = false;
+      if (!soft) idle_zeros = false;
+      stream_stopped_us = soft ? esp_timer_get_time() : 0;
       servo_generation = 0;
       servo_last_calc_us = esp_timer_get_time();
       servo_last_tune_us = servo_last_calc_us;
@@ -3559,6 +3608,31 @@ static void ap2_playout_task(void *arg) {
       const uint32_t want_rate =
           __atomic_load_n(&s.i2s_rate_wanted, __ATOMIC_ACQUIRE);
       if (want_rate != 0U && want_rate != audio_playout_get_rate()) {
+#if CONFIG_AIRPLAY_I2S_KEEP_RUNNING
+        /* A new rate needs the clocks stopped. First fade out what still
+         * plays and refill every descriptor with zeros: the clocks then
+         * stop in silence, between two songs, never inside sound. */
+        if (audio_playout_is_enabled() && !s_stop_retry &&
+            (!idle_zeros || s_idle_zero_blocks < AUDIO_PLAYOUT_DMA_BLOCKS)) {
+          bool silent_path = idle_zeros;
+          if (!silent_path && playout_keep_running_stop("I2S rate change", &idle_zeros)) {
+            silent_path = true;
+            s.output_sync.valid = false;
+            status_invalidate_sync();
+            state = PLAYOUT_STOPPED;
+          }
+          if (silent_path) {
+            audio_playout_completion_t done; /* zeros only: nothing to measure */
+            while (audio_playout_poll_completion(&done)) {}
+            if (playout_idle_zero_step() != ESP_OK) {
+              (void)playout_flush_checked("rate-change-zeros-write-fail");
+              idle_zeros = false;
+              vTaskDelay(1);
+            }
+            continue;
+          }
+        }
+#endif
         if (!playout_flush_checked("I2S rate change")) {
           vTaskDelay(1);
           continue;
@@ -3608,8 +3682,13 @@ static void ap2_playout_task(void *arg) {
      * hand-off point before a new codec stream is started. */
     const uint32_t quiesce_req =
         __atomic_load_n(&s.playout_quiesce_req, __ATOMIC_ACQUIRE);
+    /* Stopped on zeros with the clocks running (a soft stream stop): the
+     * channel reads no PCM and no codec state, so the next stream can be
+     * set up while it runs; it then starts warm. */
+    const bool zeros_only = idle_zeros && state == PLAYOUT_STOPPED &&
+                            audio_playout_is_enabled();
     if (quiesce_req != __atomic_load_n(&s.playout_quiesce_ack, __ATOMIC_RELAXED) &&
-        state != PLAYOUT_RUNNING && audio_playout_is_enabled()) {
+        state != PLAYOUT_RUNNING && audio_playout_is_enabled() && !zeros_only) {
       /* New codec stream / session: the hand-off needs a stopped channel. */
       if (!playout_flush_checked("session/codec boundary")) {
         vTaskDelay(1);
@@ -3621,7 +3700,7 @@ static void ap2_playout_task(void *arg) {
     if (quiesce_req !=
             __atomic_load_n(&s.playout_quiesce_ack, __ATOMIC_RELAXED) &&
         state == PLAYOUT_STOPPED &&
-        !audio_playout_is_enabled() &&
+        (!audio_playout_is_enabled() || zeros_only) &&
         !__atomic_load_n(&s.i2s_flush_requested, __ATOMIC_ACQUIRE) &&
         !__atomic_load_n(&s.playout_servo_reset_requested, __ATOMIC_ACQUIRE)) {
       __atomic_store_n(&s.playout_quiesce_ack, quiesce_req, __ATOMIC_RELEASE);
@@ -3651,11 +3730,19 @@ static void ap2_playout_task(void *arg) {
         /* Stopped with the clocks running (the DMA was silenced by the
          * stop): keep every descriptor fed with tagged zeros, an EOF without
          * a tag would be a fault. Sleep until a batch is free, then one
-         * block per pass, as in the warm prime. */
-        if (audio_playout_free_blocks() == 0U) {
-          (void)audio_playout_wait_free(AUDIO_PLAYOUT_BATCH, pdMS_TO_TICKS(50));
-        } else if (playout_write(s_silence_block, AUDIO_PLAYOUT_FRAMES, 0U, 0U) !=
-                   ESP_OK) {
+         * block per pass, as in the warm prime.
+         * No stream for a long while after a stream stop: the amplifier
+         * has gone off (amp_control); the clocks stop too, in silence, so a
+         * DAC can go to standby. A pause keeps them (its stream goes on). */
+        if (stream_stopped_us != 0 &&
+            esp_timer_get_time() - stream_stopped_us >= AP2_IDLE_CLOCKS_STOP_US &&
+            s_idle_zero_blocks >= AUDIO_PLAYOUT_DMA_BLOCKS) {
+          stream_stopped_us = 0;
+          (void)playout_flush_checked("no stream since the stop");
+          idle_zeros = false;
+          continue;
+        }
+        if (playout_idle_zero_step() != ESP_OK) {
           (void)playout_flush_checked("idle-zeros-write-fail");
           idle_zeros = false;
           vTaskDelay(1);
@@ -3736,6 +3823,7 @@ static void ap2_playout_task(void *arg) {
     }
 
     if (cursor_generation != snap.generation || state == PLAYOUT_STOPPED) {
+      stream_stopped_us = 0; /* a stream plays again */
       if (state == PLAYOUT_RUNNING)
         restart_reason = "re-prime: new generation while playing";
       const char *flush_reason = restart_reason;
