@@ -48,6 +48,9 @@ static const char *TAG = "amp_tas5805m";
 /* 7.6.1.3 MUTE ramps the volume down; with the reset ramp (7.6.1.16, 0.5 dB
  * per sample) 0 dB to mute takes about 5 ms at 44.1 kHz. */
 #define TAS_MUTE_RAMP_MS   10U
+/* 7.5.3.1 step 4: "once I2S clocks are stable". The clocks are started by
+ * the ESP just before; this long after, the TAS's PLL has locked. */
+#define TAS_CLOCK_SETTLE_MS 30U
 #define TAS_LEVEL_DEFAULT  70
 
 /* NVS values (settings_get_amp). */
@@ -676,12 +679,24 @@ static esp_err_t tas_probe(void) {
   return ESP_OK;
 }
 
+/* 7.5.3.1 steps 4-5 for a TAS already set up: Hi-Z with the DSP on, at
+ * least 5 ms, then Play. Never straight from Sleep to Play. */
+static esp_err_t tas_hiz_then_play(void) {
+  esp_err_t err = tas_set_state(TAS_STATE_HIZ);
+  if (err == ESP_OK) vTaskDelay(pdMS_TO_TICKS(TAS_DSP_SETTLE_MS + 1U));
+  if (err == ESP_OK) err = tas_set_state(TAS_STATE_PLAY);
+  tas_read_state();
+  return err;
+}
+
 static void tas_play(void) {
   s_clocks = true;
   if (!s_found) {
     tas_publish();
     return;
   }
+  /* The clocks have just started: let them settle first (7.5.3.1). */
+  vTaskDelay(pdMS_TO_TICKS(TAS_CLOCK_SETTLE_MS));
   if (!s_configured) {
     const esp_err_t err = tas_configure();
     if (err != ESP_OK) {
@@ -697,11 +712,11 @@ static void tas_play(void) {
     tas_publish();
     return;
   }
-  /* The clocks came back: the TAS left Hi-Z by itself (7.3.4); the clock
-   * fault stays latched until cleared (7.5.3.3.5). */
+  /* The clocks came back (after a sleep or a rate change); the clock fault
+   * they left stays latched until cleared (7.5.3.3.5). */
   tas_check_faults(true);
-  if (s_powered) (void)tas_set_state(TAS_STATE_PLAY);
-  tas_read_state();
+  if (s_powered) (void)tas_hiz_then_play();
+  else tas_read_state();
   ESP_LOGI(TAG, "clocks running, state %s", state_name(s_state));
   tas_publish();
 }
@@ -724,10 +739,8 @@ static void tas_power_on(unsigned sessions) {
     tas_publish();
     return;
   }
-  if (s_configured && s_clocks) {
-    (void)tas_set_state(TAS_STATE_PLAY);
-    tas_read_state();
-  }
+  /* Out of Sleep with the clocks already running: Hi-Z first (7.5.3.1). */
+  if (s_configured && s_clocks) (void)tas_hiz_then_play();
   ESP_LOGI(TAG, "Amplifier ON TAS5805M 0x%02X sessions=%u%s", s_addr,
            sessions, s_configured ? "" : " (Play after the first clocks)");
   tas_publish();
