@@ -825,6 +825,7 @@ function cardButtons(cd){
  b('lvdn').disabled=!on;b('lvup').disabled=!on;b('noise').disabled=!on||busy;b('exp').disabled=!(lastIR&&lastIR.mac===cd.mac);
  b('del').disabled=!meas.some(m=>m.mac===cd.mac)&&!cd.applied;
  const ag=b('al-go');if(ag)ag.disabled=!on||busy;
+ ['al-lvdn','al-lvup','al-noise'].forEach(a=>{const e=b(a);if(e)e.disabled=!on||(a==='al-noise'&&busy);});
  ['al-save','al-both'].forEach(a=>{const e=b(a);if(e)e.disabled=!on||(a!=='al-both'&&!!(cd.align&&(cd.align.none||cd.align.unclear)))||(a==='al-both'&&busy);});}
 /* ==== EQ on the speaker: what is saved on it now ====
  * Its EQ as read from it, each output's bands (its own high- and low-pass
@@ -1059,18 +1060,18 @@ async function checkLevels(cd){if(busy||!cd.on)return;
  msgTo=cd.mac;
  try{const r=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'levels',mac:cd.mac,level_db:saLevelOf(cd.mac)})});
   const d=await r.json();if(!d.success){setMsg(d.error||'Error','err');return;}
-  lvWanted=true;busy=true;measuring=cd.mac;buttons();setMsg('Pink noise…');cd.el.querySelector('[data-r=lvres]').textContent='';
+  lvWanted=true;busy=true;measuring=cd.mac;buttons();setMsg('Pink noise…');cd.el.querySelectorAll('[data-r=lvres],[data-r=al-lvres]').forEach(e=>{e.textContent='';});
  }catch(e){setMsg('Error','err');return;}
  setTimeout(poll,500);}
 /* As REW shows it: the microphone's RMS against -30..-12 dBFS, the headroom
  * to full scale (red under 6 dB) and the room noise below it. */
-function showLevels(l){if(!l)return;const cd=cards[l.mac],el=cd&&cd.el&&cd.el.querySelector('[data-r=lvres]');if(!el)return;
+function showLevels(l){if(!l)return;const cd=cards[l.mac],els=cd&&cd.el?[...cd.el.querySelectorAll('[data-r=lvres],[data-r=al-lvres]')]:[];if(!els.length)return;
  const head=-l.peak_dbfs,snr=l.rms_dbfs-l.noise_dbfs,mic=$id('mic').value==='inmp441'&&micKind==='inmp441'?'inmp441':'';
  const range=l.rms_dbfs<-30?'below −30: raise the level (or move the microphone closer)':l.rms_dbfs>-12?'above −12: lower the level':'within −30…−12, as REW asks';
  const col=v=>"<b style='color:"+v+"'>";
- el.innerHTML='Pink noise at '+l.level_rms_db.toFixed(1)+' dBFS RMS'+(l.estimated?' (estimated from '+l.played_rms_db.toFixed(1)+' dBFS RMS)':'')+': microphone '+col(l.rms_dbfs<-30||l.rms_dbfs>-12?'#f7c46c':'#7ee2a0')+l.rms_dbfs.toFixed(1)+' dBFS RMS</b> ('+range+'), headroom '+
-  col(head<6?'#ff8a80':'#7ee2a0')+head.toFixed(1)+' dB</b>'+(l.clipped?' — clipped':'')+', '+snr.toFixed(0)+' dB above the room noise'+(mic==='inmp441'?', about '+Math.round(l.rms_dbfs+120)+' dB SPL (REW: about 75)':'')+'.';}
-function capShow(cd){const e=cd&&cd.el&&cd.el.querySelector('[data-r=lvv]');if(e)e.textContent=saLevelOf(cd.mac).toFixed(1)+' dBFS RMS';}
+ const h='Pink noise at '+l.level_rms_db.toFixed(1)+' dBFS RMS'+(l.estimated?' (estimated from '+l.played_rms_db.toFixed(1)+' dBFS RMS)':'')+': microphone '+col(l.rms_dbfs<-30||l.rms_dbfs>-12?'#f7c46c':'#7ee2a0')+l.rms_dbfs.toFixed(1)+' dBFS RMS</b> ('+range+'), headroom '+
+  col(head<6?'#ff8a80':'#7ee2a0')+head.toFixed(1)+' dB</b>'+(l.clipped?' — clipped':'')+', '+snr.toFixed(0)+' dB above the room noise'+(mic==='inmp441'?', about '+Math.round(l.rms_dbfs+120)+' dB SPL (REW: about 75)':'')+'.';els.forEach(e=>{e.innerHTML=h;});}
+function capShow(cd){if(cd&&cd.el)cd.el.querySelectorAll('[data-r=lvv],[data-r=al-lvv]').forEach(e=>{e.textContent=saLevelOf(cd.mac).toFixed(1)+' dBFS RMS';});}
 function showCap(){Object.values(cards).forEach(capShow);}
 /* - and +: a dB at a time, -40 to -3 dBFS RMS, kept at once. */
 async function capBy(cd,d){if(!cd.on)return;const v=Math.max(-40,Math.min(-3,Math.round(saLevelOf(cd.mac)+d)));
@@ -1463,8 +1464,11 @@ function alignRender(cd){const box=cd.el&&cd.el.querySelector('[data-r=align]');
  if(!isBi(cd)){box.innerHTML='';return;}
  const a=cd.align;
  box.innerHTML="<div class='out' style='margin-top:0'><h3>Alignment of the drivers<small>"+(a?'measured '+timeOf(a.t):'the delay and polarity that make them add up')+"</small></h3>"+
-  "<div class='actions' style='margin-top:8px'><button class='btn"+(a?' sec':'')+"' type='button' data-a='al-go'>Measure for alignment</button><span class='msg' data-r='amsg'></span></div>"+
-  "<div class='lvl-hint'>The tweeter, the woofer and both together, as the speaker plays now.</div>"+
+  /* The speaker's one measurement level, as on its Room EQ tab. */
+  "<div class='clab' style='margin-top:12px'>Measurement level</div><div class='crow'><span class='pmrow'><button class='btn sec' type='button' data-a='al-lvdn' aria-label='1 dB quieter'>&minus;</button><span data-r='al-lvv'>"+saLevelOf(cd.mac).toFixed(1)+" dBFS RMS</span><button class='btn sec' type='button' data-a='al-lvup' aria-label='1 dB louder'>+</button></span><button class='btn sec' type='button' data-a='al-noise'>&#9654; Pink noise</button></div>"+
+  "<div class='lvl-hint'>One level for this speaker, the same as on Room EQ · microphone. Pink noise plays 3 s at it: the sweeps sound as loud.</div><div class='lvl-hint' data-r='al-lvres' style='font-size:12px'></div>"+
+  "<div class='actions' style='margin-top:10px'><button class='btn"+(a?' sec':'')+"' type='button' data-a='al-go'>Measure for alignment</button><span class='msg' data-r='amsg'></span></div>"+
+  "<div class='lvl-hint'>3 sweeps, about 20 s: the tweeter, the woofer and both together, as the speaker plays now.</div>"+
   (a?a.html+"<svg class='graph' id='al-"+cd.gid+"' viewBox='0 0 1000 440' preserveAspectRatio='xMidYMid meet' style='margin-top:10px'></svg><div class='keys'>"+(a.keys||'')+"</div>"+
    "<div class='actions'><button class='btn' type='button' data-a='al-save'>Apply &amp; Save</button><button class='btn sec' type='button' data-a='al-both'>Measure both together</button></div>"+(a.check||''):'')+
   "<details class='adv'><summary>"+(a?'Details and how it works':'How it works')+"</summary>"+(a&&a.details||'')+"<p class='help'>"+$id('al-help').innerHTML+"</p></details></div>";
@@ -2562,7 +2566,7 @@ $id('cards').addEventListener('click',ev=>{
  if(b.dataset.del){delMeas(cd,b.dataset.del);return;}
  const act={measure:x=>cMeasure(x,+b.dataset.pos),calc:x=>calculate(x),apply:x=>applyCorrection(x,'apply'),save:x=>applyCorrection(x,'both'),check:startCheck,
   noise:checkLevels,lvdn:x=>capBy(x,-1),lvup:x=>capBy(x,1),exp:exportIR,del:delCard,
-  'al-go':alignGo,'al-save':x=>applyAlign(x,'both'),'al-both':alignBothGo}[b.dataset.a];
+  'al-go':alignGo,'al-lvdn':x=>capBy(x,-1),'al-lvup':x=>capBy(x,1),'al-noise':checkLevels,'al-save':x=>applyAlign(x,'both'),'al-both':alignBothGo}[b.dataset.a];
  if(act)act(cd);});
 $id('cards').addEventListener('change',ev=>{
  const b=ev.target,el=b.closest('.card'),cd=el&&cards[el.dataset.mac];if(!cd)return;

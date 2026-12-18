@@ -419,6 +419,11 @@ the EQ), so it always fits in one run. Each sweep is placed on one time
 base from the time the speaker played it, to a fraction of a sample (it
 repeats within about ±5 µs from one microphone position).
 
+The tab has the speaker's **Measurement level** above the button: the same
+single level as on its Room EQ tab, so changing it on either tab changes
+both. **▶ Pink noise** plays 3 s at that level, as loud as the sweeps will
+be, and shows what the microphone heard.
+
 <a href="../images/roomeq-alignment.png"><img src="../images/roomeq-alignment.png" alt="The Alignment tab of a bi-amp centre speaker, crossover 2.5 kHz LR8: Measure for alignment, the graph of the sum now, with the proposal and measured together around the crossover, and the result: the woofer's sound arrives 0.03 ms before the tweeter's" width="100%"></a>
 
 *The Alignment tab of a bi-amp centre speaker (2.5 kHz, LR8) after Apply &
