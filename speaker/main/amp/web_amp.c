@@ -7,6 +7,7 @@
  *   {"modulation":"BD"|"1SPW"}        save, then restart
  *   {"level_pct":1..100}              save and apply
  *   {"pvdd_mv":0|4500..26400}         save and apply (0 = the build's)
+ *   {"full_gain":true|false}          save and apply, the level kept as loud
  *   {"retry":true}                    three more attempts, no restart
  *   {"clear":true}                    clear the faults and the counts */
 
@@ -113,6 +114,7 @@ static cJSON *amp_json(void) {
   cJSON_AddNumberToObject(r, "pvdd_mv", i.pvdd_mv);
   cJSON_AddNumberToObject(r, "pvdd_build_mv", i.pvdd_build_mv);
   cJSON_AddBoolToObject(r, "pvdd_saved", i.pvdd_saved);
+  cJSON_AddBoolToObject(r, "full_gain", i.full_gain);
   cJSON_AddBoolToObject(r, "pbtl", i.pbtl);
   cJSON_AddStringToObject(r, "modulation", i.modulation ? "1SPW" : "BD");
   cJSON_AddBoolToObject(r, "error", i.error || i.failed);
@@ -169,6 +171,9 @@ static esp_err_t amp_post_handler(httpd_req_t *req) {
              web_json_int(v, 1.0, 0, 26400, &n)) {
     e = amp_tas5805m_set_pvdd((int32_t)n);
     what = "PVDD";
+  } else if (j && (v = cJSON_GetObjectItem(j, "full_gain")) && cJSON_IsBool(v)) {
+    e = amp_tas5805m_set_full_gain(cJSON_IsTrue(v));
+    what = cJSON_IsTrue(v) ? "full gain" : "normal gain";
   } else if (j && (v = cJSON_GetObjectItem(j, "retry")) && cJSON_IsTrue(v)) {
     e = amp_tas5805m_retry();
     what = "try again";

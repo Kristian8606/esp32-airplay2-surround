@@ -134,16 +134,17 @@ admin password, when one is set.
 | **Amplifier** | **TAS5805M** or **I2S DAC + amplifier (TPA, MAX98357A…)**. With the second the speaker drives only the amplifier enable pin (GPIO 1), as without this option. A change restarts the speaker. |
 | **State** | what the TAS does now: **Play** (plays), **Sleep** (no session: resting, set up, ready at once), **Hi-Z** (outputs off for a moment, for example while the clocks stop). *(idle)*: no session right now. *Not found*: the TAS does not answer. |
 | **I2C address** | where the TAS answered (0x2C to 0x2F) |
-| **PVDD** | the supply the level is worked out for: *(build)* from `menuconfig`, *(corrected)* saved under Advanced |
+| **PVDD** | the supply the level is worked out for: *(build)* from `menuconfig`, *(corrected)* saved under Advanced; *not used* in Full gain |
 | **Faults** | the active faults, or *None* ([Faults](#faults)) |
-| **Level** | the level setting in % ([Choosing the level](#choosing-the-level)). Beside it the gain in dB, the peak voltage at the outputs and the power into the impedance below. Applied at once, also while playing, with a soft mute around the step so it does not click. Above 70 % it asks first. |
-| **Speaker impedance (Ω)** | only for the power shown; it changes nothing. Kept by the browser. |
+| **Mode** | **Normal** (default): 100 % is the loudest output the supply gives without clipping. **Full gain**: 100 % is the amplifier's full output, 0 dB, 29.5 V peak, whatever the supply; what goes above the supply is cut off ([Full gain](#full-gain)). Switching to Full gain asks first. Either way the level moves so the speaker plays as loud as before. |
+| **Level** | the level setting in % ([Choosing the level](#choosing-the-level)). Beside it the gain in dB, the peak voltage at the outputs and the power into the impedance below (in Full gain no power: the supply decides what is left of the peaks). Applied at once, also while playing, with a soft mute around the step so it does not click. Above 70 % it asks first. |
+| **Speaker impedance (Ω)** | only for the power shown; it changes nothing. Kept by the browser. Hidden in Full gain. |
 | **Outputs** | **BTL**: two channels (woofer + tweeter). **PBTL**: one channel, outputs in parallel (subwoofer). It must match how the board is wired ([BTL and PBTL](#btl-and-pbtl)). A change asks and restarts. |
 | **Since boot** | how often each fault came up since the speaker started (or the last Clear) |
 | **Try again** | only when the card is red: three more attempts to find the TAS, without a restart. Useful after fixing a wire. |
 | **Clear faults** | clears the faults the TAS keeps and the counters. Some faults keep the outputs off until cleared, on purpose: fix the cause first. |
 | **Advanced → Modulation** | how the TAS switches its outputs. **BD** (default): the best sound. **1SPW**: less current when idle. A change restarts. |
-| **Advanced → PVDD of this board** | when your supply is not what the build says, enter it and **Save PVDD**: 100 % is worked out again. **Build value** goes back to the `menuconfig` value. |
+| **Advanced → PVDD of this board** | when your supply is not what the build says, enter it and **Save PVDD**: 100 % is worked out again. **Build value** goes back to the `menuconfig` value. Hidden in Full gain. |
 
 When the TAS does not answer, or a fault keeps it silent, the card turns
 **red** and says why, and the speaker's tile on the Streamer does too:
@@ -179,6 +180,26 @@ into the impedance, not what the board can deliver.
   50 % about 6 dB. The level for all speakers (Calibrate) and each
   speaker's measurement level (Room EQ) set how loud they get
   ([Room calibration](calibration.md#room-calibration)).
+
+### Full gain
+
+In **Full gain** the level works the same way, as a pot, but its 100 % is
+the TAS5805M's 0 dB: 29.5 V peak at full scale. No supply reaches that
+(26.4 V at most), so the supply cuts the peaks above it. That clipping is
+heard as louder, but it is distortion, and the cut peaks carry extra high
+frequencies that heat the tweeters. With it, a higher supply gives a
+louder maximum without entering it anywhere.
+
+| Level | Full gain | 12 V supply | 24 V supply |
+|---|---|---|---|
+| 100 % | 0 dB, 29.5 V peak | cut at about 12 V | cut at about 24 V |
+| 70 % | −3.5 dB, 19.7 V peak | cut at about 12 V | not cut |
+| 28 % | −11.5 dB, 7.9 V peak | not cut | not cut |
+
+When the mode changes the level moves so the speaker plays as loud as
+before: Normal 70 % at 12 V (−11.5 dB) becomes Full gain 28 %. Back to
+Normal it goes to the same level, or to Normal's 100 % when that is
+quieter.
 
 ## BTL and PBTL
 

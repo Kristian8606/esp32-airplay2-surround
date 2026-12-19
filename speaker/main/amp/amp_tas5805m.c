@@ -85,6 +85,7 @@ static int s_max_half_db;
 static int32_t s_level_pct = TAS_LEVEL_DEFAULT;
 static int32_t s_pvdd_mv = CONFIG_SPK_TAS5805M_PVDD_MV;
 static bool s_pvdd_saved;
+static bool s_full; /* full gain: 100 % is AGAIN 0 dB, PVDD not used */
 static uint8_t s_state = 0xFF;
 static uint8_t s_faults[4];   /* 0x70..0x73, confirmed (see below) */
 static uint8_t s_prev_raw[4]; /* the read before, for the confirmation */
@@ -135,6 +136,7 @@ static void tas_publish(void) {
       .pvdd_mv = s_pvdd_mv,
       .pvdd_build_mv = CONFIG_SPK_TAS5805M_PVDD_MV,
       .pvdd_saved = s_pvdd_saved,
+      .full_gain = s_full,
       .pbtl = s_pbtl,
       .modulation = s_mod == TAS_DAMP_MOD_1SPW ? 1U : 0U,
       .error = error,
@@ -198,20 +200,32 @@ static const char *state_name(uint8_t state) {
 
 /* ---- the level "pot" ---- */
 
-/* 100 % = the loudest clean output PVDD allows:
- * 20*log10(PVDD / 29.5 V), rounded down to 0.5 dB. The level is that plus
- * 20*log10(pct / 100), rounded down to 0.5 dB. AGAIN takes the first
- * -15.5 dB (7.6.1.21); the rest is a fixed DIG_VOL_CTL (7.6.1.15). */
-static void tas_level_compute(int32_t pvdd_mv, int32_t pct) {
+/* The level in 0.5 dB steps (<= 0) for pct of the maximum, and the
+ * maximum itself (*max_half, may be NULL). The maximum: in full gain the
+ * TAS's 0 dB (29.5 V peak, 7.3.8.1), the supply cutting what is above it;
+ * otherwise the loudest clean output PVDD allows, 20*log10(PVDD / 29.5 V)
+ * rounded down to 0.5 dB. The level is the maximum plus
+ * 20*log10(pct / 100), rounded down to 0.5 dB. */
+static int tas_level_half(int32_t pvdd_mv, int32_t pct, bool full, int *max_half) {
   if (pct < 1) pct = 1;
   if (pct > 100) pct = 100;
   if (pvdd_mv < 1000) pvdd_mv = 1000;
-  int max_half = (int)floor(2.0 * 20.0 * log10((double)pvdd_mv /
-                                               (double)TAS_FULL_SCALE_MV));
-  if (max_half > 0) max_half = 0;
-  const double set_db = (double)max_half / 2.0 + 20.0 * log10((double)pct / 100.0);
+  int max = full ? 0 : (int)floor(2.0 * 20.0 * log10((double)pvdd_mv /
+                                                     (double)TAS_FULL_SCALE_MV));
+  if (max > 0) max = 0;
+  if (max_half) *max_half = max;
+  const double set_db = (double)max / 2.0 + 20.0 * log10((double)pct / 100.0);
   int half = (int)floor(set_db * 2.0 + 1e-9);
-  if (half > 0) half = 0;
+  return half > 0 ? 0 : half;
+}
+
+/* AGAIN takes the first -15.5 dB (7.6.1.21); the rest is a fixed
+ * DIG_VOL_CTL (7.6.1.15). */
+static void tas_level_compute(int32_t pvdd_mv, int32_t pct, bool full) {
+  if (pct < 1) pct = 1;
+  if (pct > 100) pct = 100;
+  int max_half = 0;
+  const int half = tas_level_half(pvdd_mv, pct, full, &max_half);
   const unsigned att = (unsigned)(-half);
   if (att <= TAS_AGAIN_MAX_STEPS) {
     s_again = (uint8_t)att;
@@ -235,6 +249,7 @@ typedef struct {
   uint8_t mod;
   int32_t pct;
   int32_t pvdd_mv; /* 0 = the build's */
+  bool full;       /* full gain */
 } tas_cfg_t;
 static portMUX_TYPE s_cfg_mux = portMUX_INITIALIZER_UNLOCKED;
 static tas_cfg_t s_cfg = {.pct = TAS_LEVEL_DEFAULT};
@@ -247,7 +262,8 @@ static void tas_load_settings(void) {
   s_mod = c.mod == 1U ? TAS_DAMP_MOD_1SPW : TAS_DAMP_MOD_BD;
   s_pvdd_saved = c.pvdd_mv > 0;
   s_pvdd_mv = s_pvdd_saved ? c.pvdd_mv : CONFIG_SPK_TAS5805M_PVDD_MV;
-  tas_level_compute(s_pvdd_mv, c.pct);
+  s_full = c.full;
+  tas_level_compute(s_pvdd_mv, c.pct, c.full);
 }
 
 /* ---- faults (7.5.3.3, 7.6.1.36-39) ---- */
@@ -593,11 +609,12 @@ static esp_err_t tas_configure(void) {
   if (err == ESP_OK) {
     tas_read_state();
     ESP_LOGI(TAG, "configured: I2S 32-bit, %s, %s, 768 kHz/175 kHz, level "
-             "%d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X) at PVDD %d mV, "
+             "%d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X), %s%d mV%s, "
              "EQ/DRC bypassed; %s",
              s_pbtl ? "PBTL" : "BTL", s_mod == TAS_DAMP_MOD_1SPW ? "1SPW" : "BD",
              (int)s_level_pct, (double)s_level_half_db / 2.0, s_again,
-             s_dig_vol, (int)s_pvdd_mv, state_name(s_state));
+             s_dig_vol, s_full ? "full gain (PVDD " : "at PVDD ",
+             (int)s_pvdd_mv, s_full ? " not used)" : "", state_name(s_state));
   }
   return err;
 }
@@ -621,9 +638,10 @@ static void tas_apply_level(void) {
   if (err == ESP_OK) err = tas_write(TAS_REG_DIG_VOL, s_dig_vol);
   if (playing) (void)tas_set_state(TAS_STATE_PLAY);
   if (err == ESP_OK) {
-    ESP_LOGI(TAG, "level %d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X) at PVDD "
-             "%d mV", (int)s_level_pct, (double)s_level_half_db / 2.0,
-             s_again, s_dig_vol, (int)s_pvdd_mv);
+    ESP_LOGI(TAG, "level %d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X), %s%d mV%s",
+             (int)s_level_pct, (double)s_level_half_db / 2.0, s_again, s_dig_vol,
+             s_full ? "full gain (PVDD " : "at PVDD ", (int)s_pvdd_mv,
+             s_full ? " not used)" : "");
   } else {
     ESP_LOGE(TAG, "level not written: %s", esp_err_to_name(err));
   }
@@ -795,10 +813,11 @@ static void tas_describe(char *buf, size_t len) {
 void amp_tas5805m_load_settings(void) {
   int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
   (void)settings_get_amp(&kind, &pbtl, &pct, &mod);
-  int32_t pvdd = 0;
+  int32_t pvdd = 0, full = 0;
   (void)settings_get_amp_pvdd_mv(&pvdd);
+  (void)settings_get_amp_full(&full);
   const tas_cfg_t c = {.pbtl = pbtl != 0, .mod = mod == 1 ? 1U : 0U,
-                       .pct = pct, .pvdd_mv = pvdd > 0 ? pvdd : 0};
+                       .pct = pct, .pvdd_mv = pvdd > 0 ? pvdd : 0, .full = full == 1};
   portENTER_CRITICAL(&s_cfg_mux);
   s_cfg = c;
   portEXIT_CRITICAL(&s_cfg_mux);
@@ -858,6 +877,31 @@ esp_err_t amp_tas5805m_set_pvdd(int32_t mv) {
   if (err == ESP_OK) {
     portENTER_CRITICAL(&s_cfg_mux);
     s_cfg.pvdd_mv = mv;
+    portEXIT_CRITICAL(&s_cfg_mux);
+    request(REQ_LEVEL);
+  }
+  return err;
+}
+
+esp_err_t amp_tas5805m_set_full_gain(bool full) {
+  portENTER_CRITICAL(&s_cfg_mux);
+  const tas_cfg_t c = s_cfg;
+  portEXIT_CRITICAL(&s_cfg_mux);
+  if (c.full == full) return ESP_OK;
+  /* The same loudness in the other mode, or the next quieter step: the
+   * highest percentage whose level is not above the one now. Full gain
+   * 0 dB at 100 % may be more than normal allows: then normal's 100 %.
+   * 1 % at the least: full gain's 1 % (-40 dB, 0.3 V peak) is above a few
+   * of normal's lowest percentages. */
+  const int32_t pvdd = c.pvdd_mv > 0 ? c.pvdd_mv : CONFIG_SPK_TAS5805M_PVDD_MV;
+  const int now = tas_level_half(pvdd, c.pct, c.full, NULL);
+  int32_t pct = 100;
+  while (pct > 1 && tas_level_half(pvdd, pct, full, NULL) > now) pct--;
+  const esp_err_t err = settings_set_amp_full(full ? 1 : 0, pct);
+  if (err == ESP_OK) {
+    portENTER_CRITICAL(&s_cfg_mux);
+    s_cfg.full = full;
+    s_cfg.pct = pct;
     portEXIT_CRITICAL(&s_cfg_mux);
     request(REQ_LEVEL);
   }

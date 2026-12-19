@@ -48,6 +48,7 @@ typedef struct {
   int32_t pvdd_mv;   /* used for the level */
   int32_t pvdd_build_mv;
   bool pvdd_saved;   /* corrected on the page */
+  bool full_gain;    /* 100 % is AGAIN 0 dB, the supply cuts above it */
   bool pbtl;
   uint8_t modulation; /* 0 BD, 1 1SPW */
   uint8_t faults[4];  /* CHAN_FAULT, GLOBAL_FAULT1, GLOBAL_FAULT2, OT_WARNING */
@@ -68,6 +69,12 @@ esp_err_t amp_tas5805m_set_level(int32_t pct);
 /* The supply used for 100 %, in mV (0 = the build's value): saved, the
  * level is applied again. */
 esp_err_t amp_tas5805m_set_pvdd(int32_t mv);
+/* Full gain (true): 100 % of the level is the TAS's 0 dB, 29.5 V peak,
+ * whatever the supply; what goes above the supply is cut. Normal (false):
+ * 100 % is the loudest clean output PVDD allows. The level changes with
+ * it to keep the loudness (or the next quieter step); both are saved
+ * together, then applied. */
+esp_err_t amp_tas5805m_set_full_gain(bool full);
 /* Three more attempts to find a TAS that did not answer, no restart. */
 esp_err_t amp_tas5805m_retry(void);
 /* Clears the TAS's latched faults (7.6.1.43) and the counts. */

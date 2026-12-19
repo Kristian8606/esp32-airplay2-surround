@@ -101,6 +101,11 @@ esp_err_t settings_set_amp(int32_t kind, int32_t pbtl, int32_t level_pct,
  * value. */
 esp_err_t settings_get_amp_pvdd_mv(int32_t *mv);
 esp_err_t settings_set_amp_pvdd_mv(int32_t mv);
+/* Full gain (1): 100 % of the level is the TAS5805M's 0 dB, whatever the
+ * supply; 0 (also when nothing saved): 100 % is the loudest clean output
+ * PVDD allows. Saved with the level that goes with it, in one write. */
+esp_err_t settings_get_amp_full(int32_t *full);
+esp_err_t settings_set_amp_full(int32_t full, int32_t level_pct);
 
 /* The wired latency measurement's chirp level, dBFS peak; fallback when
  * nothing saved. */
