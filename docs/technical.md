@@ -2,6 +2,84 @@
 
 [← Back to the README](../README.md)
 
+## How it works
+
+The Apple TV sends surround sound over AirPlay 2 only to a receiver that says
+it accepts it. The Streamer says so, receives the whole multichannel stream
+and shares it with the speakers:
+
+1. **The Streamer is the only AirPlay receiver.** It announces 5.1 and
+   8-channel AAC, so the Apple TV sends it the full multichannel stream (its
+   own 5.1.2 render of Dolby Atmos and 7.1). mDNS, HAP pairing,
+   RTSP and the Apple TV's PTP clock all run there.
+2. **It forwards, it does not decode.** Every instruction from the Apple TV
+   (format, key, start, flush, pause, volume, timing) is passed to the
+   speakers over a small control protocol, and every encrypted audio packet
+   is copied byte for byte to each speaker. The Streamer reads the stream into
+   a 4 MiB buffer (8 MiB on the ESP32-P4) and sends each speaker from it, so
+   at a track change the
+   old track is dropped from the buffer at once instead of being sent only
+   to be thrown away.
+3. **Every speaker decodes only its own channel.** One ESP32-S3 cannot decode
+   all eight channels in real time, and it does not need to. A speaker is
+   not an AirPlay receiver: it finds the Streamer by mDNS, decrypts the stream
+   with the key the Streamer passed on and plays its channel
+   on **both outputs** of its DAC or amplifier (L = R), so you can drive one
+   speaker or a subwoofer amplifier, or, in **bi-amp** mode, the woofer on one
+   output and the tweeter on the other through its crossover.
+4. **One two-way Apple clock for all.** The Streamer measures both directions
+   of the PTP path with Sync / Follow_Up and Delay_Req / Delay_Resp, then
+   publishes one smooth clock line. Every board on the same access point
+   shares its beacon timer (TSF). Eight times a second the Streamer tells the
+   speakers "the Apple TV's time P is TSF T". Each speaker converts T to its
+   own clock and plays every sample at the moment the Apple TV scheduled it.
+   (On the ESP32-P4 the Wi-Fi radio is the board's ESP32-C6: a firmware of
+   this project on the C6, installed by the Streamer itself, marks the TSF
+   with a pulse on a wire that the P4 timestamps in hardware.)
+
+You choose each speaker's role (Front Left, Centre, Subwoofer, …) on the
+Streamer's page, even while music is playing. Start with two or three
+speakers and add the rest later.
+
+```
+                       ┌─────────────────────────────┐
+   Apple TV ──AirPlay──►  Streamer (ESP32-S3 or -P4)  │
+   (PTP clock)         │  pairing · RTSP · PTP        │
+                       │  no decoder, no audio output │
+                       └─────┬──────────────┬─────────┘
+              control + time │              │ the same audio packets,
+              (TCP, port 7100)              │ unchanged, to every speaker
+         ┌──────────┬────────┴─┬────────────┴┬────────────┐
+         ▼          ▼          ▼             ▼            ▼
+       ESP32      ESP32      ESP32         ESP32        ESP32    (… up to 8)
+      Front L    Front R    Centre       Subwoofer    Top L/R
+         │          │          │             │            │
+        amp        amp        amp           amp          amp
+         │          │          │             │            │
+      speaker    speaker    speaker      subwoofer     speaker
+```
+
+### Sync, as measured
+
+| What | Measured |
+|---|---|
+| TSF reading jitter per board | ~4.5 µs rms, averaged by a 64-point line fit |
+| Clock difference speaker ↔ speaker | a few µs (from the fits) |
+| Playout error of each speaker | within ±0.4 ms, corrected slowly by the I2S servo |
+| Speaker ↔ speaker in practice | 0.1–0.3 ms, about 3–10 cm of sound travel |
+| Transport delay of the time messages | 3–60 ms, does not matter by design |
+
+The time messages carry a TSF timestamp rather than "now", so their travel
+time over Wi-Fi is not added to the speaker's clock offset. TSF reading and
+fit errors still matter. Speaker playout logs measure following the Streamer
+line; they do not measure the acoustic offset to a HomePod.
+
+In a captured **v4.5.33** cold start the Apple clock became ready **80 ms**
+after the master was identified, before audio stream SETUP. The speaker
+reported its first audio **172 ms after the anchor**, and **223 ms** on a
+later start. These are observed starts, not guaranteed latency on every
+network.
+
 ## Audio formats
 
 The Streamer advertises these formats and the Apple TV chooses one per

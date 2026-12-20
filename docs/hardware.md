@@ -1,9 +1,94 @@
-# Assembly and wiring
+# Hardware: parts and wiring
 
 [← Back to the README](../README.md)
 
+What to get for the Streamer and for every speaker, then how to wire a
+speaker.
+
+## What you need
+
+### The Streamer
+
+| Part | Notes |
+|---|---|
+| **One ESP32-S3 board**, the same type as the speakers (N8R8, or N16R8: see the note below), with a **UART port** besides its native USB port (DevKitC boards have both) | It has no audio output: no DAC, no amplifier, no wiring. A USB supply is all it needs. It is flashed and logs over its UART port; the native USB port takes the [USB player](usb-player.md#usb-player-experimental)'s drive. |
+| *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Streamer with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](install.md#p4-boards), [how it works](p4-streamer-bringup.md)). The speakers stay ESP32-S3. |
+| **A place with a good signal** | It receives the stream from the Apple TV and sends it again to every speaker, so it carries the most Wi-Fi traffic. Near the access point is best. |
+| *Optional:* **a USB stick** | Music for the [USB player](usb-player.md#usb-player-experimental): FAT32. On the S3 it goes on the native USB port, which needs 5 V from the board; on the P4 on its high-speed USB port. |
+| *Optional:* **INMP441 I2S microphone** | For [room calibration](calibration.md#room-calibration): VDD → 3V3, GND and L/R → GND, SCK → GPIO 5, WS → GPIO 6 (GPIO 52 on the P4), SD → GPIO 4 (changeable in `menuconfig`). The FireBeetle 2 ESP32-P4 has a PDM microphone on the board and the Waveshare ESP32-P4-NANO an ES8311 codec's; each board's own is used by default. |
+
+### Streamer: ESP32-S3 or ESP32-P4
+
+The Streamer runs the same firmware on both, built for its chip. A **P4 Streamer supports the most
+features**; an S3 Streamer does everything the speakers need, with the
+limits below. The speakers are always ESP32-S3.
+
+| Streamer | ESP32-S3 (N8R8 / N16R8) | ESP32-P4 (FireBeetle 2, Waveshare P4-NANO) |
+|---|---|---|
+| CPU, memory | 2 cores at 240 MHz, 8 MB PSRAM | 2 cores at 360 MHz (chip v1.x) or 400 MHz (v3.x), 32 MB PSRAM |
+| Wi-Fi | its own, 2.4 GHz | the board's ESP32-C6, 2.4 GHz; the Streamer installs the C6's firmware itself |
+| Relay buffer (AirPlay music and films) | 4 MiB | 8 MiB |
+| USB port for the player | full speed, about **8.4 Mbit/s** measured: a **5.1 / 7.1 WAV** is too heavy and stops every few seconds to buffer; FLAC of the same file plays | **high speed** (USB 2.0), its own port: a heavy **7.1 WAV** plays without a stop, no bitrate warning |
+| 7.1 at 24-bit from the USB player | a dense film mix is at the limit of the CPU and stops now and then; 16-bit plays | more CPU to spare |
+| AirPlay artwork on the Now playing card | — (the picture would take up to 2 MB of the memory the relay needs; Apple Home still shows its own) | yes |
+| Covers of USB music | sent to the page as they are in the file | turned into small thumbnails by the P4's JPEG hardware and kept on the stick (folder `.airplay-covers-v1`), so the page shows them quickly |
+| Player start | 2 s | 1 s |
+| Calibration microphone | INMP441 | INMP441, or the board's own: the FireBeetle 2's PDM microphone, the Waveshare P4-NANO's ES8311 codec |
+| Console, flashing | its UART port (the native USB port is the player's) | the board's USB-C: USB-Serial/JTAG on the FireBeetle 2, a UART on the Waveshare P4-NANO |
+| Flash | 8 MB, or 16 MB ([16 MB flash](install.md#16-mb-flash)) | 16 MB, with 6 MB firmware slots |
+
+Both Streamers are measured: an S3 Streamer's limits above, and on a P4
+Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
+
+### Per speaker (one set for every position)
+
+| Part | Notes |
+|---|---|
+| **ESP32-S3 board with 8 MB flash and 8 MB PSRAM** (N8R8), e.g. ESP32-S3-DevKitC-1 N8R8, or with 16 MB flash (N16R8, see the note below) | PSRAM is required: the stream buffer alone takes 6 MB. Boards without PSRAM (or with 2 MB) will not work. Pins: [Speaker pins](#speaker-pins). |
+| **Audio output**, one of: | |
+| &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds ([wiring](#option-a--i2s-amplifier-max98357a)). |
+| &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel** ([wiring](#option-b--dac--any-amplifier)). |
+| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([TAS5805M amplifier](tas5805m-amplifier.md)). |
+| **Speaker(s)**, 4–8 Ω | One full-range driver, or a woofer + tweeter pair (see [Option B](#option-b--dac--any-amplifier)). |
+| **Power supply** | 5 V USB (≥ 1 A) for the ESP32-S3; a separate supply for a larger amplifier (e.g. 12 V ≥ 2 A, as your amplifier requires). |
+| **Enclosure** | 3D-printed, wooden or an existing speaker box. |
+| Jumper wires or a small PCB | 5 wires for the I2S connection. |
+
+### Number of boards
+
+| System | Boards | Positions |
+|---|---|---|
+| 5.1 | 1 Streamer + 6 speakers | Front L, Front R, Centre, Subwoofer, Surround L, Surround R |
+| 5.1.2 (Dolby Atmos) | 1 Streamer + 8 speakers | the 5.1 positions + Top L, Top R |
+| Start small | 1 Streamer + 2–3 speakers | e.g. Front L + Front R (+ Centre) |
+
+A channel without a speaker is simply not played. The **centre carries most
+of the dialogue**, so build it early.
+
+### Sender and network
+
+- An **Apple TV** for 5.1 / 5.1.2 (surround is sent only by the Apple TV; an
+  iPhone, iPad or Mac sends stereo, which the speakers play as well).
+- A **2.4 GHz Wi-Fi** network with good coverage at every speaker (the
+  ESP32-S3 and the P4 board's ESP32-C6 have no 5 GHz radio).
+- **All boards on the same access point.** The shared clock is that access
+  point's beacon timer: each access point, and each node of a mesh system,
+  has its own. A speaker on another access point logs a warning and stays
+  silent.
+
+> [!IMPORTANT]
+> **16 MB flash modules (ESP32-S3 N16R8).** The 8 MB flash of the N8R8
+> boards is nearly full: the Streamer keeps a copy of the speaker firmware to
+> update the speakers, and that copy has only about 110 KB of room left. A
+> board with 16 MB can already use its full flash
+> ([16 MB flash](install.md#16-mb-flash)); new features will need it. **If you buy
+> boards now, buy N16R8.** 8 MB boards build and update as before. The
+> ESP32-P4 Streamer has 16 MB anyway.
+
+## Speaker wiring
+
 The Streamer needs no wiring (only the optional calibration microphone, see
-[What you need](../README.md#the-streamer)). Everything below is for the speakers.
+[The Streamer](#the-streamer)). Everything below is for the speakers.
 
 > [!NOTE]
 > The GPIOs below are the defaults ([all of them](#speaker-pins)). They can be

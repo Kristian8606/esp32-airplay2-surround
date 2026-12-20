@@ -63,7 +63,7 @@ Below it, one tile per connected speaker, side by side:
 | **Role** | which channel it plays: Front Left … Top Right, or Mono mix |
 | **Level (dB)** | trim from −30 to 0 dB; turn the louder speakers down, the quietest stays at 0 dB |
 | **Delay (ms)** | 0–50 ms; about **2.9 ms per metre** a speaker is closer to the listener than the farthest one |
-| **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](../README.md#subwoofer-and-bass)) |
+| **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](setup.md#subwoofer-and-bass)) |
 | **Crossover (stereo)** | subwoofer only: Off, 80, 100, 120 (default) or 150 Hz, a 24 dB/oct Linkwitz-Riley low-pass for stereo sources; the LFE of 5.1/5.1.2 plays direct |
 | **Polarity** | subwoofer only: 0° or 180°, when the subwoofer and the fronts cancel around the crossover |
 | **Front speakers (stereo)** | subwoofer only: **High-pass at crossover** (default) gives the front pair and a mono mix speaker the matching 24 dB/oct high-pass, so they add up flat with the subwoofer; **Full range** keeps their bass. They play full range by themselves while no subwoofer is connected, its crossover is Off, or the source is 5.1/7.1 |

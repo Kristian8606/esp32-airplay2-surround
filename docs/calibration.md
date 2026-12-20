@@ -66,7 +66,7 @@ themselves.
 ## Room calibration
 
 **Levels and delays**, at the top of the page. An optional **INMP441 microphone** on the
-Streamer (wiring in [The Streamer](../README.md#the-streamer)), or on the
+Streamer (wiring in [The Streamer](hardware.md#the-streamer)), or on the
 ESP32-P4 board its own PDM microphone (**Surround Build Role → Calibration
 microphone type**), measures every speaker from your seat and suggests its
 **delay** and **level**, in about 2 s per speaker:
@@ -742,7 +742,7 @@ REW's filters then go to the marked speaker from the same window:
   after the other) but loses any from elsewhere, such as Room EQ. The
   crossover, polarity and delay stay.
 - Saved, the speaker's card on Calibration & Room EQ says *EQ from REW* and
-  shows the filters and their curve ([Room EQ or REW](#room-eq-or-rew-a-cards-two-tabs)).
+  shows the filters and their curve ([Room EQ or REW](#room-eq-or-rew-a-cards-tabs)).
 - EQ On or Off stays as it was: press **EQ On** to hear or measure the
   result.
 

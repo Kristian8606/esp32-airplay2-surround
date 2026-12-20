@@ -4,13 +4,13 @@
 
 ## 1. Install ESP-IDF
 
-The firmware is built with **ESP-IDF v6.1**. On Linux and macOS, download
-it and install its tools for the ESP32-S3 and ESP32-P4 (`install.sh` is
-ESP-IDF's own installer, in the folder the first line makes):
+The firmware is built with **ESP-IDF v6.1** (v6.1.1 builds it too). On Linux
+and macOS, download it and install its tools for the ESP32-S3 and ESP32-P4
+(`install.sh` is ESP-IDF's own installer, in the folder the first line makes):
 
 ```bash
-git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf-v6.1
-~/esp-idf-v6.1/install.sh esp32s3,esp32p4
+git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf
+~/esp-idf/install.sh esp32s3,esp32p4
 ```
 
 On Windows use Espressif's installer, version v6.1; Espressif's
@@ -20,10 +20,36 @@ explains both ways.
 Then, in every new terminal, load ESP-IDF; it makes `idf.py` available:
 
 ```bash
-. ~/esp-idf-v6.1/export.sh
+. ~/esp-idf/export.sh
 ```
 
-On Windows, open the ESP-IDF terminal the installer adds.
+With ESP-IDF in another folder, use the `export.sh` in that folder. After
+switching ESP-IDF to another version, such as v6.1.1, run its `install.sh`
+once more. On Windows, open the ESP-IDF terminal the installer adds.
+
+### Windows
+
+Espressif's [installer for Windows](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/get-started/windows-setup.html),
+version v6.1, installs ESP-IDF and its tools. Then work in the **ESP-IDF
+terminal** it adds to the Start menu: it loads ESP-IDF by itself.
+
+> [!NOTE]
+> **Windows:** make a new clone if yours was made with
+> `core.autocrlf=true` before this version. The repository's
+> `.gitattributes` now checks every text file out with LF line endings, but
+> an old clone keeps its CRLF files.
+>
+> **Windows, ESP32-P4:** the P4's Wi-Fi component (`esp_hosted`) has files
+> deeper than Windows' 260-character path limit, and the component manager
+> then stops with `FileNotFoundError` while it unpacks it. Turn on long
+> paths once (PowerShell as administrator, then a new terminal):
+>
+> ```powershell
+> New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force
+> ```
+>
+> or keep the paths short: clone to a short folder such as `C:\esp\surround`
+> and set `$env:IDF_COMPONENT_CACHE_PATH = "C:\esp\cache"` before the build.
 
 ## 2. Get the code
 
@@ -55,7 +81,9 @@ Both use the shared settings in `sdkconfig.defaults`; the Streamer adds
 or `sdkconfig.defaults.esp32p4` for the chip. Each is an ordinary ESP-IDF
 project: go into its folder and run `idf.py` as usual. The speaker is its
 own project with its own `build/` and settings: it is always built for the
-ESP32-S3, whatever chip the Streamer was set to. No `set-target` is needed.
+ESP32-S3, whatever chip the Streamer was set to. No `set-target` is needed,
+since the ESP32-S3 is the default; `idf.py set-target esp32s3` (as in the
+README) starts the settings from the defaults, so run it before `menuconfig`.
 The ESP32-C6
 firmware of the P4 board is in `coprocessor/c6/`; the Streamer carries a
 built copy and installs it on the C6 by itself.
