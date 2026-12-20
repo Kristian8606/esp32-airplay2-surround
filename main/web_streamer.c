@@ -281,8 +281,10 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   }
   /* Saved with the delay Room EQ sets. What the alignment was measured
    * with ends it when it changes, and Calibrate then measures the subwoofer
-   * by its chirp as before: its delay set by hand, its crossover, the front
-   * speakers' setting, or which speaker is the subwoofer. */
+   * by its chirp as before: its delay or polarity set by hand, its
+   * crossover, the front speakers' setting, or which speaker is the
+   * subwoofer. Room EQ's Apply timing sends the polarity with sub_align_ms,
+   * so it never ends here. */
   if (!error && sub_align) {
     e = strm_speakers_set_sub_align(!cJSON_IsFalse(sub_align), (int32_t)align_us);
     if (e != ESP_OK) error = esp_err_to_name(e);
@@ -290,6 +292,9 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
     const char *why = NULL;
     if (was_sub && (cfg.fields & SURROUND_SET_DELAY) && cfg.delay_us != was.delay_us) {
       why = "its delay was set by hand";
+    } else if (was_sub && (cfg.fields & SURROUND_SET_INVERT) &&
+               (cfg.invert != 0U) != (was.invert != 0U)) {
+      why = "its polarity was set by hand";
     } else if (was_sub && (cfg.fields & SURROUND_SET_LOWPASS) &&
                cfg.lowpass_hz != was.lowpass_hz) {
       why = "its crossover changed";

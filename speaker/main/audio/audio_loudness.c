@@ -16,6 +16,18 @@ static volatile uint32_t s_cfg;
 
 #define CFG_ENABLED 0x80000000U
 
+/* The speaker's level trim (tenths of a dB, 0 or below), written by the link
+ * task, read by the playout task and the web server. It is part of the
+ * output gain the playout applies, but it only matches this speaker to the
+ * others at the seat: the listener hears the sender's volume. Loudness takes
+ * it out again, so every speaker gets the same correction. */
+static volatile int32_t s_trim_db10;
+
+void audio_loudness_set_trim_db10(int32_t trim_db10) {
+  if (trim_db10 > 0) trim_db10 = 0;
+  __atomic_store_n(&s_trim_db10, trim_db10, __ATOMIC_RELEASE);
+}
+
 /* Volume turned down (more correction): the boost glides up by at most this
  * many dB of attenuation per 256-frame block (5.8 ms), 86 dB/s, so it never
  * steps. Volume turned up (less correction): the boost follows at once, in
@@ -75,12 +87,25 @@ esp_err_t audio_loudness_set(bool enabled, int32_t reference_db, bool save) {
   return settings_set_loudness(enabled, reference_db);
 }
 
-/* Output gain (Q15) -> attenuation to compensate, dB (0 = none). */
+/* Less than this is the gain's Q15 rounding, not a quieter volume. */
+#define MIN_ATT_DB 0.01f
+
+/* The volume of an output gain (Q15, above 0), dB (0 or below): the gain
+ * without the trim. */
+static float volume_db(int32_t gain_q15) {
+  if (gain_q15 >= 32768) return 0.0f;
+  const float db = 20.0f * log10f((float)gain_q15 * (1.0f / 32768.0f)) -
+                   (float)__atomic_load_n(&s_trim_db10, __ATOMIC_ACQUIRE) / 10.0f;
+  return db < -MIN_ATT_DB ? db : 0.0f;
+}
+
+/* Output gain (Q15) -> attenuation to compensate, dB (0 = none). Under
+ * MIN_ATT_DB is none (full volume with a trim, a volume at the reference):
+ * the output stays bit-exact. */
 static float target_att_db(uint32_t cfg, int32_t gain_q15) {
-  if (!(cfg & CFG_ENABLED) || gain_q15 <= 0 || gain_q15 >= 32768) return 0.0f;
-  const float level_db = 20.0f * log10f((float)gain_q15 * (1.0f / 32768.0f));
-  float att = -level_db - (float)(cfg & 0xffU);
-  if (att < 0.0f) att = 0.0f;
+  if (!(cfg & CFG_ENABLED) || gain_q15 <= 0) return 0.0f;
+  float att = -volume_db(gain_q15) - (float)(cfg & 0xffU);
+  if (att < MIN_ATT_DB) att = 0.0f;
   if (att > AUDIO_LOUDNESS_MAX_ATT_DB) att = AUDIO_LOUDNESS_MAX_ATT_DB;
   return att;
 }
@@ -94,9 +119,7 @@ void audio_loudness_get_status(audio_loudness_status_t *out) {
   out->enabled = (cfg & CFG_ENABLED) != 0U;
   out->reference_db = (int32_t)(cfg & 0xffU);
   out->output_silent = gain <= 0;
-  out->output_db = gain <= 0 ? 0.0f
-                 : gain >= 32768 ? 0.0f
-                 : 20.0f * log10f((float)gain * (1.0f / 32768.0f));
+  out->output_db = gain <= 0 ? 0.0f : volume_db(gain);
   out->correction_db = target_att_db(cfg, gain);
 }
 

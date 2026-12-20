@@ -705,6 +705,8 @@ subwoofer's level against the fronts together and sets it, or says how
 far to turn its amplifier up. Calibrate keeps that timing afterwards, and
 it holds for films too
 ([Subwoofer and front speakers](docs/calibration.md#subwoofer-and-front-speakers)).
+Switching the polarity in the **Bass** window by hand ends that alignment,
+as a new crossover does; align again in Room EQ afterwards.
 
 **Room EQ** measures each front with its high-pass, and its target rolls off
 with it, so it never boosts the bass the subwoofer now plays; the subwoofer

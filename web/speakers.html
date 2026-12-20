@@ -448,10 +448,10 @@ function bassDraw(){
   st.fh?'The front speakers get a matching '+st.lp+' Hz high-pass and add up flat with the subwoofer. They play full range again while the subwoofer is offline, and with 5.1/5.1.2.':
   'The front speakers keep their bass and the subwoofer adds to it.';
  bd.querySelectorAll('[data-inv]').forEach(b=>b.classList.toggle('on',(b.dataset.inv==='1')===st.inv));
- /* Room EQ's alignment holds for the crossover and front setting it was
-  * measured with: the Streamer ends it when either changes. */
+ /* Room EQ's alignment holds for the crossover, front setting and polarity
+  * it was measured with: the Streamer ends it when one of them changes. */
  const al=bdQ('#bd-al');al.hidden=!bassCtx.aligned;
- if(bassCtx.aligned)al.textContent=st.lp!==bdSt0.lp||(!off&&st.fh!==bdSt0.fh)?'Saving this ends the subwoofer\'s alignment from Room EQ: align it again there afterwards.':'The subwoofer is aligned with the fronts in Room EQ. A new crossover or front speakers setting ends that.';
+ if(bassCtx.aligned)al.textContent=st.lp!==bdSt0.lp||(!off&&st.fh!==bdSt0.fh)||st.inv!==bdSt0.inv?'Saving this ends the subwoofer\'s alignment from Room EQ: align it again there afterwards.':'The subwoofer is aligned with the fronts in Room EQ. A new crossover, front speakers setting or polarity ends that.';
 }
 async function bassSave(){
  const m=bdQ('#bd-msg'),b=bdQ('.bd-save');

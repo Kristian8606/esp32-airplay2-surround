@@ -15,6 +15,7 @@
 #include "airplay_log.h"
 #include "amp_control.h"
 #include "audio_eq.h"
+#include "audio_loudness.h"
 #include "sound_engine.h"
 #include "cal_chirp.h"
 #include "cal_playback.h"
@@ -73,7 +74,8 @@ static volatile bool s_idle = true; /* no link and no stream */
 static volatile bool s_config_dirty;
 static volatile int s_link_fd = -1;
 /* Tuning from the Streamer web page (settings_get_surround_tuning). The trim
- * scales the sender's volume here; audio and loudness see the product. */
+ * scales the sender's volume here: the audio plays the product, loudness
+ * follows the sender's volume alone (apply_volume). */
 static int32_t s_trim_db10;
 static int32_t s_delay_us;
 static int32_t s_sender_volume_q15 = 32768;
@@ -277,6 +279,8 @@ static void apply_stereo_route(void) {
 static void apply_volume(void) {
   const double gain = pow(10.0, (double)s_trim_db10 / 200.0);
   sound_engine_set_volume_q15((int32_t)lround(s_sender_volume_q15 * gain));
+  /* Loudness follows the sender's volume, not the trim in it. */
+  audio_loudness_set_trim_db10(s_trim_db10);
 }
 
 #if defined(SURROUND_PROTO_MEASURE)

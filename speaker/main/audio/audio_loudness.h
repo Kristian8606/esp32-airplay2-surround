@@ -11,10 +11,12 @@
  *   low shelf  130 Hz, slope 0.4, gain 0.52 dB per dB of attenuation
  *   high shelf 10.5 kHz, slope 1.0, gain 0.15 dB per dB of attenuation
  *
- * Attenuation = output level below the reference (the output gain set by the
+ * Attenuation = volume below the reference (the output gain set by the
  * AirPlay volume, minus the user's reference offset), limited to 40 dB. The
- * boost is always smaller than the attenuation, so the result never exceeds
- * full scale.
+ * speaker's level trim is in the output gain but not in the volume: it only
+ * matches the speaker to the others at the seat, so every speaker gets the
+ * same correction. The boost is always smaller than the attenuation, so the
+ * result never exceeds full scale.
  *
  * Runs in the playout task right after the output volume, so it follows the
  * volume at once (the EQ runs before the PCM buffer, seconds earlier). When
@@ -42,7 +44,7 @@ typedef struct {
   bool enabled;
   int32_t reference_db;   /* 0..AUDIO_LOUDNESS_REF_MAX_DB */
   bool output_silent;     /* volume at minimum / muted */
-  float output_db;        /* current output gain, dB (<= 0) */
+  float output_db;        /* volume now: the output gain without the trim, dB (<= 0) */
   float correction_db;    /* attenuation the filters compensate, dB */
 } audio_loudness_status_t;
 
@@ -51,6 +53,9 @@ esp_err_t audio_loudness_init(void);
 /* Apply now; also store in NVS when save is true. */
 esp_err_t audio_loudness_set(bool enabled, int32_t reference_db, bool save);
 void audio_loudness_get_status(audio_loudness_status_t *out);
+/* The speaker's level trim in tenths of a dB (0 or below; 0 without one),
+ * set with the volume it is part of (spk_link.c). */
+void audio_loudness_set_trim_db10(int32_t trim_db10);
 
 /* Playout task only. gain_q15 is the output volume just applied
  * (0..32768, 32768 = 0 dB). Samples are interleaved stereo. */

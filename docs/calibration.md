@@ -612,9 +612,10 @@ difference again). It does this only when every front was measured in that
 run, and only within the 50 ms limit; otherwise the subwoofer keeps its
 delay and its note says why. The alignment ends, and Calibrate measures the
 subwoofer by its chirp again, when what it was measured with changes: the
-subwoofer's delay set by hand, its crossover, **Front speakers** (High-pass
-or Full range), or which speaker is the subwoofer. The **Bass** window says
-so before you save such a change. Align again after moving the subwoofer.
+subwoofer's delay or polarity set by hand, its crossover, **Front speakers**
+(High-pass or Full range), or which speaker is the subwoofer. The **Bass**
+window says so before you save such a change. Align again after moving the
+subwoofer.
 
 The delay found holds for films too: in 5.1 and 5.1.2 the LFE skips the
 low-pass and the fronts skip the high-pass, and the two filters delay
