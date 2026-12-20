@@ -35,8 +35,8 @@ controlled from its web page.*
 <table>
   <tr>
     <td align="center" colspan="2">
-      <a href="images/speaker-amplifier-card.png"><img src="images/speaker-amplifier-card.png" alt="A speaker's page with its Amplifier card: TAS5805M at I2C 0x2D in Play, PVDD 12 V, no faults, the level at 100 % = -8 dB, 11.7 V peak, 8.6 W into 8 ohm, BTL woofer and tweeter" width="100%"></a>
-      <br><sub><b>The Amplifier card</b> on a speaker with a TAS5805M: its state and I2C address, PVDD, faults, the level like an amplifier's level pot (dB, peak voltage, power into the speaker), BTL or PBTL and the modulation</sub>
+      <a href="images/speaker-amplifier-card.png"><img src="images/speaker-amplifier-card.png" alt="A speaker's page with its Amplifier card: TAS5805M at I2C 0x2D in Play, PVDD 12 V, no faults, the mode Normal or Full gain, the level at 70 % = -11.5 dB, 7.8 V peak, 3.9 W into 8 ohm, BTL woofer and tweeter" width="100%"></a>
+      <br><sub><b>The Amplifier card</b> on a speaker with a TAS5805M: its state and I2C address, PVDD, faults, the mode (Normal or Full gain), the level like an amplifier's level pot (dB, peak voltage, power into the speaker), BTL or PBTL and the modulation</sub>
     </td>
   </tr>
   <tr>

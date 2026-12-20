@@ -7,7 +7,7 @@ amplifier. The TAS5805M is a small digital class-D amplifier: the ESP32-S3
 sends it the audio over I2S, and sets it up and watches it over I2C. One
 chip, two channels, up to 2 × 23 W (or 1 × 45 W in PBTL), no DAC.
 
-<a href="../images/speaker-amplifier-card.png"><img src="../images/speaker-amplifier-card.png" alt="The speaker's Amplifier card with a TAS5805M: Play at I2C 0x2D, PVDD 12 V, no faults, level 100 % = -8 dB, 11.7 V peak, 8.6 W into 8 ohm, BTL" width="100%"></a>
+<a href="../images/speaker-amplifier-card.png"><img src="../images/speaker-amplifier-card.png" alt="The speaker's Amplifier card with a TAS5805M: Play at I2C 0x2D, PVDD 12 V, no faults, mode Normal or Full gain, level 70 % = -11.5 dB, 7.8 V peak, 3.9 W into 8 ohm, BTL" width="100%"></a>
 
 - [What the TAS5805M does here](#what-the-tas5805m-does-here)
 - [What you need](#what-you-need)
