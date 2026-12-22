@@ -79,6 +79,8 @@ typedef struct {
   surround_hello_t hello;
   surround_config_t config; /* last CONFIG from the speaker */
   bool config_valid;
+  surround_outputs_t outputs; /* last OUTPUTS, follows every CONFIG */
+  bool outputs_valid;
   surround_status_t status; /* last STATUS */
   int64_t status_us;        /* when it came, 0 = never */
   /* Audio target (strm_audio_target_t), from START_RESULT; 0 while none. */
@@ -485,12 +487,25 @@ void strm_speakers_send(surround_msg_type_t type, const void *payload,
   xSemaphoreGive(s_lock);
 }
 
+/* Whether id is on this board: 0 its only speaker (both outputs), 1 or 2 the
+ * one of two on the left or right output, -1 not here. Caller holds s_lock. */
+static int id_output(const strm_speaker_t *sp, const uint8_t id[6]) {
+  if (!strm_same_board(sp->hello.mac, id)) return -1;
+  const bool second = (id[0] & STRM_ID_SECOND) != 0U;
+  if (!sp->config_valid || !sp->outputs_valid || !(sp->outputs.flags & SURROUND_OUTPUTS_EACH) ||
+      !surround_pair_valid(sp->config.channel, sp->outputs.second))
+    return second ? -1 : 0;
+  const bool left_second = sp->config.channel > sp->outputs.second;
+  return second == left_second ? 1 : 2;
+}
+
 #if defined(SURROUND_PROTO_MEASURE)
 /* The REW mode's state for this speaker. Caller holds s_lock. */
 static void send_measure(strm_speaker_t *sp) {
   surround_measure_t m = s_measure;
-  m.play = m.active && s_measure_mac_valid &&
-           memcmp(sp->hello.mac, s_measure_mac, sizeof(s_measure_mac)) == 0;
+  const int out = m.active && s_measure_mac_valid ? id_output(sp, s_measure_mac) : -1;
+  m.play = out >= 0;
+  if (out > 0) m.way = out == 1 ? SURROUND_MEASURE_WAY_LEFT : SURROUND_MEASURE_WAY_RIGHT;
   send_frame(sp, SURROUND_MSG_SET_MEASURE, &m, sizeof(m));
 }
 #endif
@@ -597,6 +612,7 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
 #endif
       memcpy(&sp->config, p, sizeof(sp->config));
       sp->config_valid = true;
+      sp->outputs_valid = false; /* until the OUTPUTS that follows it */
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
       if (sp->config.channel != old_channel) audio_changed();
 #endif
@@ -609,6 +625,20 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
       if (sp->config.highpass_hz || sp->config.invert)
         AP_LOGI(TAG, "speaker %s: high-pass %u Hz, polarity %s", spk_label(sp),
                 (unsigned)sp->config.highpass_hz, sp->config.invert ? "180" : "0");
+      break;
+    }
+    case SURROUND_MSG_OUTPUTS: {
+      if (len != sizeof(sp->outputs)) break;
+      memcpy(&sp->outputs, p, sizeof(sp->outputs));
+      sp->outputs_valid = true;
+      if (sp->outputs.second != SURROUND_ROLE_NONE)
+        AP_LOGI(TAG, "speaker %s: right output channel %d, trim %.1f dB, delay %" PRId32 " us",
+                spk_label(sp), (int)sp->outputs.second, sp->outputs.trim_db10 / 10.0,
+                sp->outputs.delay_us);
+#if defined(SURROUND_PROTO_MEASURE)
+      /* REW mode: the marked speaker may be on the other output now. */
+      if (s_measure.active && sp->state != SPK_CONNECTED && !sp->fw_only) send_measure(sp);
+#endif
       break;
     }
     case SURROUND_MSG_CAL_RESULT: {
@@ -1117,6 +1147,8 @@ size_t strm_speakers_list(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]) {
     o->state = state_name(sp->state);
     o->config_valid = sp->config_valid;
     o->config = sp->config;
+    o->outputs_valid = sp->config_valid && sp->outputs_valid;
+    o->outputs = sp->outputs;
     o->audio = sp->audio_port != 0 || sp->rt_data_port != 0;
     /* A STATUS older than three periods is stale. */
     o->status_valid = sp->status_us != 0 &&
@@ -1135,6 +1167,61 @@ size_t strm_speakers_list(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]) {
   }
   xSemaphoreGive(s_lock);
   return n;
+}
+
+size_t strm_speakers_list_each(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]) {
+  size_t n = strm_speakers_list(out);
+  for (size_t i = 0; i < n; ++i) {
+    if (!strm_info_pair(&out[i])) {
+      out[i].outputs_valid = false;
+      continue;
+    }
+    const bool room = n < SURROUND_MAX_SPEAKERS;
+    if (!room)
+      ESP_LOGW(TAG, "%s: more than %u speakers, its right output's is left out", out[i].name,
+               (unsigned)SURROUND_MAX_SPEAKERS);
+    uint8_t left[6], right[6];
+    strm_info_id(&out[i], 0, left);
+    strm_info_id(&out[i], 1, right);
+    if (room) {
+      memmove(&out[i + 2], &out[i + 1], (n - i - 1U) * sizeof(out[0]));
+      ++n;
+      strm_speaker_info_t *r = &out[i + 1];
+      *r = out[i];
+      memcpy(r->mac, right, sizeof(right));
+      r->config.channel = r->outputs.second;
+      r->config.trim_db10 = r->outputs.trim_db10;
+      r->config.delay_us = r->outputs.delay_us;
+      r->outputs_valid = false;
+      strlcat(r->name, " · Amp out R", sizeof(r->name));
+    }
+    memcpy(out[i].mac, left, sizeof(left));
+    out[i].outputs_valid = false;
+    strlcat(out[i].name, " · Amp out L", sizeof(out[i].name));
+    if (room) ++i;
+  }
+  return n;
+}
+
+esp_err_t strm_speakers_set_speaker(const uint8_t id[6], int8_t role,
+                                  const surround_set_config_t *cfg) {
+  if (!s_lock || !cfg) return ESP_ERR_INVALID_STATE;
+  if (cfg->fields & ~(SURROUND_SET_TRIM | SURROUND_SET_DELAY)) return ESP_ERR_INVALID_ARG;
+  surround_set_config_t m = *cfg;
+  esp_err_t err = ESP_ERR_NOT_FOUND;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    strm_speaker_t *sp = &s_spk[i];
+    if (sp->fd < 0 || sp->dead || sp->state == SPK_CONNECTED || !sp->config_valid) continue;
+    const int out = id_output(sp, id);
+    if (out < 0 || (out == 2 ? sp->outputs.second : sp->config.channel) != role) continue;
+    if (out == 2) m.fields |= SURROUND_SET_RIGHT;
+    send_frame(sp, SURROUND_MSG_SET_CONFIG, &m, sizeof(m));
+    err = sp->dead ? ESP_FAIL : ESP_OK;
+    break;
+  }
+  xSemaphoreGive(s_lock);
+  return err;
 }
 
 void strm_speakers_fw_busy(strm_fw_busy_t *out) {
@@ -1168,9 +1255,9 @@ esp_err_t strm_speakers_set_config(const uint8_t mac[6],
   return err;
 }
 
-esp_err_t strm_speakers_cal_play(const uint8_t mac[6], uint32_t play_ms,
-                               const surround_cal_play_t *m) {
-  if (!s_lock || !m) return ESP_ERR_INVALID_STATE;
+esp_err_t strm_speakers_set_outputs(const uint8_t mac[6],
+                                  const surround_set_outputs_t *cfg) {
+  if (!s_lock || !cfg) return ESP_ERR_INVALID_STATE;
   esp_err_t err = ESP_ERR_NOT_FOUND;
   xSemaphoreTake(s_lock, portMAX_DELAY);
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
@@ -1178,7 +1265,33 @@ esp_err_t strm_speakers_cal_play(const uint8_t mac[6], uint32_t play_ms,
     if (sp->fd < 0 || sp->dead || sp->state == SPK_CONNECTED ||
         memcmp(sp->hello.mac, mac, sizeof(sp->hello.mac)) != 0)
       continue;
-    send_frame(sp, SURROUND_MSG_CAL_PLAY, m, sizeof(*m));
+    if (!sp->outputs_valid) {
+      err = ESP_ERR_NOT_SUPPORTED;
+    } else if (sp->outputs.flags & SURROUND_OUTPUTS_BIAMP) {
+      err = ESP_ERR_NOT_ALLOWED;
+    } else {
+      send_frame(sp, SURROUND_MSG_SET_OUTPUTS, cfg, sizeof(*cfg));
+      err = sp->dead ? ESP_FAIL : ESP_OK;
+    }
+    break;
+  }
+  xSemaphoreGive(s_lock);
+  return err;
+}
+
+esp_err_t strm_speakers_cal_play(const uint8_t mac[6], uint32_t play_ms,
+                               const surround_cal_play_t *m) {
+  if (!s_lock || !m) return ESP_ERR_INVALID_STATE;
+  esp_err_t err = ESP_ERR_NOT_FOUND;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    strm_speaker_t *sp = &s_spk[i];
+    if (sp->fd < 0 || sp->dead || sp->state == SPK_CONNECTED) continue;
+    const int out = id_output(sp, mac);
+    if (out < 0) continue;
+    surround_cal_play_t play = *m;
+    if (out > 0) play.flags |= out == 1 ? SURROUND_CAL_LEFT : SURROUND_CAL_RIGHT;
+    send_frame(sp, SURROUND_MSG_CAL_PLAY, &play, sizeof(play));
     sp->cal_until_us = esp_timer_get_time() + STRM_CAL_LINK_GRACE_US + (int64_t)play_ms * 1000LL;
     err = sp->dead ? ESP_FAIL : ESP_OK;
     break;

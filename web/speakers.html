@@ -100,6 +100,11 @@ select:disabled,input:disabled{opacity:.45}
 .links a{font-size:12px;color:var(--text);border:1px solid var(--line2);border-radius:999px;padding:6px 12px}
 .links a:hover{border-color:#fff}
 .note{font-size:12px;color:#f7c46c;margin-top:10px}
+.ctl .oh{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--text);margin-top:4px}
+.ctl .swap{grid-column:1/-1;justify-self:start;font-size:12px;color:var(--text);border:1px solid var(--line2);border-radius:999px;padding:6px 12px;background:none;font-family:inherit;cursor:pointer}
+.ctl .swap:hover{background:var(--accent-soft)}
+.ctl .bi-warn{grid-column:1/-1;font-size:12px;line-height:1.5;color:#ff8a80}
+.ctl [hidden]{display:none}
 .msg{font-size:12px;color:var(--muted)}
 .msg.ok{color:#7ee2a0}.msg.err{color:#ff8a80}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);font-size:14px;line-height:1.7;padding:34px 18px}
@@ -225,7 +230,7 @@ select:disabled,input:disabled{opacity:.45}
 .legend .l-play{background:var(--accent);box-shadow:0 0 8px var(--accent-glow)}
 .legend .l-conn{background:var(--text)}
 .legend .l-none{border:1.5px dashed var(--muted)}
-.grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:16px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:16px;align-items:start}
 .tile{border-radius:24px;padding:20px 22px;display:flex;flex-direction:column;gap:14px}
 .tile.live{border-color:var(--accent-soft)}
 .t-head{justify-content:space-between;margin-bottom:0}
@@ -234,6 +239,7 @@ select:disabled,input:disabled{opacity:.45}
 /* the state as a thin outlined pill: green while playing, yellow while waiting */
 .badge{font-size:12px;padding:3px 10px;text-transform:none;letter-spacing:0;font-weight:400}
 .t-name h2{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.tile.two .t-name h2{white-space:normal;font-size:22px;line-height:1.2}
 .t-name .meta{font-size:14px;margin-top:4px}
 .play{display:block;margin:0;min-height:0}
 .pl-what{font-size:16px;font-weight:500}
@@ -355,7 +361,11 @@ const ROLES=[[-1,'Mono mix'],[0,'Front Left (L)'],[1,'Front Right (R)'],[2,'Cent
 const LOWPASS=[0,80,100,120,150];
 const LFEGAIN=[0,5,10];
 const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Surround Left',5:'Surround Right',6:'Top Left',7:'Top Right'};
-function title(ch,fallback){return ch!==undefined&&TITLE[ch]?TITLE[ch]:fallback;}
+/* Two speakers on one board, one per output, the left output's first. */
+const PAIRS=[[4,5],[4,6],[5,7]];
+/* A pair keeps its name when the outputs are swapped. */
+function pairSort(a,b){return b===undefined||a<b?[a,b]:[b,a];}
+function title(ch,fallback,second){if(ch===undefined||!TITLE[ch])return fallback;const [a,b]=pairSort(ch,second);return TITLE[a]+(b!==undefined?' + '+TITLE[b]:'');}
 const SHORT={'-1':'MIX',0:'FL',1:'FR',2:'C',3:'SUB',4:'SL',5:'SR',6:'TL',7:'TR'};
 /* Room positions in % of the room box (top view, screen at the top). Top
  * L/R hang over the seat: their dots have a dashed ring. */
@@ -363,7 +373,8 @@ const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,74],[5,92,74],[6,36,44
 const cards={},nodes={};
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function key(mac){return mac.replace(/:/g,'');}
-function short(ch){return ch===undefined?'?':SHORT[ch]||'?';}
+function short(ch,second){if(ch===undefined)return '?';const [a,b]=pairSort(ch,second);return (SHORT[a]||'?')+(b!==undefined?' + '+SHORT[b]:'');}
+function pairVal(a,b){return Math.min(a,b)+'+'+Math.max(a,b);}
 function buildRoom(){
  const room=document.getElementById('room');
  SPOTS.forEach(([ch,x,y])=>{const n=document.createElement('div');n.className='node';n.style.left=x+'%';n.style.top=y+'%';
@@ -376,15 +387,40 @@ function makeCard(s){
  d.innerHTML="<div class='t-head'><div class='rb'></div><span class='t-right'><span class='wifi' style='display:none'><i></i><i></i><i></i><i></i></span><span class='badge'></span></span></div><div class='t-name'><h2></h2><div class='meta'></div></div>"+
   "<div class='play'><div class='pl-what'></div><div class='pl-fmt'></div></div>"+
   "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd><dt class='bass-t' style='display:none'>Bass</dt><dd class='s-bass' style='display:none'></dd></dl>"+
-  "<div class='t-dev'><div class='t-dev-h'>Device details</div><div class='ctl'><div class='fg full'><label>Role</label><select>"+ROLES.map(r=>"<option value='"+r[0]+"'>"+r[1]+"</option>").join('')+"</select></div>"+
+  "<div class='t-dev'><div class='t-dev-h'>Device details</div><div class='ctl'><div class='fg full'><label>Role</label><select><optgroup label='One speaker'>"+ROLES.map(r=>"<option value='"+r[0]+"'>"+r[1]+"</option>").join('')+"</optgroup></select></div>"+
+  "<div class='bi-warn' hidden>This speaker is set to Bi-amp: its two outputs drive the woofer and the tweeter. To connect two speakers, set it to Mono on its Audio EQ page first.</div><div class='oh oh1' hidden></div>"+
   "<div class='fg'><label>Level (dB)</label><input type='number' class='trim' min='-30' max='0' step='0.5'></div>"+
-  "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div></div>"+
+  "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div>"+
+  "<div class='oh oh2' hidden></div><div class='fg p2' hidden><label>Level (dB)</label><input type='number' class='trim2' min='-30' max='0' step='0.5'></div>"+
+  "<div class='fg p2' hidden><label>Delay (ms)</label><input type='number' class='delay2' min='0' max='50' step='0.1'></div>"+
+  "<button type='button' class='swap' hidden>Swap outputs</button></div>"+
   "<div class='fw'></div><div class='actions'><span class='links'></span><button type='button' class='bass-b' style='display:none'>Bass</button><span class='msg'></span><button class='btn'>Save</button></div><div class='note' style='display:none'></div></div>";
- const c={el:d,dirty:false,mac:s.mac,sel:d.querySelector('select'),trim:d.querySelector('.trim'),delay:d.querySelector('.delay'),bassB:d.querySelector('.bass-b'),btn:d.querySelector('.btn'),msg:d.querySelector('.msg'),note:d.querySelector('.note')};
- [c.sel,c.trim,c.delay].forEach(x=>x.addEventListener('input',()=>{c.dirty=true;c.msg.textContent='';}));
+ const c={el:d,dirty:false,mac:s.mac,sel:d.querySelector('select'),trim:d.querySelector('.trim'),delay:d.querySelector('.delay'),trim2:d.querySelector('.trim2'),delay2:d.querySelector('.delay2'),swapB:d.querySelector('.swap'),order:null,s,bassB:d.querySelector('.bass-b'),btn:d.querySelector('.btn'),msg:d.querySelector('.msg'),note:d.querySelector('.note')};
+ [c.sel,c.trim,c.delay,c.trim2,c.delay2].forEach(x=>x.addEventListener('input',()=>{c.dirty=true;c.msg.textContent='';}));
+ c.sel.addEventListener('input',()=>roleChosen(c));
+ c.swapB.onclick=()=>{c.order.reverse();[c.trim.value,c.trim2.value]=[c.trim2.value,c.trim.value];[c.delay.value,c.delay2.value]=[c.delay2.value,c.delay.value];c.dirty=true;c.msg.className='msg';c.msg.textContent='Press Save to swap';drawPair(c);};
  c.btn.onclick=()=>save(c);
  c.bassB.onclick=()=>bassOpen(c);
  cards[k]=c;return c;
+}
+/* c.order: the roles of the left and the right output, null for one speaker.
+ * A change of the role keeps each role's level and delay. */
+function roleChosen(c){
+ const was=c.order,v=c.sel.value,L=[c.trim.value,c.delay.value],R=was?[c.trim2.value,c.delay2.value]:L;
+ c.order=v.includes('+')?v.split('+').map(Number):null;
+ const of=r=>was&&was[1]===r?R:L;
+ const one=c.order?c.order[0]:+v;
+ [c.trim.value,c.delay.value]=of(one);
+ if(c.order)[c.trim2.value,c.delay2.value]=of(c.order[1]);
+ drawPair(c);
+}
+function drawPair(c){
+ const on=!!c.order,q=x=>c.el.querySelector(x);
+ q('.oh1').hidden=q('.oh2').hidden=c.swapB.hidden=!on;
+ c.el.querySelectorAll('.p2').forEach(x=>x.hidden=!on);
+ if(on){q('.oh1').textContent=TITLE[c.order[0]]+' · left output';q('.oh2').textContent=TITLE[c.order[1]]+' · right output';}
+ q('.bi-warn').hidden=!(on&&c.s.biamp);
+ c.btn.disabled=c.saving||c.s.channel===undefined||!!(on&&c.s.biamp);
 }
 /* Subwoofer crossover (spk_link.c): only the subwoofer role uses it. */
 function lpName(v){return v?v+' Hz':'Off';}
@@ -483,12 +519,15 @@ function audible(p,role){
  return !(p.label===undefined&&p.channels<=2&&stereoRoute(role)==='silent');
 }
 /* What the tile shows of a speaker's playback: two lines and four values. */
-function playInfo(p,role){
+function playInfo(p,role,second){
  const r={what:'No status yet',fmt:'',sync:'—',syncC:'',i2s:'—',buf:'—',tsf:'—',tsfC:''};
  if(!p)return r;
  r.tsf=p.time?'±'+p.tsf_rms_us.toFixed(1)+' µs':'no sender time';r.tsfC=p.time?(p.tsf_rms_us<20?'':'wa'):'bad';
  if(!p.active){r.what='Idle';return r;}
- if(p.label==='silent')r.what='Silent: no '+(TITLE[role]||'such')+' channel in this stream';
+ if(p.label==='silent')r.what='Silent: no '+(second!==undefined?TITLE[role]+' or '+TITLE[second]:TITLE[role]||'such')+' channel in this stream';
+ else if(second!==undefined&&p.label==='pair')r.what='Plays '+title(role,'',second);
+ else if(second!==undefined&&p.label==='left lane')r.what='Plays '+TITLE[role]+' only: a multichannel file plays on the left output';
+ else if(second!==undefined&&(p.label==='left'||p.label==='right'))r.what='Plays '+TITLE[p.label==='left'?role:second]+': no '+TITLE[p.label==='left'?second:role]+' channel in this stream';
  else if(p.label!==undefined)r.what=p.output_channel<0?'Plays the mono mix':'Plays '+p.label;
  else if(p.channels>2)r.what='Plays the mix';
  else{const s=stereoRoute(role);r.what=s==='silent'?'Silent in stereo':'Plays '+s;}
@@ -509,7 +548,7 @@ function wifiInfo(dbm){
  return {n:l[0],c:l[1],t:'\u2212'+(-dbm)+' dBm · '+l[2]};
 }
 function update(c,s,dup,common){
- c.el.querySelector('h2').textContent=title(s.channel,s.name||s.ip);
+ c.el.querySelector('h2').textContent=title(s.channel,s.name||s.ip,s.second);
  const b=c.el.querySelector('.badge'),wait=s.state.indexOf('waiting')===0;
  const live=audible(s.playback,s.channel);
  b.textContent=wait?'Waits for a skip':live?'Playing':s.audio?'Silent':'Connected';b.className='badge '+(wait?'wait':(live?'on':''));
@@ -526,8 +565,8 @@ function update(c,s,dup,common){
  al.className='amp-line'+(s.amp_fault?'':' warn');
  al.innerHTML=(s.amp_fault?'Amplifier problem: the speaker is silent':s.amp_warn?'Amplifier: temperature warning':'')+"<a href='http://"+esc(s.ip)+"/#amp' target='_blank'>Set amplifier</a>";
  c.el.classList.toggle('ampbad',!!s.amp_fault);
- c.el.querySelector('.rb').textContent=short(s.channel);
- const pi=playInfo(s.playback,s.channel),q=x=>c.el.querySelector(x);
+ c.el.querySelector('.rb').textContent=short(s.channel,s.second);
+ const pi=playInfo(s.playback,s.channel,s.second),q=x=>c.el.querySelector(x);
  q('.pl-what').textContent=pi.what;q('.pl-fmt').textContent=pi.fmt;
  q('.s-sync').textContent=pi.sync;q('.s-sync').className='s-sync '+pi.syncC;
  q('.s-i2s').textContent=pi.i2s;q('.s-buf').textContent=pi.buf;
@@ -538,13 +577,22 @@ function update(c,s,dup,common){
  wb.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',i<wi.n));
  const bi=bassInfo(s);q('.bass-t').style.display=q('.s-bass').style.display=bi?'':'none';q('.s-bass').textContent=bi||'';
  c.el.classList.toggle('live',live);
+ c.el.classList.toggle('two',s.second!==undefined);
  const have=s.channel!==undefined;
- [c.sel,c.trim,c.delay,c.btn].forEach(x=>x.disabled=!have);
+ [c.sel,c.trim,c.delay,c.trim2,c.delay2].forEach(x=>x.disabled=!have);
  c.s=s;
+ let pg=c.sel.querySelector('.pairs');
+ if(s.pairs&&!pg){pg=document.createElement('optgroup');pg.className='pairs';pg.label='Two speakers';
+  pg.innerHTML=PAIRS.map(p=>"<option value='"+pairVal(...p)+"'>"+title(p[0],'',p[1])+"</option>").join('');c.sel.appendChild(pg);}
  c.lpOk=s.lowpass_hz!==undefined&&s.lfe_gain_db!==undefined; /* an older speaker has neither */
  /* Never touch a field that is being edited or is open. */
  const editing=c.el.contains(document.activeElement)&&document.activeElement.tagName!=='BUTTON';
- if(have&&!c.dirty&&!editing){c.sel.value=String(s.channel);c.trim.value=s.trim_db;c.delay.value=s.delay_ms;}
+ if(have&&!c.dirty&&!editing){
+  c.order=s.second!==undefined?[s.channel,s.second]:null;
+  c.sel.value=c.order?pairVal(...c.order):String(s.channel);c.trim.value=s.trim_db;c.delay.value=s.delay_ms;
+  if(c.order){c.trim2.value=s.second_trim_db;c.delay2.value=s.second_delay_ms;}
+ }
+ drawPair(c);
  /* The subwoofer's Bass window, once it is saved in that role. */
  c.bassB.style.display=s.channel===3&&c.lpOk?'':'none';
  const notes=[];
@@ -562,8 +610,10 @@ function updateRoom(list){
  for(const ch in nodes){nodes[ch].keys=[];nodes[ch].names=[];nodes[ch].live=false;}
  list.forEach(s=>{
   if(s.channel===-1){mix.push(s.name||s.ip);return;}
-  const n=nodes[s.channel];if(!n)return;
-  n.keys.push(key(s.mac));n.names.push(s.name||s.ip);if(audible(s.playback,s.channel))n.live=true;
+  [s.channel,s.second].forEach((ch,i)=>{const n=nodes[ch];if(!n)return;
+   n.keys.push(key(s.mac));n.names.push(s.name||s.ip);
+   const l=(s.playback||{}).label,off=s.second!==undefined&&(i?l==='left'||l==='left lane':l==='right');
+   if(!off&&audible(s.playback,ch))n.live=true;});
  });
  for(const ch in nodes){const n=nodes[ch],cnt=n.keys.length;
   n.el.className='node'+(cnt?' on':'')+(n.live?' live':'')+(cnt>1?' dup':'');
@@ -627,7 +677,7 @@ function updateNow(list){
  if(p){const l=layout(p.channels,p.codec)[0];t=[p.codec,p.sample_rate?rate(p.sample_rate):'',l].filter(Boolean).join(' · ')+(p.playing?'':' (paused)');}
  document.getElementById('now-fmt').textContent=t;
  npP=p;npT=t;drawNp();
- const roles=new Set(list.filter(s=>s.channel>=0).map(s=>s.channel));
+ const roles=new Set(list.flatMap(s=>[s.channel,s.second]).filter(ch=>ch>=0));
  document.getElementById('now-count').textContent=list.length+' · '+roles.size+' of 8 positions';
 }
 async function load(){
@@ -636,7 +686,7 @@ async function load(){
  fwSpeakersSet(d.speakers);
  rqSpk=d.speakers||[];rqShow();
  const list=document.getElementById('list'),seen={},count={};
- d.speakers.forEach(s=>{if(s.channel!==undefined&&s.channel>=0)count[s.channel]=(count[s.channel]||0)+1;});
+ d.speakers.forEach(s=>[s.channel,s.second].forEach(ch=>{if(ch>=0)count[ch]=(count[ch]||0)+1;}));
  /* The build most speakers run; the others are marked. */
  const builds={};d.speakers.forEach(s=>{builds[s.firmware]=(builds[s.firmware]||0)+1;});
  const ranked=Object.keys(builds).sort((a,b)=>builds[b]-builds[a]);
@@ -652,19 +702,20 @@ async function load(){
  d.speakers.sort((a,b)=>(a.channel??99)-(b.channel??99)||a.name.localeCompare(b.name)).forEach(s=>{
   const k=key(s.mac);let c=cards[k];
   if(!c){c=makeCard(s);list.appendChild(c.el);}
-  seen[k]=1;update(c,s,s.channel>=0&&count[s.channel]>1,common);
+  seen[k]=1;update(c,s,count[s.channel]>1||count[s.second]>1,common);
  });
  for(const k in cards)if(!seen[k]){cards[k].el.remove();delete cards[k];}
 }
 async function save(c){
- const body={mac:c.mac,channel:parseInt(c.sel.value,10),trim_db:parseFloat(c.trim.value),delay_ms:parseFloat(c.delay.value)};
-  if(isNaN(body.trim_db)||isNaN(body.delay_ms)){c.msg.className='msg err';c.msg.textContent='Enter numbers';return;}
- c.btn.disabled=true;c.msg.className='msg';c.msg.textContent='Saving...';
+ const body={mac:c.mac,channel:c.order?c.order[0]:parseInt(c.sel.value,10),trim_db:parseFloat(c.trim.value),delay_ms:parseFloat(c.delay.value)};
+  if(c.order){body.second=c.order[1];body.second_trim_db=parseFloat(c.trim2.value);body.second_delay_ms=parseFloat(c.delay2.value);}
+  if(Object.values(body).some(v=>typeof v==='number'&&isNaN(v))){c.msg.className='msg err';c.msg.textContent='Enter numbers';return;}
+ c.saving=true;c.btn.disabled=true;c.msg.className='msg';c.msg.textContent='Saving...';
  try{const r=await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
   if(d.success){c.dirty=false;c.msg.className='msg ok';c.msg.textContent='Saved';setTimeout(load,400);}
   else{c.msg.className='msg err';c.msg.textContent=d.error||'Error';}
  }catch(e){c.msg.className='msg err';c.msg.textContent='Error';}
- c.btn.disabled=false;
+ c.saving=false;drawPair(c);
 }
 /* ---- Collapsible panels: open or closed is remembered in this browser;
  * a firmware update that starts opens its panel. ---- */
@@ -787,9 +838,12 @@ let rqCal=null,rqStore=null,rqSpk=[];
 function rqWhen(t){const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  if(d.toDateString()===n.toDateString())return 'today '+hm;if(d.toDateString()===new Date(n-864e5).toDateString())return 'yesterday '+hm;
  return d.toLocaleDateString([], {day:'numeric',month:'short'})+' '+hm;}
+/* A board with a speaker on each output: the two by themselves, mac being the
+ * speaker's id for calibration, Room EQ and REW (strm_speakers.h). */
+const eachSpk=l=>(l||[]).flatMap(s=>s.each?s.each.map(x=>Object.assign({},s,{distance_m:undefined,eq_after_cal:undefined,eq_src:undefined,eq_t:undefined},x,{each:undefined,board:s.mac,name:(s.name||s.ip)+' · Amp out '+x.out})):[s]);
 function rqShow(){const c=rqCal,box=document.getElementById('rq');if(!c)return;
  box.style.display=c.mic_built?'':'none';if(!c.mic_built)return;
- const on=rqSpk.filter(s=>s.channel!==undefined),p=[];
+ const on=eachSpk(rqSpk).filter(s=>s.channel!==undefined),p=[];
  /* EQ saved from Room EQ or REW: the Streamer notes where each came from. */
  const saved=on.filter(s=>s.eq_src==='roomeq'||s.eq_src==='rew'||(rqStore&&(rqStore.items||[]).some(i=>i.mac===s.mac&&i.saved)));
  if(saved.length||(rqStore&&rqStore.available)){const r=saved.filter(s=>s.eq_src==='rew').length;p.push('EQ saved on '+saved.length+' of '+on.length+' speaker'+(on.length===1?'':'s')+(r?' ('+r+' from REW)':''));}

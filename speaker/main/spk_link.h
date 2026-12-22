@@ -24,3 +24,8 @@ void spk_link_resume(void);
 /* A setting the Streamer shows (the role) changed on this speaker's own page:
  * report it on the link. */
 void spk_link_config_changed(void);
+
+/* The role of an output changed: with two speakers on this board the EQ goes
+ * with its speaker. speaker and second are the roles before the change
+ * (aac_decoder_get_speaker() / _second()). */
+void spk_link_eq_follow(int speaker, int second);

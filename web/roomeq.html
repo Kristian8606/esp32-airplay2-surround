@@ -852,14 +852,14 @@ function eqOutDb(fl,pre){const o=new Float64Array(GCOUNT).fill(pre||0);
 function onDevRender(cd){
  const el=cd.el;if(!el)return;const box=el.querySelector('[data-r=ondevb]'),left=el.querySelector('[data-r=rwl]');
  const e=cd.eq,s=cd.spk,rew=!!(e&&s&&s.eq_src==='rew');
- const key=JSON.stringify([rew,cd.on,e&&[e.enabled,e.left_filters,e.right_filters,e.left_preamp_db,e.right_preamp_db,e.output_mode,e.tweeter_output],s&&s.eq_t]);
+ const key=JSON.stringify([rew,cd.on,s&&s.out,e&&[e.enabled,e.left_filters,e.right_filters,e.left_preamp_db,e.right_preamp_db,e.output_mode,e.tweeter_output],s&&s.eq_t]);
  if(key===cd.onKey)return;cd.onKey=key;
  const win=cd.on?"<button class='btn"+(rew?' sec':'')+"' type='button' data-a='rewwin'>Set up with REW</button>":'';
  if(!rew){left.innerHTML="<div class='cinfo'>No filters from REW on this speaker.</div>"+win+"<div class='lvl-hint'>Measure it with REW on a Mac and import its filters in the window: saved, they replace the Room EQ correction, and its measurements here go.</div>";
   box.innerHTML="<div class='cempty' style='margin-top:0'>Filters imported from REW show here, with their curve.</div>";return;}
  const bi=e.output_mode==='biamp',tw=e.tweeter_output==='right'?'right':'left';
  const same=JSON.stringify(e.left_filters)===JSON.stringify(e.right_filters)&&e.left_preamp_db===e.right_preamp_db;
- const outs=bi?[[tw,'Tweeter ('+tw+' output)'],[tw==='left'?'right':'left','Woofer ('+(tw==='left'?'right':'left')+' output)']]:same?[['left','Both outputs']]:[['left','Left output'],['right','Right output']];
+ const outs=bi?[[tw,'Tweeter ('+tw+' output)'],[tw==='left'?'right':'left','Woofer ('+(tw==='left'?'right':'left')+' output)']]:same?[['left',s.board?'Amp out '+s.out:'Both outputs']]:[['left','Left output'],['right','Right output']];
  const n=['left','right'].filter(o=>bi||!same||o==='left').reduce((a,o)=>a+(e[o+'_filters']||[]).filter(f=>f.enabled&&f.type!=='HP'&&f.type!=='LP').length,0);
  left.innerHTML="<div class='cinfo'><b>"+(n?n+' filter'+(n===1?'':'s'):'No filters')+"</b> from REW"+(s.eq_t?', saved '+whenTxt(s.eq_t):'')+(e.enabled===false?'<br>Its EQ is off now (Room EQ at the top).':'')+"</div>"+win+"<div class='lvl-hint'>To change them, import new ones in the window: they replace these. Room EQ with the microphone instead: its tab, then Apply &amp; Save.</div>";
  const fF=f=>f>=1000?(f/1000).toFixed(2)+' kHz':(+f).toFixed(1)+' Hz';
@@ -930,13 +930,18 @@ function wayText(m){
  if(m.way==='tweeter')return 'tweeter ('+m.outputs+' output)';
  if(m.way==='woofer')return 'woofer ('+m.outputs+' output)';
  if(m.way==='both')return 'tweeter + woofer';
- return m.outputs==='both'?'both outputs':m.outputs+' output';
+ return m.outputs==='both'?'both outputs':'full range';
 }
 
+/* A board with a speaker on each output: the two by themselves, mac being the
+ * speaker's id for calibration, Room EQ and REW (strm_speakers.h). */
+const eachSpk=l=>(l||[]).flatMap(s=>s.each?s.each.map(x=>Object.assign({},s,{distance_m:undefined,eq_after_cal:undefined,eq_src:undefined,eq_t:undefined},x,{each:undefined,board:s.mac,name:(s.name||s.ip)+' · Amp out '+x.out})):[s]);
+/* Its level or delay: of the two on a board, the one with that role. */
+const spkBody=b=>{const s=speakers.find(x=>x.mac===b.mac);return JSON.stringify(s&&s.board?Object.assign({role:s.channel},b):b);};
 /* ---- Speakers and the measurement ---- */
 async function loadSpeakers(){
  try{const r=await fetch('/api/speakers',{cache:'no-store'});const d=await r.json();
-  speakers=(d.speakers||[]).filter(s=>s.channel!==undefined);saAlignMs=d.sub_align_ms===undefined?null:d.sub_align_ms;
+  speakers=eachSpk(d.speakers).filter(s=>s.channel!==undefined);if(rolesChanged()){location.reload();return;}saAlignMs=d.sub_align_ms===undefined?null:d.sub_align_ms;
   window.dispatchEvent(new CustomEvent('strm-speakers',{detail:d.speakers||[]})); /* rew.js */
   const on=new Set(speakers.map(s=>s.mac));
   speakers.forEach(s=>{const cd=cardOf(s.mac,s);cd.on=true;cd.spk=s;cd.name=s.name;cd.channel=s.channel;
@@ -947,6 +952,7 @@ async function loadSpeakers(){
    if(!cd.eq&&!cd.eqAsked){cd.eqAsked=true;queue(()=>speakerEq(s.mac,'get').then(e=>{cd.eq=e;cd.dirty=true;updateCard(cd);alignRender(cd);eqAllShow();
     if(toolsMac===cd.mac){$id('c-mode-l').style.display=isBi(cd)?'':'none';}}).catch(()=>{cd.eqAsked=false;}));}});
   Object.values(cards).forEach(cd=>{if(!on.has(cd.mac)){cd.on=false;cd.spk=null;}});
+  if(loaded)pairCards();
   spkLoaded=true;renderCards();step3Show();lRender(lastCal);cSum();
  }catch(e){}
  buttons();eqAllShow();
@@ -1812,7 +1818,7 @@ function msS(v){return msR(v).toFixed(2)+' ms';}
  * Calibrate. */
 async function saCompute(){
  let d;try{d=await (await fetch('/api/speakers',{cache:'no-store'})).json();}catch(e){saMsg('The speakers\' settings could not be read: '+e.message,'err');return;}
- const list=(d.speakers||[]).filter(s=>s.channel!==undefined),cfg={};list.forEach(s=>{cfg[s.mac]=s;});
+ const list=eachSpk(d.speakers).filter(s=>s.channel!==undefined),cfg={};list.forEach(s=>{cfg[s.mac]=s;});
  const subMac=sa.order.find(m=>cfg[m]&&cfg[m].channel===3);
  if(!subMac||sa.order.some(m=>!cfg[m]||(m!==subMac&&!SA_FRONTS.includes(cfg[m].channel)))){saMsg('A speaker left or changed its role: measure again.','err');return;}
  const A=saSolve(sa.order.map(m=>({sub:m===subMac,irs:sa.irs[m].irs,delay:(cfg[m].delay_ms||0)/1000,trim:cfg[m].trim_db||0})),cfg[subMac].lowpass_hz||0,
@@ -1910,10 +1916,10 @@ document.getElementById('s-apply').onclick=async()=>{
  m.className='msg';m.textContent='Sending…';
  /* All or nothing: what was sent is sent back as it was when a later step
   * fails, so the speakers never stay half changed. */
- const post=async b=>{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})).json();if(!x.success)throw new Error(x.error||'not applied');};
+ const post=async b=>{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:spkBody(b)})).json();if(!x.success)throw new Error(x.error||'not applied');};
  const undo=[];
  try{
-  const d=await (await fetch('/api/speakers',{cache:'no-store'})).json(),now={};(d.speakers||[]).forEach(s=>{now[s.mac]=s;});
+  const d=await (await fetch('/api/speakers',{cache:'no-store'})).json(),now={};eachSpk(d.speakers).forEach(s=>{now[s.mac]=s;});
   const same=mac=>now[mac]&&r.cfg[mac]&&Math.abs((now[mac].delay_ms||0)-(r.cfg[mac].delay_ms||0))<0.0015;
   const need=[r.subMac,...sa.order,...(r.shift>0?r.others.map(o=>o.mac):[])];
   if(need.some(x=>!now[x]))throw new Error('a speaker is not connected now: measure again when all are');
@@ -1957,7 +1963,7 @@ async function saTogTake(s,x,R,P,eps){
 async function saTogShow(){
  const r=sa&&sa.res,tg=sa&&sa.tog;if(!r||!tg)return;
  let d;try{d=await (await fetch('/api/speakers',{cache:'no-store'})).json();}catch(e){saMsg('The speakers\' settings could not be read: '+e.message,'err');return;}
- const cfg={};(d.speakers||[]).forEach(s=>{cfg[s.mac]=s;});
+ const cfg={};eachSpk(d.speakers).forEach(s=>{cfg[s.mac]=s;});
  if(sa.order.some(m=>!cfg[m])){saMsg('A speaker left: measure again.','err');return;}
  /* The filters are baked into the separate sweeps. Delay and Level were
   * omitted, and the polarity in a sweep may differ from today's setting. */
@@ -2099,7 +2105,7 @@ $id('l-rows').addEventListener('click',async ev=>{const b=ev.target.closest('but
   if(s.channel===3&&saAlignMs!==null&&!confirm('A delay set by hand ends the subwoofer\'s alignment to the fronts: Calibrate then sets its delay by distance. Continue?'))return;
   body={mac:s.mac,delay_ms:v};}
  else body={mac:s.mac,trim_db:Math.max(-30,Math.min(0,Math.round(((s.trim_db||0)+d)*2)/2))};
- try{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+ try{const x=await (await fetch('/api/speakers',{method:'POST',headers:{'Content-Type':'application/json'},body:spkBody(body)})).json();
   if(!x.success)throw new Error(x.error||'not applied');Object.assign(s,body);lRender(lastCal);loadSpeakers();lMsg('');
  }catch(e){lMsg('Not changed: '+e.message,'err');}});
 /* Test: 3 s of pink noise from that speaker through its EQ, at its Level:
@@ -2501,7 +2507,7 @@ function showCorrection(cd){
   w.dev=n?{rms:Math.sqrt(se/n),max:mx}:null;});
  const rows=checkRows(c).filter(r=>r.n);cd.chkDev=rows.length?Math.max(...rows.map(r=>r.t)):null;
  const name=w=>w.role==='woofer'?'Woofer':w.role==='tweeter'?'Tweeter':w.role==='sub'?'Subwoofer':c.whole?'Both drivers':'Full range';
- const outName=w=>w.out===0?'left output':w.out===1?'right output':'both outputs';
+ const outName=w=>w.out===0?'left output':w.out===1?'right output':cd.spk&&cd.spk.board?'Amp out '+cd.spk.out:'both outputs';
  const dq=v=>Math.abs(v)<0.05?'no louder or quieter':(Math.abs(v).toFixed(1)+' dB '+(v<0?'quieter':'louder'));
  const band=c.qb[1]>=1000?c.qb[0]+' Hz – '+(c.qb[1]/1000)+' kHz':c.qb[0]+'–'+c.qb[1]+' Hz';
  const fk=f=>(f.t||'PK')+'|'+f.f+'|'+f.g+'|'+f.q,fF=f=>f>=1000?(f/1000).toFixed(2)+' kHz':f.toFixed(1)+' Hz';
@@ -2600,6 +2606,36 @@ $id('c-lauto').onclick=()=>{const cd=tcd();if(!cd)return;cd.level=null;draftSave
 function lineBy(d){const cd=tcd();if(!cd||!cd.cur||!cd.on)return;cd.level=Math.round((cd.cur.L+d)*2)/2;draftSave(cd);calculate(cd);}
 $id('c-ldn').onclick=()=>lineBy(-1);
 $id('c-lup').onclick=()=>lineBy(1);
+/* ==== Two speakers on one board: what is kept follows the roles ====
+ * The board's MAC keeps the lower role of a pair (strm_speakers.h), the
+ * second id the other. When the board changed from one speaker to two, or
+ * back, a kept card may be the other's: the two change places. */
+const id2Of=mac=>(parseInt(mac.slice(0,2),16)|1).toString(16).padStart(2,'0')+mac.slice(2);
+const boardRoles=()=>{const o={};speakers.forEach(s=>{const b=s.board||s.mac;(o[b]=o[b]||[]).push(s.channel);});Object.values(o).forEach(a=>a.sort());return o;};
+let rolesWere={},pairsDone=new Set();
+/* A pair made or ended elsewhere while this page is open: read anew. */
+function rolesChanged(){const now=boardRoles();
+ for(const b in now){const w=rolesWere[b],n=now[b];if(w&&w.join()!==n.join()&&(w.length>1||n.length>1)&&loaded){if(busy||(sa&&sa.run))return false;return true;}}
+ Object.assign(rolesWere,now);return false;}
+function cardSwap(a,b){const A=cardOf(a),B=cardOf(b),whose=id=>meas.find(m=>m.mac===id),wa=whose(a),wb=whose(b);
+ /* One that is not connected is titled by what it keeps now. */
+ [[A,wb],[B,wa]].forEach(([cd,m])=>{if(!cd.on&&m){cd.channel=m.channel;cd.name=String(m.name).replace(/ · Amp out [LR]$/,'');}});
+ meas.forEach(m=>{if(m.mac===a)m.mac=b;else if(m.mac===b)m.mac=a;});
+ ['copts','level','locks','what','st','since','applied'].forEach(k=>{const t=A[k];A[k]=B[k];B[k]=t;});
+ [A,B].forEach(cd=>{Object.assign(cd,{cur:null,check:null,align:null,restored:false,dirty:true});
+  if(meas.some(m=>m.mac===cd.mac))cardWrite(cd);
+  else queue(async()=>{lsDel('roomeq.draft.'+cd.mac);lsDel('roomeq.card.'+cd.mac);if(store.available){try{await storeDel(cd.mac);}catch(e){}await storeLoad();}});});}
+function pairCards(){const roles=boardRoles();
+ Object.keys(roles).forEach(b=>{if(pairsDone.has(b))return;pairsDone.add(b);
+  const id2=id2Of(b),r=roles[b],kept=id=>{const m=meas.find(x=>x.mac===id);return m?m.channel:undefined;};
+  const k1=kept(b),k2=kept(id2);
+  if((k2===r[0]&&k1!==r[0])||(r.length>1&&k1===r[1]&&k2!==r[1]))cardSwap(b,id2);
+  if(r.length<2)return;
+  [[b,r[0]],[id2,r[1]]].forEach(([id,ch])=>{const cd=cards[id],k=kept(id);if(!cd)return;
+   /* Measured in another role: not this speaker's. */
+   if(k!==undefined&&k!==ch){meas.filter(m=>m.mac===id).forEach(m=>cd.gone.add(m.key));meas=meas.filter(m=>m.mac!==id);cardReset(cd);}
+   /* Its correction is no longer the EQ it plays. */
+   else if(cd.applied&&!(cd.spk&&cd.spk.eq_src==='roomeq')){cd.applied=null;cd.since=null;cd.st='';cd.dirty=true;}});});}
 /* ==== Start: the speakers first (their cards at once), then what is kept ==== */
 async function loadCards(){
  if(store.available){
@@ -2612,6 +2648,7 @@ async function loadCards(){
   if(hasOld())migrateHere();
   lsKeys('roomeq.card.').forEach(k=>{const u=cardUnpack(jsonOf(lsGet(k)));if(u)cardFrom(u);});
  }
+ pairCards();
  /* The earlier page's settings: where every new card starts from. */
  const oc=lsGet('roomeq.copts');if(oc&&!lsGet('roomeq.cdef'))lsSet('roomeq.cdef',oc);
 }

@@ -6,6 +6,7 @@
 #include <math.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -54,7 +55,7 @@ static const char *TAG = "spk_link";
  * after the last change (save_later). */
 #define SPK_SAVE_CORE        0
 #define SPK_SAVE_PRIORITY    2
-#define SPK_SAVE_STACK       3072U
+#define SPK_SAVE_STACK       4608U
 #define SPK_SAVE_DELAY_MS    1000
 
 /* The key is copied between these two structs byte for byte. */
@@ -78,6 +79,10 @@ static volatile int s_link_fd = -1;
  * follows the sender's volume alone (apply_volume). */
 static int32_t s_trim_db10;
 static int32_t s_delay_us;
+/* The right output's own, with two speakers on this board
+ * (aac_decoder_get_second); the ones above are then the left output's. */
+static int32_t s_second_trim_db10;
+static int32_t s_second_delay_us;
 static int32_t s_sender_volume_q15 = 32768;
 /* Subwoofer crossover (settings_get_lfe_lowpass), used in the subwoofer
  * role only. */
@@ -276,11 +281,35 @@ static void apply_stereo_route(void) {
   }
 }
 
+/* The outputs drive a woofer and a tweeter: as set, also while the change
+ * still waits for the next audio. */
+static bool biamp_set(void) {
+  audio_eq_config_t *c = malloc(sizeof(*c)); /* ~600 bytes: not on the stack */
+  if (!c) return audio_eq_tweeter_output() >= 0;
+  const bool on = audio_eq_get_active_config(c) == ESP_OK &&
+                  c->output_mode == AUDIO_EQ_OUTPUT_BIAMP;
+  free(c);
+  return on;
+}
+
+static bool two_speakers(void) { return aac_decoder_get_second() != AAC_SPEAKER_NONE; }
+
 static void apply_volume(void) {
-  const double gain = pow(10.0, (double)s_trim_db10 / 200.0);
-  sound_engine_set_volume_q15((int32_t)lround(s_sender_volume_q15 * gain));
+  const int32_t second = two_speakers() ? s_second_trim_db10 : s_trim_db10;
+  const double left = pow(10.0, (double)s_trim_db10 / 200.0);
+  const double right = pow(10.0, (double)second / 200.0);
+  sound_engine_set_volumes_q15((int32_t)lround(s_sender_volume_q15 * left),
+                               (int32_t)lround(s_sender_volume_q15 * right));
   /* Loudness follows the sender's volume, not the trim in it. */
-  audio_loudness_set_trim_db10(s_trim_db10);
+  audio_loudness_set_trims_db10(s_trim_db10, second);
+}
+
+/* One speaker or two, with the level and delay of each output. */
+static esp_err_t apply_outputs(void) {
+  const bool two = two_speakers();
+  sound_engine_set_two_speakers(two);
+  apply_volume();
+  return sound_engine_set_extra_delays_us(s_delay_us, two ? s_second_delay_us : s_delay_us);
 }
 
 #if defined(SURROUND_PROTO_MEASURE)
@@ -297,6 +326,8 @@ static void apply_measure(const char *why) {
       mute = 1U << tweeter;
     } else if (tweeter >= 0 && m->way == SURROUND_MEASURE_WAY_TWEETER) {
       mute = 3U & ~(1U << tweeter);
+    } else if (two_speakers()) { /* the other output's speaker is silent */
+      mute = m->way == SURROUND_MEASURE_WAY_RIGHT ? 1U : 2U;
     }
   }
   sound_engine_set_measure(m->active != 0U, mute);
@@ -308,14 +339,16 @@ static void apply_measure(const char *why) {
             why);
     return;
   }
-  static const char *const ways[] = {"whole speaker", "woofer", "tweeter"};
+  static const char *const ways[] = {"whole speaker", "woofer", "tweeter",
+                                     "left output", "right output"};
   const bool biamp = tweeter >= 0;
   AP_LOGI(TAG, "REW mode (%s): %s%s, EQ %s%s", why,
           m->play ? "plays " : "silent",
-          m->play ? (biamp ? ways[m->way] : "whole speaker") : "",
+          m->play ? (biamp || two_speakers() ? ways[m->way] : "whole speaker") : "",
           m->eq_on ? "on" : "off",
           m->invert_tweeter && biamp ? ", tweeter inverted" : "");
-  if (m->play && !biamp && m->way != SURROUND_MEASURE_WAY_FULL)
+  if (m->play && !biamp && (m->way == SURROUND_MEASURE_WAY_WOOFER ||
+                            m->way == SURROUND_MEASURE_WAY_TWEETER))
     AP_LOGW(TAG, "REW mode: %s asked, but the outputs are not bi-amp", ways[m->way]);
 }
 #endif
@@ -334,6 +367,15 @@ static void send_config(int fd) {
       .highpass_hz = (uint16_t)front_highpass_hz(),
   };
   (void)send_msg(fd, SURROUND_MSG_CONFIG, &c, sizeof(c));
+#if defined(CONFIG_AIRPLAY_MULTICHANNEL) && CONFIG_AIRPLAY_MULTICHANNEL
+  const surround_outputs_t o = {
+      .second = (int8_t)aac_decoder_get_second(),
+      .trim_db10 = (int16_t)s_second_trim_db10,
+      .delay_us = s_second_delay_us,
+      .flags = SURROUND_OUTPUTS_EACH | (biamp_set() ? SURROUND_OUTPUTS_BIAMP : 0U),
+  };
+  (void)send_msg(fd, SURROUND_MSG_OUTPUTS, &o, sizeof(o));
+#endif
 }
 
 /* ---- Saving the Streamer's settings ----
@@ -349,6 +391,8 @@ enum {
   SAVE_INVERT = 1U << 2,
   SAVE_CHANNEL = 1U << 3,
   SAVE_TUNING = 1U << 4,
+  SAVE_SECOND = 1U << 5,
+  SAVE_EQ_MOVED = 1U << 6, /* audio_eq_save_moved() */
 };
 typedef struct {
   uint32_t what; /* SAVE_* still to write */
@@ -358,6 +402,9 @@ typedef struct {
   int32_t channel;
   int32_t trim_db10;
   int32_t delay_us;
+  int32_t second;
+  int32_t second_trim_db10;
+  int32_t second_delay_us;
 } save_t;
 static save_t s_save;
 static portMUX_TYPE s_save_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -379,6 +426,11 @@ static void save_now(void) {
   if ((v.what & SAVE_TUNING) &&
       (e = settings_set_surround_tuning(v.trim_db10, v.delay_us)) != ESP_OK)
     err = e;
+  if ((v.what & SAVE_SECOND) &&
+      (e = settings_set_second_speaker(v.second, v.second_trim_db10,
+                                       v.second_delay_us)) != ESP_OK)
+    err = e;
+  if ((v.what & SAVE_EQ_MOVED) && (e = audio_eq_save_moved()) != ESP_OK) err = e;
   if (err != ESP_OK) {
     ESP_LOGW(TAG, "saving the Streamer's settings (0x%02" PRIx32 "): %s", v.what,
              esp_err_to_name(err));
@@ -401,6 +453,7 @@ static void save_task(void *arg) {
 /* Link task: the values now (in RAM, already in use) are saved soon. */
 static void save_later(uint32_t what) {
   const int32_t channel = aac_decoder_get_speaker();
+  const int32_t second = aac_decoder_get_second();
   taskENTER_CRITICAL(&s_save_mux);
   s_save.what |= what;
   s_save.lowpass_hz = s_lowpass_hz;
@@ -409,12 +462,65 @@ static void save_later(uint32_t what) {
   s_save.channel = channel;
   s_save.trim_db10 = s_trim_db10;
   s_save.delay_us = s_delay_us;
+  s_save.second = second;
+  s_save.second_trim_db10 = s_second_trim_db10;
+  s_save.second_delay_us = s_second_delay_us;
   taskEXIT_CRITICAL(&s_save_mux);
   if (s_save_task) {
     xTaskNotifyGive(s_save_task);
   } else {
     save_now();
   }
+}
+
+/* The output whose EQ the speaker with this role has now; a role that was not
+ * here takes over the EQ of its output. */
+static int eq_from(int role, int out, int speaker, int second) {
+  return role == speaker ? 0 : role == second ? 1 : out;
+}
+
+void spk_link_eq_follow(int speaker, int second) {
+  if (second == AAC_SPEAKER_NONE) return; /* one speaker: one EQ on both */
+  const int left = aac_decoder_get_speaker(), right = aac_decoder_get_second();
+  const int l = eq_from(left, 0, speaker, second);
+  const int r = right == AAC_SPEAKER_NONE ? l : eq_from(right, 1, speaker, second);
+  if (l == 0 && r == 1) return;
+  const esp_err_t err = audio_eq_move_outputs(l, r);
+  if (err != ESP_OK) {
+    ESP_LOGW(TAG, "the EQ did not follow its speaker: %s", esp_err_to_name(err));
+    return;
+  }
+  save_later(SAVE_EQ_MOVED);
+  AP_LOGI(TAG, "EQ: left output takes the %s one's, right output the %s one's",
+          l ? "right" : "left", r ? "right" : "left");
+}
+
+/* The level and delay of the right output's speaker (SURROUND_SET_RIGHT). */
+static void set_right_tuning(const surround_set_config_t *m) {
+  if (!two_speakers()) {
+    AP_LOGW(TAG, "CMD set_config: no second speaker on the right output");
+    return;
+  }
+  const bool trim = (m->fields & SURROUND_SET_TRIM) != 0U;
+  const bool delay = (m->fields & SURROUND_SET_DELAY) != 0U;
+  if ((trim && (m->trim_db10 < SURROUND_TRIM_MIN_DB10 || m->trim_db10 > SURROUND_TRIM_MAX_DB10)) ||
+      (delay && (m->delay_us < SURROUND_DELAY_MIN_US || m->delay_us > SURROUND_DELAY_MAX_US))) {
+    AP_LOGW(TAG, "CMD set_config: right output, level or delay out of range");
+    return;
+  }
+  if (trim) {
+    s_second_trim_db10 = m->trim_db10;
+    apply_volume();
+  }
+  if (delay) {
+    if (sound_engine_set_extra_delays_us(s_delay_us, m->delay_us) == ESP_OK)
+      s_second_delay_us = m->delay_us;
+    else
+      AP_LOGW(TAG, "CMD set_config: right output's delay not set");
+  }
+  save_later(SAVE_SECOND);
+  AP_LOGI(TAG, "CMD set_config right output: %.1f dB, %" PRId32 " us",
+          s_second_trim_db10 / 10.0, s_second_delay_us);
 }
 
 static void set_config(int fd, const surround_set_config_t *m) {
@@ -474,14 +580,24 @@ static void set_config(int fd, const surround_set_config_t *m) {
   }
   if (m->fields & SURROUND_SET_CHANNEL) {
     if (m->channel >= AAC_SPEAKER_MIX && m->channel < AAC_SPEAKER_COUNT) {
+      const bool was_two = two_speakers();
+      const int was = aac_decoder_get_speaker(), was_second = aac_decoder_get_second();
       aac_decoder_set_speaker(m->channel);
-      save_later(SAVE_CHANNEL);
+      spk_link_eq_follow(was, was_second);
+      if (was_two) (void)apply_outputs();
+      save_later(was_two ? SAVE_CHANNEL | SAVE_SECOND : SAVE_CHANNEL);
       route = true;
       AP_LOGI(TAG, "CMD set_config channel %d (%s)", (int)m->channel,
               aac_speaker_name(m->channel));
     } else {
       AP_LOGW(TAG, "CMD set_config: channel %d out of range", (int)m->channel);
     }
+  }
+  if (m->fields & SURROUND_SET_RIGHT) {
+    set_right_tuning(m);
+    if (route) apply_stereo_route();
+    send_config(fd);
+    return;
   }
   bool tuning = false;
   if (m->fields & SURROUND_SET_TRIM) {
@@ -499,7 +615,8 @@ static void set_config(int fd, const surround_set_config_t *m) {
   if (m->fields & SURROUND_SET_DELAY) {
     if (m->delay_us >= SURROUND_DELAY_MIN_US &&
         m->delay_us <= SURROUND_DELAY_MAX_US &&
-        sound_engine_set_extra_delay_us(m->delay_us) == ESP_OK) {
+        sound_engine_set_extra_delays_us(
+            m->delay_us, two_speakers() ? s_second_delay_us : m->delay_us) == ESP_OK) {
       s_delay_us = m->delay_us;
       tuning = true;
       AP_LOGI(TAG, "CMD set_config delay %" PRId32 " us", s_delay_us);
@@ -510,6 +627,40 @@ static void set_config(int fd, const surround_set_config_t *m) {
   }
   if (tuning) save_later(SAVE_TUNING);
   if (route) apply_stereo_route();
+  send_config(fd);
+}
+
+/* Two speakers on this board, one per amplifier output. */
+static void set_outputs(int fd, const surround_set_outputs_t *m) {
+  const bool range = m->trim_db10 >= SURROUND_TRIM_MIN_DB10 &&
+                     m->trim_db10 <= SURROUND_TRIM_MAX_DB10 &&
+                     m->second_trim_db10 >= SURROUND_TRIM_MIN_DB10 &&
+                     m->second_trim_db10 <= SURROUND_TRIM_MAX_DB10 &&
+                     m->delay_us >= SURROUND_DELAY_MIN_US &&
+                     m->delay_us <= SURROUND_DELAY_MAX_US &&
+                     m->second_delay_us >= SURROUND_DELAY_MIN_US &&
+                     m->second_delay_us <= SURROUND_DELAY_MAX_US;
+  if (!range || !aac_speaker_pair_valid(m->channel, m->second)) {
+    AP_LOGW(TAG, "CMD set_outputs: %d + %d refused%s", (int)m->channel, (int)m->second,
+            range ? ", not a pair" : ", level or delay out of range");
+  } else if (biamp_set()) {
+    AP_LOGW(TAG, "CMD set_outputs refused: the outputs are bi-amp (woofer and tweeter)");
+  } else {
+    const int was = aac_decoder_get_speaker(), was_second = aac_decoder_get_second();
+    aac_decoder_set_speakers(m->channel, m->second);
+    spk_link_eq_follow(was, was_second);
+    s_trim_db10 = m->trim_db10;
+    s_delay_us = m->delay_us;
+    s_second_trim_db10 = m->second_trim_db10;
+    s_second_delay_us = m->second_delay_us;
+    if (apply_outputs() != ESP_OK)
+      ESP_LOGW(TAG, "no memory for the delay of one output: both play with the same delay");
+    apply_stereo_route();
+    save_later(SAVE_CHANNEL | SAVE_TUNING | SAVE_SECOND);
+    AP_LOGI(TAG, "CMD set_outputs: left %s, %.1f dB, %" PRId32 " us; right %s, %.1f dB, %" PRId32 " us",
+            aac_speaker_name(m->channel), s_trim_db10 / 10.0, s_delay_us,
+            aac_speaker_name(m->second), s_second_trim_db10 / 10.0, s_second_delay_us);
+  }
   send_config(fd);
 }
 
@@ -600,7 +751,8 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
   /* While a firmware installs, this speaker sits out the stream: only the
    * link itself (PING, TIME) and its settings are handled. */
   if (spk_update_running() && type != SURROUND_MSG_PING &&
-      type != SURROUND_MSG_TIME && type != SURROUND_MSG_SET_CONFIG)
+      type != SURROUND_MSG_TIME && type != SURROUND_MSG_SET_CONFIG &&
+      type != SURROUND_MSG_SET_OUTPUTS)
     return;
 
   switch (type) {
@@ -617,6 +769,11 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
     case SURROUND_MSG_SET_CONFIG: {
       PAYLOAD(surround_set_config_t, m);
       set_config(fd, &m);
+      break;
+    }
+    case SURROUND_MSG_SET_OUTPUTS: {
+      PAYLOAD(surround_set_outputs_t, m);
+      set_outputs(fd, &m);
       break;
     }
     case SURROUND_MSG_SET_STREAM_TYPE: {
@@ -792,7 +949,7 @@ static void dispatch(int fd, uint8_t type, const uint8_t *p, size_t len) {
 #if defined(SURROUND_PROTO_MEASURE)
     case SURROUND_MSG_SET_MEASURE: {
       PAYLOAD(surround_measure_t, m);
-      if (m.way > SURROUND_MEASURE_WAY_TWEETER) {
+      if (m.way > SURROUND_MEASURE_WAY_RIGHT) {
         AP_LOGW(TAG, "CMD set_measure: way %u out of range", (unsigned)m.way);
         break;
       }
@@ -1058,16 +1215,30 @@ void spk_link_resume(void) {
   s_suspend = false;
 }
 
-void spk_link_config_changed(void) { s_config_dirty = true; }
+void spk_link_config_changed(void) {
+  (void)apply_outputs(); /* a role set there means one speaker again */
+  s_config_dirty = true;
+}
 
 esp_err_t spk_link_start(void) {
   int32_t trim = 0, delay = 0;
   (void)settings_get_surround_tuning(&trim, &delay);
   if (trim >= SURROUND_TRIM_MIN_DB10 && trim <= SURROUND_TRIM_MAX_DB10)
     s_trim_db10 = trim;
-  if (delay >= SURROUND_DELAY_MIN_US && delay <= SURROUND_DELAY_MAX_US &&
-      sound_engine_set_extra_delay_us(delay) == ESP_OK)
+  if (delay >= SURROUND_DELAY_MIN_US && delay <= SURROUND_DELAY_MAX_US)
     s_delay_us = delay;
+  int32_t second = AAC_SPEAKER_NONE;
+  (void)settings_get_second_speaker(&second, &trim, &delay, AAC_SPEAKER_NONE);
+  if (trim >= SURROUND_TRIM_MIN_DB10 && trim <= SURROUND_TRIM_MAX_DB10)
+    s_second_trim_db10 = trim;
+  if (delay >= SURROUND_DELAY_MIN_US && delay <= SURROUND_DELAY_MAX_US)
+    s_second_delay_us = delay;
+  if (second != AAC_SPEAKER_NONE) {
+    if (biamp_set())
+      ESP_LOGW(TAG, "two speakers are set, but the outputs are bi-amp: one speaker");
+    else
+      aac_decoder_set_speakers(aac_decoder_get_speaker(), (int)second);
+  }
   int32_t lowpass = SURROUND_LOWPASS_DEFAULT_HZ;
   (void)settings_get_lfe_lowpass(&lowpass, SURROUND_LOWPASS_DEFAULT_HZ);
   if (lowpass_valid(lowpass)) s_lowpass_hz = lowpass;
@@ -1077,10 +1248,16 @@ esp_err_t spk_link_start(void) {
     s_lfe_gain_db = lfe_gain;
   (void)settings_get_invert(&s_invert);
   sound_engine_set_invert(s_invert);
-  apply_volume();
+  if (apply_outputs() != ESP_OK)
+    ESP_LOGW(TAG, "no memory for the delay of one output: both play with the same delay");
   apply_stereo_route();
   ESP_LOGI(TAG, "Surround tuning: trim %.1f dB, delay %" PRId32 " us",
            s_trim_db10 / 10.0, s_delay_us);
+  if (two_speakers())
+    ESP_LOGI(TAG, "two speakers: left output %s; right output %s, trim %.1f dB, delay %" PRId32 " us",
+             aac_speaker_name(aac_decoder_get_speaker()),
+             aac_speaker_name(aac_decoder_get_second()),
+             s_second_trim_db10 / 10.0, s_second_delay_us);
 
   if (xTaskCreatePinnedToCore(save_task, "spk_save", SPK_SAVE_STACK, NULL,
                               SPK_SAVE_PRIORITY, &s_save_task,

@@ -87,6 +87,15 @@ from ~45 KiB to ~11 KiB.
 |---|---|
 | `libAACdec/src/aacdecoder_lib.cpp` | The headroom shift of the decoded planes (`pTimeData2[i] = pTimeData3[i] >> (PCM_OUT_HEADROOM - timeDataHeadroom)`) is postponed when one channel is selected on plain AAC (no SBR, MPS, USAC, RSVD60 or AAC-SLS), because nothing reads the planes until the output path is chosen. The single-channel output then shifts only the plane it plays (1 of up to 8); any other output shifts every plane, as before. Same operation on the same samples, so the output is unchanged. |
 
+## Changes (2026-12-22, two channels)
+
+| File | Change |
+|---|---|
+| `libAACdec/include/aacdecoder_lib.h`, `src/aacdecoder_lib.cpp`, `src/aacdecoder.h` | New API `aacDecoder_SetSynthPair()`: two channels selected by label instead of one, for two speakers on the outputs of one board. Their planes are written interleaved, the first left and the second right, and the limiter then runs on two channels; `aacDecoder_GetSynthInfo()` reports 2. |
+| `libAACdec/src/aacdecoder.cpp` | An element is skipped only when it holds neither selected channel; both selected channels are synthesized. |
+
+With one channel selected, or none, the output is unchanged.
+
 ## No patent license
 
 As `NOTICE` section 3 says, the FDK license grants no patent rights. AAC

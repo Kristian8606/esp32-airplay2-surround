@@ -75,6 +75,13 @@ esp_err_t settings_set_mc_speaker(int32_t speaker);
 esp_err_t settings_get_surround_tuning(int32_t *trim_db10, int32_t *delay_us);
 esp_err_t settings_set_surround_tuning(int32_t trim_db10, int32_t delay_us);
 
+/* Two speakers on one board: the right output's role (none when not set),
+ * level trim and delay; the left output's are the ones above. */
+esp_err_t settings_get_second_speaker(int32_t *speaker, int32_t *trim_db10,
+                                      int32_t *delay_us, int32_t none);
+esp_err_t settings_set_second_speaker(int32_t speaker, int32_t trim_db10,
+                                      int32_t delay_us);
+
 /* Subwoofer crossover set from the Streamer web page, in Hz (0 = off).
  * fallback when nothing was saved. */
 esp_err_t settings_get_lfe_lowpass(int32_t *hz, int32_t fallback);

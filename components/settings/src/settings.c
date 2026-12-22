@@ -32,6 +32,9 @@
 #define KEY_LOUDNESS_REF "loud_ref"
 #define KEY_MC_SPEAKER "mc_speaker"
 #define KEY_SURROUND_TRIM "sur_trim"
+#define KEY_SECOND_SPEAKER "spk2_role"
+#define KEY_SECOND_TRIM "spk2_trim"
+#define KEY_SECOND_DELAY "spk2_delay"
 #define KEY_SURROUND_DELAY "sur_delay"
 #define KEY_LFE_LOWPASS "lfe_lp_hz"
 #define KEY_LFE_GAIN "lfe_gain_db"
@@ -520,6 +523,30 @@ esp_err_t settings_set_surround_tuning(int32_t trim_db10, int32_t delay_us) {
   static const char *const keys[] = {KEY_SURROUND_TRIM, KEY_SURROUND_DELAY};
   const int32_t values[] = {trim_db10, delay_us};
   return write_i32("Surround tuning", 2, keys, values);
+}
+
+esp_err_t settings_get_second_speaker(int32_t *speaker, int32_t *trim_db10,
+                                      int32_t *delay_us, int32_t none) {
+  if (speaker == NULL || trim_db10 == NULL || delay_us == NULL) {
+    return ESP_ERR_INVALID_ARG;
+  }
+  nvs_handle_t handle = 0;
+  bool opened = open_read(&handle) == ESP_OK;
+  *speaker = read_i32(handle, opened, KEY_SECOND_SPEAKER, none);
+  *trim_db10 = read_i32(handle, opened, KEY_SECOND_TRIM, 0);
+  *delay_us = read_i32(handle, opened, KEY_SECOND_DELAY, 0);
+  if (opened) {
+    nvs_close(handle);
+  }
+  return ESP_OK;
+}
+
+esp_err_t settings_set_second_speaker(int32_t speaker, int32_t trim_db10,
+                                      int32_t delay_us) {
+  static const char *const keys[] = {KEY_SECOND_SPEAKER, KEY_SECOND_TRIM,
+                                     KEY_SECOND_DELAY};
+  const int32_t values[] = {speaker, trim_db10, delay_us};
+  return write_i32("Second speaker", 3, keys, values);
 }
 
 esp_err_t settings_get_lfe_lowpass(int32_t *hz, int32_t fallback) {

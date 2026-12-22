@@ -31,13 +31,17 @@ void strm_speakers_post_volume(int32_t volume_q15);
 
 /* One speaker for the web page (registered speakers only). */
 typedef struct {
-  char name[24];
+  char name[40]; /* strm_speakers_list_each() adds " · Amp out L" */
   char ip[16];
   uint8_t mac[6];
   char firmware[24];
   const char *state; /* "active", "waiting for FLUSH" */
   bool config_valid;
   surround_config_t config;
+  /* The speaker can drive two speakers, one per output; what the right
+   * output plays (second SURROUND_ROLE_NONE: one speaker). */
+  bool outputs_valid;
+  surround_outputs_t outputs;
   bool audio; /* has an audio port (a stream is on) */
   bool status_valid; /* a recent STATUS */
   surround_status_t status;
@@ -48,6 +52,46 @@ typedef struct {
 } strm_speaker_info_t;
 
 size_t strm_speakers_list(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]);
+
+/* ---- Two speakers on one board, each by itself (calibration, Room EQ, REW) ----
+ * A speaker's id: the board's MAC; the second speaker's has the group bit of
+ * the first byte set, which no board's own MAC has. Which of a pair is the
+ * second goes by the roles (the higher aac_speaker_t: the top beside its
+ * surround, Surround Right beside Surround Left), not by the outputs: a swap
+ * of the outputs changes no id, and what is kept by id stays with its
+ * speaker. */
+#define STRM_ID_SECOND 0x01U
+static inline void strm_id_board(const uint8_t id[6], uint8_t mac[6]) {
+  for (int i = 0; i < 6; ++i) mac[i] = id[i];
+  mac[0] &= (uint8_t)~STRM_ID_SECOND;
+}
+static inline bool strm_same_board(const uint8_t a[6], const uint8_t b[6]) {
+  uint8_t x[6], y[6];
+  strm_id_board(a, x);
+  strm_id_board(b, y);
+  for (int i = 0; i < 6; ++i)
+    if (x[i] != y[i]) return false;
+  return true;
+}
+/* The board drives two speakers and can measure and set each by itself. */
+static inline bool strm_info_pair(const strm_speaker_info_t *s) {
+  return s->config_valid && s->outputs_valid && (s->outputs.flags & SURROUND_OUTPUTS_EACH) &&
+         surround_pair_valid(s->config.channel, s->outputs.second);
+}
+/* The id of the speaker on the left (0) or right (1) output of a pair. */
+static inline void strm_info_id(const strm_speaker_info_t *s, int output, uint8_t id[6]) {
+  const bool left_second = s->config.channel > s->outputs.second;
+  strm_id_board(s->mac, id);
+  if ((output == 0) == left_second) id[0] |= STRM_ID_SECOND;
+}
+/* strm_speakers_list() with a pair as two speakers: mac is the speaker's id,
+ * config its own role, level and delay, the name with its output; outputs
+ * is not valid in them. At most SURROUND_MAX_SPEAKERS. */
+size_t strm_speakers_list_each(strm_speaker_info_t out[SURROUND_MAX_SPEAKERS]);
+/* The level and delay (cfg->fields: SURROUND_SET_TRIM, _DELAY) of the speaker
+ * with this id, if it has that role now. ESP_ERR_NOT_FOUND: no such speaker. */
+esp_err_t strm_speakers_set_speaker(const uint8_t id[6], int8_t role,
+                                  const surround_set_config_t *cfg);
 
 /* The speaker installing the Streamer's firmware right now, if any (it may be
  * one that strm_speakers_list() does not show: an older protocol). */
@@ -63,6 +107,9 @@ void strm_speakers_fw_busy(strm_fw_busy_t *out);
  * next strm_speakers_list() shows. ESP_ERR_NOT_FOUND when not connected. */
 esp_err_t strm_speakers_set_config(const uint8_t mac[6],
                                  const surround_set_config_t *cfg);
+/* Two speakers on one board. ESP_ERR_NOT_SUPPORTED: its firmware cannot. */
+esp_err_t strm_speakers_set_outputs(const uint8_t mac[6],
+                                  const surround_set_outputs_t *cfg);
 
 /* The subwoofer's "Front speakers" setting: true (the default) gives the L,
  * R and mono mix speakers a high-pass at the subwoofer's crossover for
@@ -80,7 +127,7 @@ esp_err_t strm_speakers_set_sub_align(bool on, int32_t offset_us);
  * none. */
 bool strm_speakers_config_of(const uint8_t mac[6], surround_config_t *out);
 
-/* Room calibration: ask the speaker with this MAC to play test chirps; its
+/* Room calibration: ask the speaker with this id to play test chirps; its
  * CAL_RESULT goes to strm_calib_on_result(). The link waits play_ms longer for
  * it than for chirps (it plays instead of answering). ESP_ERR_NOT_FOUND when
  * not connected. */
@@ -120,7 +167,7 @@ bool strm_speakers_fifo_low(uint32_t audio_id, uint32_t kib);
 /* Changes whenever any entry of strm_speakers_audio_targets() changes. */
 #if defined(SURROUND_PROTO_MEASURE)
 /* REW measuring mode (strm_rew.c): *m to every speaker now and to every one
- * that joins later, with play = 1 only for the speaker with this MAC (NULL:
+ * that joins later, with play = 1 only for the speaker with this id (NULL:
  * none plays). m->active = 0 ends the mode on all of them. */
 void strm_speakers_set_measure(const surround_measure_t *m, const uint8_t *mac);
 #endif

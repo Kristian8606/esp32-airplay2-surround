@@ -1,4 +1,5 @@
 #include "aac_decoder.h"
+#include "surround_proto.h"
 #include "audio_format_log.h"
 #include "audio_out_sample.h"
 
@@ -62,7 +63,10 @@ struct aac_decoder {
   UCHAR mc_index[MC_MAX_CHANNELS];
   char mc_label[MC_MAX_CHANNELS][16];
   int mc_applied_speaker; /* speaker the synth mask is set for; -2 = none */
+  int mc_applied_second;  /* the right output's own speaker, or none */
   int mc_play_channel;    /* decoded channel played, -1 = mono mix */
+  bool mc_pair;           /* two speakers: each output has its own channel */
+  int mc_pair_channel[2]; /* left, right; -1 = not in the stream (silent) */
   bool mc_silent;         /* the speaker's channel is not in the stream */
   int64_t mc_time_sum_us;
   int64_t mc_time_max_us;
@@ -141,12 +145,19 @@ static inline void mc_trace(uint32_t stage, uint32_t frames) {
 #if AAC_MULTICHANNEL
 /* Selected speaker (aac_speaker_t), written by the web UI / boot code and
  * read by the decode task once per frame. */
-static int s_mc_speaker =
 #ifdef CONFIG_AIRPLAY_MULTICHANNEL_DEFAULT_SPEAKER
-    CONFIG_AIRPLAY_MULTICHANNEL_DEFAULT_SPEAKER;
+#define MC_DEFAULT_SPEAKER CONFIG_AIRPLAY_MULTICHANNEL_DEFAULT_SPEAKER
 #else
-    AAC_SPEAKER_MIX;
+#define MC_DEFAULT_SPEAKER AAC_SPEAKER_MIX
 #endif
+/* Both in one word, so the decode task never sees half of a change: bits
+ * 0..7 the speaker, 8..15 the second one (int8_t each). */
+#define MC_SELECT(sp, second) \
+  ((uint32_t)(uint8_t)(int8_t)(sp) | (uint32_t)(uint8_t)(int8_t)(second) << 8)
+static uint32_t s_mc_select = MC_SELECT(MC_DEFAULT_SPEAKER, AAC_SPEAKER_NONE);
+
+static inline int mc_select_speaker(uint32_t v) { return (int8_t)(uint8_t)v; }
+static inline int mc_select_second(uint32_t v) { return (int8_t)(uint8_t)(v >> 8); }
 
 /* What the running decoder plays, for the web UI. */
 static portMUX_TYPE s_mc_status_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -202,6 +213,7 @@ static bool open_fdk_decoder(aac_decoder_t *d) {
   }
 #if AAC_MULTICHANNEL
   d->mc_applied_speaker = -2;
+  d->mc_applied_second = AAC_SPEAKER_NONE;
   d->mc_play_channel = -1;
   d->mc_silent = false;
   d->mc_lfe_index = -1;
@@ -356,11 +368,40 @@ static void mc_build_speaker_map(aac_decoder_t *d, const CStreamInfo *si) {
  * channel switched on mid-stream has stale overlap for one frame. */
 static void mc_apply_speaker(aac_decoder_t *d) {
   if (!d->mc_layout_known || d->mc_channels <= 2) return;
-  const int speaker = __atomic_load_n(&s_mc_speaker, __ATOMIC_RELAXED);
-  if (speaker == d->mc_applied_speaker) return;
+  const uint32_t select = __atomic_load_n(&s_mc_select, __ATOMIC_RELAXED);
+  const int speaker = mc_select_speaker(select);
+  const int second = mc_select_second(select);
+  if (speaker == d->mc_applied_speaker && second == d->mc_applied_second) return;
   aac_decoder_discard_pending(d);
+  d->mc_applied_speaker = speaker;
+  d->mc_applied_second = second;
+  d->mc_pair = second != AAC_SPEAKER_NONE;
   const int channel =
       (speaker >= 0 && speaker < AAC_SPEAKER_COUNT) ? d->mc_speaker_channel[speaker] : -1;
+  if (d->mc_pair) {
+    const int right = d->mc_speaker_channel[second];
+    if (channel >= 0 && right >= 0) {
+      aacDecoder_SetSynthPair(d->fdk, d->mc_type[channel], d->mc_index[channel],
+                              d->mc_type[right], d->mc_index[right]);
+    } else {
+      /* 5.1 has no top channels: one of the two, or neither, is there. */
+      const int one = channel >= 0 ? channel : right >= 0 ? right
+                      : d->mc_lfe_index >= 0 ? d->mc_lfe_index : 0;
+      aacDecoder_SetSynthChannel(d->fdk, d->mc_type[one], d->mc_index[one]);
+    }
+    d->mc_pair_channel[0] = channel;
+    d->mc_pair_channel[1] = right;
+    d->mc_play_channel = channel >= 0 ? channel : right;
+    d->mc_silent = channel < 0 && right < 0;
+    audio_log_surround_playback(TAG, d->config.sample_rate, d->mc_channels,
+                                aac_speaker_name(speaker), channel < 0 ? -2 : channel);
+    audio_log_surround_playback(TAG, d->config.sample_rate, d->mc_channels,
+                                aac_speaker_name(second), right < 0 ? -2 : right);
+    mc_publish_status(true, d->mc_play_channel, d->mc_channels,
+                      d->mc_silent ? "silent" : right < 0 ? "left"
+                      : channel < 0 ? "right" : "pair");
+    return;
+  }
   const bool silent = speaker >= 0 && channel < 0;
   if (channel >= 0) {
     aacDecoder_SetSynthChannel(d->fdk, d->mc_type[channel], d->mc_index[channel]);
@@ -372,7 +413,6 @@ static void mc_apply_speaker(aac_decoder_t *d) {
   } else {
     aacDecoder_SetSynthChannel(d->fdk, ACT_NONE, 0);
   }
-  d->mc_applied_speaker = speaker;
   d->mc_play_channel = channel;
   d->mc_silent = silent;
   audio_log_surround_playback(TAG, d->config.sample_rate, d->mc_channels,
@@ -481,13 +521,27 @@ static void mc_account_time(aac_decoder_t *d, int64_t us, int frame_size,
 #endif /* AAC_MULTICHANNEL */
 
 static void mc_convert_pcm(aac_decoder_t *d, const CStreamInfo *si,
-                            size_t frames, bool fast, float *output) {
+                            size_t frames, int fast, float *output) {
   const int ch = si->numChannels;
 
 #if AAC_MULTICHANNEL
   const int pick = d->mc_play_channel;
   if (ch >= 3 && d->mc_silent) {
     memset(output, 0, frames * 2U * sizeof(*output));
+  } else if (d->mc_pair && ch >= 3) {
+    /* fast 2: both channels interleaved; 1: only the one in the stream;
+     * 0: every channel interleaved (the first frame). */
+    for (int o = 0; o < 2; ++o) {
+      const int c = d->mc_pair_channel[o];
+      if (c < 0) {
+        for (size_t f = 0; f < frames; ++f) output[2 * f + (size_t)o] = 0.0f;
+        continue;
+      }
+      const size_t step = fast ? (size_t)fast : (size_t)ch;
+      const size_t at = fast == 2 ? (size_t)o : fast == 1 ? 0U : (size_t)c;
+      for (size_t f = 0; f < frames; ++f)
+        output[2 * f + (size_t)o] = audio_pcm32_to_float(d->mc_pcm[f * step + at]);
+    }
   } else if (fast) {
     /* FDK wrote just the played channel, mono. */
     mc_pick_channel(d->mc_pcm, 1, 0, frames, output);
@@ -572,12 +626,13 @@ static int mc_decode(aac_decoder_t *d, const uint8_t *data, size_t len,
   if (frames > output_capacity_frames) { aac_decoder_discard_pending(d); return -1; }
   d->pcm_channels = si->numChannels;
 #if AAC_MULTICHANNEL
-  if (fast) d->pcm_channels = 1;
-  if (si->numChannels > 2) mc_log_peaks(d, si->numChannels, frames, fast != 0);
+  if (fast) d->pcm_channels = fast;
+  if (si->numChannels > 2 && !(d->mc_pair && fast))
+    mc_log_peaks(d, si->numChannels, frames, fast != 0);
 #else
-  const bool fast = false;
+  const int fast = 0;
 #endif
-  mc_convert_pcm(d, si, frames, fast != 0, output);
+  mc_convert_pcm(d, si, frames, fast, output);
   if (info) info->channels = 2;
   return (int)frames;
 }
@@ -612,19 +667,37 @@ const char *aac_speaker_name(int speaker) {
                                                        : "Mono mix";
 }
 
-void aac_decoder_set_speaker(int speaker) {
+bool aac_speaker_pair_valid(int speaker, int second) {
+  return surround_pair_valid(speaker, second);
+}
+
+void aac_decoder_set_speakers(int speaker, int second) {
   if (speaker < AAC_SPEAKER_MIX || speaker >= AAC_SPEAKER_COUNT)
     speaker = AAC_SPEAKER_MIX;
+  if (!aac_speaker_pair_valid(speaker, second)) second = AAC_SPEAKER_NONE;
 #if AAC_MULTICHANNEL
-  __atomic_store_n(&s_mc_speaker, speaker, __ATOMIC_RELAXED);
+  __atomic_store_n(&s_mc_select, MC_SELECT(speaker, second), __ATOMIC_RELAXED);
 #else
   (void)speaker;
+  (void)second;
+#endif
+}
+
+void aac_decoder_set_speaker(int speaker) {
+  aac_decoder_set_speakers(speaker, AAC_SPEAKER_NONE);
+}
+
+int aac_decoder_get_second(void) {
+#if AAC_MULTICHANNEL
+  return mc_select_second(__atomic_load_n(&s_mc_select, __ATOMIC_RELAXED));
+#else
+  return AAC_SPEAKER_NONE;
 #endif
 }
 
 int aac_decoder_get_speaker(void) {
 #if AAC_MULTICHANNEL
-  return __atomic_load_n(&s_mc_speaker, __ATOMIC_RELAXED);
+  return mc_select_speaker(__atomic_load_n(&s_mc_select, __ATOMIC_RELAXED));
 #else
   return AAC_SPEAKER_MIX;
 #endif
@@ -725,7 +798,10 @@ int aac_decoder_drain(aac_decoder_t *d, float *out, size_t cap,
     return -1;
   const CStreamInfo *si = aacDecoder_GetStreamInfo(d->fdk);
   if (frames && (!si || si->numChannels < 1 || si->numChannels > MC_MAX_CHANNELS)) return -1;
-  if (frames) mc_convert_pcm(d, si, frames, d->pcm_channels == 1 && si->numChannels > 2, out);
+  if (frames)
+    mc_convert_pcm(d, si, frames,
+                   si->numChannels > 2 && d->pcm_channels <= 2 ? d->pcm_channels : 0,
+                   out);
   info->channels = 2;
   info->limiter_delay_frames = delay;
   info->output_rtp = d->next_input_rtp - delay;

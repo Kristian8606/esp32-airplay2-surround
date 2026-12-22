@@ -21,6 +21,7 @@
 #include "audio_eq.h"
 #include "audio_fade.h"
 #include "audio_loudness.h"
+#include "audio_outdelay.h"
 #include "audio_lfe.h"
 #include "audio_lowpass.h"
 #include "ap2_audio_crypto.h"
@@ -199,7 +200,10 @@ static bool payload_format_supported(const airplay_audio_format_t *f) {
 }
 
 /* Updated by RTSP control on Core0, consumed by playout on Core1. */
-static volatile int32_t s_volume_target_q15 = 32768;
+static volatile int32_t s_volume_target_q15 = 32768; /* left output, or both */
+static volatile int32_t s_volume_right_q15 = 32768;
+/* Two speakers on one board (sound_engine_set_two_speakers). */
+static bool s_two_speakers;
 /* Independent physical-output mute; survives stream changes, not reboot. */
 static uint32_t s_output_mute_mask;
 /* REW measuring mode (sound_engine_set_measure): its own output mute, on
@@ -944,6 +948,8 @@ static volatile int32_t s_output_latency_us = 0;
 /* Surround speaker delay: the opposite sign, the speaker plays later. */
 #define AP2_EXTRA_DELAY_MAX_US     100000
 static volatile int32_t s_extra_delay_us = 0;
+/* Two speakers: the right output's delay minus the left one's. */
+static volatile int32_t s_delay_diff_us = 0;
 
 static uint64_t presentation_anchor_ns(const timing_snapshot_t *snap) {
   if (!snap) return 0;
@@ -2409,6 +2415,11 @@ static void ap2_buffered_processor_task(void *arg) {
       multichannel_block = surround_player_format_multichannel(payload_format);
 #endif
     apply_stereo_route(s.pcm_f32, (uint32_t)frames, multichannel_block);
+    /* A player lane has one channel, the left output's speaker: the other
+     * speaker must not play it. */
+    if (!is_aac && multichannel_block &&
+        __atomic_load_n(&s_two_speakers, __ATOMIC_ACQUIRE))
+      for (int f = 0; f < frames; ++f) s.pcm_f32[2 * f + 1] = 0.0f;
     mc_mark(pcm_rtp, multichannel_block);
     const pcm_store_result_t stored = pcm_store_with_backpressure(
         pcm_rtp, s.pcm_f32, (size_t)frames, channels,
@@ -2762,12 +2773,11 @@ static void process_i2s_completions(const timing_snapshot_t *snap) {
 static void apply_output_volume_f32(float *pcm, uint32_t frames,
                                     int32_t current_q15[2]) {
   if (!pcm || !current_q15 || frames == 0U) return;
-  int32_t volume = __atomic_load_n(&s_volume_target_q15, __ATOMIC_ACQUIRE);
-  if (volume < 0) volume = 0;
-  if (volume > 32768) volume = 32768;
+  const int32_t left = __atomic_load_n(&s_volume_target_q15, __ATOMIC_ACQUIRE);
+  const int32_t right = __atomic_load_n(&s_volume_right_q15, __ATOMIC_ACQUIRE);
   const uint32_t muted = output_mute_now();
   const int32_t target[2] = {
-      (muted & 1U) ? 0 : volume, (muted & 2U) ? 0 : volume};
+      (muted & 1U) ? 0 : left, (muted & 2U) ? 0 : right};
   const int32_t start[2] = {current_q15[0], current_q15[1]};
   if (start[0] == target[0] && start[1] == target[1]) {
     if (target[0] == 32768 && target[1] == 32768) return;
@@ -2896,6 +2906,22 @@ static void polarity_apply(float *block, uint32_t frames, int sample_rate) {
     block[2U * f + 1U] *= g;
   }
   s_polarity_now = g;
+}
+
+/* Two speakers on one board: the later output's extra delay. The ring (16
+ * KiB in PSRAM) is allocated on first use and kept; the state belongs to the
+ * I2S side, like the filters. */
+static float *s_outdelay_ring;
+static audio_outdelay_t s_outdelay;
+
+static void outdelay_apply(float *block, uint32_t frames, int sample_rate) {
+  const int32_t us = __atomic_load_n(&s_delay_diff_us, __ATOMIC_ACQUIRE);
+  if (us == 0 && s_outdelay.frames == 0U) return;
+  s_outdelay.ring = __atomic_load_n(&s_outdelay_ring, __ATOMIC_ACQUIRE);
+  const int32_t rate = sample_rate > 0 ? sample_rate : 44100;
+  audio_outdelay_process(&s_outdelay, block, frames,
+                         (int32_t)(((int64_t)us * rate + (us < 0 ? -500000 : 500000)) /
+                                   1000000));
 }
 
 /* Which blocks are 5.1/7.1, for the I2S side. A block's format is known
@@ -3038,6 +3064,7 @@ static const audio_out_sample_t *output_stage(float *block, uint32_t frames,
   lfe_lowpass_apply(block, frames, sample_rate, mc);
   front_highpass_apply(block, frames, sample_rate, mc);
   polarity_apply(block, frames, sample_rate);
+  outdelay_apply(block, frames, sample_rate);
   audio_eq_process(block, frames, 2, sample_rate > 0 ? sample_rate : 44100);
   apply_output_volume_f32(block, frames, current_q15);
   /* REW mode measures the speaker itself: no loudness, and a peak above
@@ -3045,8 +3072,7 @@ static const audio_out_sample_t *output_stage(float *block, uint32_t frames,
   const bool measure = __atomic_load_n(&s_measure_active, __ATOMIC_ACQUIRE);
   /* Loudness follows the volume just applied (current_q15 = its target). */
   if (!measure)
-    audio_loudness_process_f32(block, frames, current_q15[0] > current_q15[1]
-                                                  ? current_q15[0] : current_q15[1]);
+    audio_loudness_process_f32(block, frames, current_q15);
   fade_in_apply(block, frames);
   if (measure) {
     measure_count_clips(block, frames);
@@ -3086,6 +3112,7 @@ static bool playout_flush_checked(const char *reason) {
     audio_xover_reset(&s_lfe_lowpass);
     audio_xover_reset(&s_front_highpass);
     audio_lfe_limiter_reset(&s_lfe_limiter);
+    audio_outdelay_reset(&s_outdelay);
     audio_eq_reset_state();
     audio_loudness_reset();
     fade_in_arm();
@@ -3122,6 +3149,7 @@ static bool playout_keep_running_stop(const char *reason, bool *idle_zeros) {
   }
   s_idle_zero_blocks = 0U;
   /* What plays next starts from silence, as after a real stop. */
+  audio_outdelay_reset(&s_outdelay);
   audio_xover_reset(&s_lfe_lowpass);
   audio_xover_reset(&s_front_highpass);
   audio_lfe_limiter_reset(&s_lfe_limiter);
@@ -3421,7 +3449,11 @@ static int roomcal_ways(cal_chirp_kind_t kind, int bursts, uint8_t flags,
     }
     return per * reps;
   }
-  const uint8_t all = tweeter >= 0
+  /* Two speakers: the one the Streamer names. */
+  const uint8_t all = __atomic_load_n(&s_two_speakers, __ATOMIC_ACQUIRE)
+                          ? ((flags & SURROUND_CAL_RIGHT) ? SURROUND_CAL_WAY_RIGHT
+                                                          : SURROUND_CAL_WAY_LEFT)
+                      : tweeter >= 0
                           ? both | SURROUND_CAL_WAY_TWEETER | SURROUND_CAL_WAY_WOOFER
                           : both;
   for (int i = 0; i < bursts; ++i) way[i] = all;
@@ -3512,12 +3544,10 @@ static void ap2_playout_task(void *arg) {
 
   uint32_t cursor_rtp = 0; /* next block to submit after the preloaded blocks */
   uint32_t cursor_generation = 0;
-  const int32_t initial_volume =
-      __atomic_load_n(&s_volume_target_q15, __ATOMIC_ACQUIRE);
   const uint32_t initial_mute = output_mute_now();
   int32_t volume_current_q15[2] = {
-      (initial_mute & 1U) ? 0 : initial_volume,
-      (initial_mute & 2U) ? 0 : initial_volume};
+      (initial_mute & 1U) ? 0 : __atomic_load_n(&s_volume_target_q15, __ATOMIC_ACQUIRE),
+      (initial_mute & 2U) ? 0 : __atomic_load_n(&s_volume_right_q15, __ATOMIC_ACQUIRE)};
   playout_state_t state = PLAYOUT_STOPPED;
   uint32_t zero_blocks = 0; /* consecutive whole blocks played as zeros */
   /* Why the next PRIMING flush happens, for the AUDIO EVT log. */
@@ -4998,10 +5028,20 @@ void sound_engine_stop(void) {
 
 uint16_t sound_engine_get_buffered_port(void) { return s.port; }
 
+static int32_t volume_clamp_q15(int32_t v) { return v < 0 ? 0 : v > 32768 ? 32768 : v; }
+
+void sound_engine_set_volumes_q15(int32_t left_q15, int32_t right_q15) {
+  __atomic_store_n(&s_volume_target_q15, volume_clamp_q15(left_q15), __ATOMIC_RELEASE);
+  __atomic_store_n(&s_volume_right_q15, volume_clamp_q15(right_q15), __ATOMIC_RELEASE);
+}
+
 void sound_engine_set_volume_q15(int32_t volume_q15) {
-  if (volume_q15 < 0) volume_q15 = 0;
-  if (volume_q15 > 32768) volume_q15 = 32768;
-  __atomic_store_n(&s_volume_target_q15, volume_q15, __ATOMIC_RELEASE);
+  sound_engine_set_volumes_q15(volume_q15, volume_q15);
+}
+
+void sound_engine_set_two_speakers(bool on) {
+  __atomic_store_n(&s_two_speakers, on, __ATOMIC_RELEASE);
+  audio_eq_set_two_speakers(on);
 }
 
 int32_t sound_engine_get_volume_q15(void) {
@@ -5255,9 +5295,29 @@ void sound_engine_get_playback_info(sound_engine_playback_info_t *out) {
 }
 
 esp_err_t sound_engine_set_extra_delay_us(int32_t us) {
-  if (us < 0 || us > AP2_EXTRA_DELAY_MAX_US) return ESP_ERR_INVALID_ARG;
+  return sound_engine_set_extra_delays_us(us, us);
+}
+
+esp_err_t sound_engine_set_extra_delays_us(int32_t left_us, int32_t right_us) {
+  /* What both share moves the presentation time; the rest is the delay
+   * line of the later output (outdelay_apply). */
+  const int32_t us = left_us < right_us ? left_us : right_us;
+  const int32_t diff = right_us - left_us;
+  if (us < 0 || left_us > AP2_EXTRA_DELAY_MAX_US || right_us > AP2_EXTRA_DELAY_MAX_US)
+    return ESP_ERR_INVALID_ARG;
+  if (diff != 0 && !s_outdelay_ring) {
+    float *ring = heap_caps_malloc(AUDIO_OUTDELAY_RING * sizeof(*ring), MALLOC_CAP_SPIRAM);
+    if (!ring) return ESP_ERR_NO_MEM;
+    __atomic_store_n(&s_outdelay_ring, ring, __ATOMIC_RELEASE);
+  }
   const int32_t old = __atomic_exchange_n(&s_extra_delay_us, us, __ATOMIC_ACQ_REL);
-  const int32_t delta = us > old ? us - old : old - us;
+  const int32_t old_diff = __atomic_exchange_n(&s_delay_diff_us, diff, __ATOMIC_ACQ_REL);
+  if (diff != old_diff)
+    AP_LOGI(TAG, "OUTPUT DELAY left +%ld us, right +%ld us", (long)(diff < 0 ? -diff : 0),
+            (long)(diff > 0 ? diff : 0));
+  const int32_t moved = us > old ? us - old : old - us;
+  const int32_t turned = diff > old_diff ? diff - old_diff : old_diff - diff;
+  const int32_t delta = moved > turned ? moved : turned;
   if (delta >= 500 && __atomic_load_n(&s.engine_running, __ATOMIC_ACQUIRE)) {
     /* As for the output latency: a larger shift re-primes at the new point. */
     __atomic_store_n(&s.i2s_flush_requested, true, __ATOMIC_RELEASE);

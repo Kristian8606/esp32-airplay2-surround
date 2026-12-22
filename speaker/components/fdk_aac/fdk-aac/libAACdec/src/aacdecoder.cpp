@@ -101,7 +101,7 @@ amm-info@iis.fraunhofer.de
 *******************************************************************************/
 
 /* MODIFIED: Third-Party Modified Version of the Fraunhofer FDK AAC Codec
- * Library for Android, changed 2026-10-24 for esp32-airplay2-surround
+ * Library for Android, changed 2026-10-24 and 2026-12-22 for esp32-airplay2-surround
  * (github.com/Kristian8606/esp32-airplay2-surround): single-channel
  * synthesis and output for 5.1/7.1 streams, and synthesis timestamps;
  * changed 2026-10-26: no spectral decoding of elements that do not hold the
@@ -2489,6 +2489,21 @@ bail:
 }
 
 
+/* airplay-esp32 patch: the element with channels first .. first + count - 1
+ * holds none of the selected channels (one or two), so its spectra are not
+ * needed. Unknown positions (the first frame of a selection) skip nothing. */
+static int synthSkipsElement(const HANDLE_AACDECODER self, const int first,
+                             const int count) {
+  if (self->synthType == ACT_NONE || self->synthAacCh < 0) return 0;
+  if (self->synthAacCh >= first && self->synthAacCh < first + count) return 0;
+  if (self->synthType2 != ACT_NONE) {
+    if (self->synthAacCh2 < 0) return 0;
+    if (self->synthAacCh2 >= first && self->synthAacCh2 < first + count)
+      return 0;
+  }
+  return 1;
+}
+
 /* airplay-esp32 patch: see the call site in CAacDecoder_DecodeFrame().
  * The dummy channel and work buffers for CCE parsing (~35 KiB) come from the
  * heap only while a CCE element is parsed, not from the decoder's stack, so
@@ -2795,9 +2810,7 @@ LINKSPEC_CPP AAC_DECODER_ERROR CAacDecoder_DecodeFrame(
               self->streamInfo.epConfig, self->hInput,
               /* airplay-esp32 patch: no inverse quantization for an element
                * that does not hold the selected channel. */
-              self->synthType != ACT_NONE && self->synthAacCh >= 0 &&
-                  !(self->synthAacCh >= aacChannels &&
-                    self->synthAacCh < aacChannels + el_channels));
+              synthSkipsElement(self, aacChannels, el_channels));
           if (ErrorStatus != AAC_DEC_OK) {
             self->frameOK = 0;
           }
@@ -3156,9 +3169,7 @@ LINKSPEC_CPP AAC_DECODER_ERROR CAacDecoder_DecodeFrame(
           /* airplay-esp32 patch: skip M/S, intensity, PNS and TNS for an
            * element that does not hold the selected channel. */
           if (!hdaacDecoded &&
-              !(self->synthType != ACT_NONE && self->synthAacCh >= 0 &&
-                !(self->synthAacCh >= aacChannels &&
-                  self->synthAacCh < aacChannels + el_channels))) {
+              !synthSkipsElement(self, aacChannels, el_channels)) {
             if (self->pAacDecoderStaticChannelInfo[aacChannels]
                     ->pCpeStaticData != NULL) {
               self->pAacDecoderStaticChannelInfo[aacChannels]
@@ -3335,8 +3346,10 @@ LINKSPEC_CPP AAC_DECODER_ERROR CAacDecoder_DecodeFrame(
 
     /* airplay-esp32 patch: parsing is done, synthesis starts here. */
     self->synthPlane = -1;
+    self->synthPlane2 = -1;
     if (self->timeHook) self->tSynthStart = self->timeHook();
     SCHAR synthAacChNow = -1; /* airplay-esp32 patch */
+    SCHAR synthAacChNow2 = -1;
 
     /* Create a reverse mapping table */
     UCHAR Reverse_chMapping[((8) * 2)];
@@ -3409,12 +3422,18 @@ LINKSPEC_CPP AAC_DECODER_ERROR CAacDecoder_DecodeFrame(
          * never reads them. Only if that fast output is not possible do they
          * reach the output, as stale data, in channels nobody plays. */
         if (self->synthType != ACT_NONE && self->planeLabelsValid) {
-          if (!(self->planeType[outputChannel] == self->synthType &&
-                self->planeIndex[outputChannel] == self->synthIndex)) {
+          if (self->planeType[outputChannel] == self->synthType &&
+              self->planeIndex[outputChannel] == self->synthIndex) {
+            self->synthPlane = (SCHAR)outputChannel;
+            synthAacChNow = (SCHAR)c; /* airplay-esp32 patch */
+          } else if (self->synthType2 != ACT_NONE &&
+                     self->planeType[outputChannel] == self->synthType2 &&
+                     self->planeIndex[outputChannel] == self->synthIndex2) {
+            self->synthPlane2 = (SCHAR)outputChannel;
+            synthAacChNow2 = (SCHAR)c;
+          } else {
             continue;
           }
-          self->synthPlane = (SCHAR)outputChannel;
-          synthAacChNow = (SCHAR)c; /* airplay-esp32 patch */
         }
 
         if (flags & AACDEC_FLUSH) {
@@ -3560,6 +3579,7 @@ LINKSPEC_CPP AAC_DECODER_ERROR CAacDecoder_DecodeFrame(
 
     /* airplay-esp32 patch: used by the next frame's element skip. */
     self->synthAacCh = synthAacChNow;
+    self->synthAacCh2 = synthAacChNow2;
     /* airplay-esp32 patch: synthesis done. */
     if (self->timeHook) self->tSynthEnd = self->timeHook();
 

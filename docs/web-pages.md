@@ -61,6 +61,7 @@ Below it, one tile per connected speaker, side by side:
 | Field | What it does |
 |---|---|
 | **Role** | which channel it plays: Front Left … Top Right, or Mono mix |
+| **Role, two speakers** | one board with a speaker on each amplifier output: *Surround Left + Surround Right*, *Surround Left + Top Left* or *Surround Right + Top Right*. Each output then has its own **Level** and **Delay**, and its own EQ on the speaker's EQ page. **Swap outputs** exchanges what the two outputs play, with the level, delay and EQ of each. Calibrate, Room EQ and REW show them as [two speakers](calibration.md#room-calibration). Not together with Bi-amp: set the speaker to Mono on its EQ page first. A multichannel file from the USB player plays on the left output only |
 | **Level (dB)** | trim from −30 to 0 dB; turn the louder speakers down, the quietest stays at 0 dB |
 | **Delay (ms)** | 0–50 ms; about **2.9 ms per metre** a speaker is closer to the listener than the farthest one |
 | **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](setup.md#subwoofer-and-bass)) |

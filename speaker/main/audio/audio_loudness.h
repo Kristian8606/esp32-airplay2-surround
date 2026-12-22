@@ -56,10 +56,13 @@ void audio_loudness_get_status(audio_loudness_status_t *out);
 /* The speaker's level trim in tenths of a dB (0 or below; 0 without one),
  * set with the volume it is part of (spk_link.c). */
 void audio_loudness_set_trim_db10(int32_t trim_db10);
+/* Two speakers on one board: the trims of the left and the right output. */
+void audio_loudness_set_trims_db10(int32_t left_db10, int32_t right_db10);
 
-/* Playout task only. gain_q15 is the output volume just applied
- * (0..32768, 32768 = 0 dB). Samples are interleaved stereo. */
-void audio_loudness_process_f32(float *pcm, uint32_t frames, int32_t gain_q15);
+/* Playout task only. gain_q15 is the volume just applied to the left and the
+ * right output (0..32768, 32768 = 0 dB). Samples are interleaved stereo. */
+void audio_loudness_process_f32(float *pcm, uint32_t frames,
+                                const int32_t gain_q15[2]);
 /* Playout task only: the output stopped (flush). Clear the filter memory so
  * the next audio starts from silence, as the output did. */
 void audio_loudness_reset(void);

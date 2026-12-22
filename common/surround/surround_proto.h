@@ -16,6 +16,7 @@
  * never delays a command. */
 
 #include <assert.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "sdkconfig.h"
@@ -91,6 +92,10 @@ typedef enum {
   SURROUND_MSG_CONFIG = 0x04, /* after HELLO and after every SET_CONFIG */
   SURROUND_MSG_STATUS = 0x05, /* what it plays, every SURROUND_STATUS_MS */
   SURROUND_MSG_CAL_RESULT = 0x06, /* answer to CAL_PLAY */
+  /* After every CONFIG, from speakers that can drive two speakers, one per
+   * amplifier output. Added within version 17: a Streamer that does not know
+   * it skips it, and a speaker that never sends it gets no SET_OUTPUTS. */
+  SURROUND_MSG_OUTPUTS = 0x07,
 
   /* Streamer -> speaker: sound_engine.h calls */
   SURROUND_MSG_SET_STREAM_TYPE = 0x10,
@@ -129,6 +134,8 @@ typedef enum {
   SURROUND_MSG_FW_UPDATE = 0x34,
   /* Streamer -> speaker: REW measuring mode (version 15, strm_rew.c) */
   SURROUND_MSG_SET_MEASURE = 0x35,
+  /* Streamer -> speaker: two speakers on one board (see OUTPUTS) */
+  SURROUND_MSG_SET_OUTPUTS = 0x36,
 } surround_msg_type_t;
 
 /* Fixed for good, like FW_UPDATE: a Streamer reads it from speakers of any
@@ -285,6 +292,9 @@ typedef struct __attribute__((packed)) {
  * by the Streamer to the subwoofer's crossover while a subwoofer is there.
  * Stereo sources only; not saved, the Streamer sends it on every link. */
 #define SURROUND_SET_HIGHPASS 0x40U
+/* TRIM and DELAY are the right output's: a second speaker's (OUTPUTS). Only to
+ * a speaker that says SURROUND_OUTPUTS_EACH. */
+#define SURROUND_SET_RIGHT    0x80U
 
 typedef struct __attribute__((packed)) {
   uint8_t fields; /* SURROUND_SET_*: which of the values below to apply */
@@ -296,6 +306,42 @@ typedef struct __attribute__((packed)) {
   uint8_t invert;
   uint16_t highpass_hz; /* 0 or SURROUND_LOWPASS_MIN_HZ .. _MAX_HZ */
 } surround_set_config_t;
+
+/* Two speakers on one board: CONFIG's channel, trim and delay are the left
+ * amplifier output's, these the right one's. A role set with SET_CONFIG
+ * alone goes back to one speaker on both outputs. */
+#define SURROUND_ROLE_NONE (-2) /* second: no second speaker */
+#define SURROUND_OUTPUTS_BIAMP 0x01U /* woofer and tweeter: no second speaker */
+/* Each output's speaker is measured and set by itself: SURROUND_SET_RIGHT,
+ * SURROUND_CAL_LEFT / _RIGHT, SURROUND_MEASURE_WAY_LEFT / _RIGHT, and its EQ
+ * by role (GET and POST /api/eq?role=). */
+#define SURROUND_OUTPUTS_EACH  0x02U
+
+/* Both surrounds, or a surround and the top of its side, in either order. */
+static inline bool surround_pair_valid(int a, int b) {
+  const int lo = a < b ? a : b, hi = a < b ? b : a;
+  return (lo == 4 && (hi == 5 || hi == 6)) || (lo == 5 && hi == 7);
+}
+
+typedef struct __attribute__((packed)) {
+  int8_t second; /* aac_speaker_t, or SURROUND_ROLE_NONE */
+  int16_t trim_db10;
+  int32_t delay_us;
+  uint8_t flags; /* SURROUND_OUTPUTS_* */
+} surround_outputs_t;
+
+/* The whole setting at once, so no half of it is ever heard. The speaker
+ * takes it only for a pair it can play (both surrounds, or a surround and the
+ * top of its side, in either order) and without bi-amp; it answers CONFIG and
+ * OUTPUTS in every case. */
+typedef struct __attribute__((packed)) {
+  int8_t channel;
+  int8_t second;
+  int16_t trim_db10;
+  int16_t second_trim_db10;
+  int32_t delay_us;
+  int32_t second_delay_us;
+} surround_set_outputs_t;
 
 #define SURROUND_STATUS_ACTIVE    0x01U /* a stream is started */
 #define SURROUND_STATUS_PLAYING   0x02U
@@ -344,11 +390,14 @@ typedef struct __attribute__((packed)) {
 #define SURROUND_MEASURE_WAY_FULL    0U
 #define SURROUND_MEASURE_WAY_WOOFER  1U
 #define SURROUND_MEASURE_WAY_TWEETER 2U
+/* Two speakers on one board: only the one on this output */
+#define SURROUND_MEASURE_WAY_LEFT    3U
+#define SURROUND_MEASURE_WAY_RIGHT   4U
 
 typedef struct __attribute__((packed)) {
   uint8_t active;
   uint8_t play;           /* this speaker plays */
-  uint8_t way;            /* SURROUND_MEASURE_WAY_*: bi-amp only */
+  uint8_t way;            /* SURROUND_MEASURE_WAY_*: bi-amp, or two speakers */
   uint8_t eq_on;          /* 0: no preamp and filters (the crossover stays) */
   uint8_t invert_tweeter; /* bi-amp: tweeter polarity flipped */
 } surround_measure_t;
@@ -372,6 +421,9 @@ typedef struct __attribute__((packed)) {
  * and the woofer also both drivers together, in the same playback; repeats
  * take turns (tweeter, woofer, both, tweeter, ...). */
 #define SURROUND_CAL_ALL_WAYS   0x04U
+/* Two speakers on one board: only the one on this output plays. */
+#define SURROUND_CAL_LEFT       0x08U
+#define SURROUND_CAL_RIGHT      0x10U
 
 typedef struct __attribute__((packed)) {
   uint8_t seq;      /* echoed in CAL_RESULT */
@@ -427,6 +479,7 @@ static_assert(sizeof(surround_cal_play_t) <= SURROUND_MAX_PAYLOAD, "cal play");
 static_assert(sizeof(surround_status_t) <= SURROUND_MAX_PAYLOAD, "status");
 static_assert(sizeof(surround_measure_t) <= SURROUND_MAX_PAYLOAD, "measure");
 static_assert(sizeof(surround_config_t) <= SURROUND_MAX_PAYLOAD, "config");
+static_assert(sizeof(surround_set_outputs_t) <= SURROUND_MAX_PAYLOAD, "outputs");
 static_assert(sizeof(surround_time_t) <= SURROUND_MAX_PAYLOAD, "time");
 static_assert(sizeof(surround_format_t) <= SURROUND_MAX_PAYLOAD, "format");
 static_assert(sizeof(surround_alac_config_t) == 24, "ALACSpecificConfig");

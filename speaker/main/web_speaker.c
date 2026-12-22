@@ -161,6 +161,9 @@ static void add_speaker_state(cJSON *r) {
   cJSON_AddBoolToObject(r, "available", false);
 #endif
   cJSON_AddNumberToObject(r, "speaker", aac_decoder_get_speaker());
+  /* Two speakers on this board: the right output's (set on the Streamer). */
+  if (aac_decoder_get_second() != AAC_SPEAKER_NONE)
+    cJSON_AddNumberToObject(r, "second", aac_decoder_get_second());
   cJSON *list = cJSON_AddArrayToObject(r, "speakers");
   for (int s = AAC_SPEAKER_MIX; s < AAC_SPEAKER_COUNT; ++s) {
     cJSON *o = cJSON_CreateObject();
@@ -197,8 +200,13 @@ static esp_err_t speaker_post_handler(httpd_req_t *req) {
   esp_err_t e = ESP_ERR_INVALID_ARG;
   if (cJSON_IsNumber(sp) && sp->valueint >= AAC_SPEAKER_MIX &&
       sp->valueint < AAC_SPEAKER_COUNT) {
+    const int was = aac_decoder_get_speaker(), was_second = aac_decoder_get_second();
+    const bool was_two = was_second != AAC_SPEAKER_NONE;
     aac_decoder_set_speaker(sp->valueint);
+    spk_link_eq_follow(was, was_second);
     e = settings_set_mc_speaker(sp->valueint);
+    if (was_two && e == ESP_OK)
+      e = settings_set_second_speaker(AAC_SPEAKER_NONE, 0, 0);
     spk_link_config_changed();
   }
   if (j) cJSON_Delete(j);
@@ -346,7 +354,26 @@ static esp_err_t output_mute_post_handler(httpd_req_t *req) {
   return ESP_OK;
 }
 
+/* ?role=: one of the two speakers on this board, by its role. The output it is
+ * on (0 = left, 1 = right), -1 without role=, -2 when no output plays it. */
+static int eq_role_output(httpd_req_t *req) {
+  char query[48], v[8];
+  if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+      httpd_query_key_value(query, "role", v, sizeof(v)) != ESP_OK)
+    return -1;
+  const int role = atoi(v), second = aac_decoder_get_second();
+  if (second == AAC_SPEAKER_NONE) return -2;
+  return role == aac_decoder_get_speaker() ? 0 : role == second ? 1 : -2;
+}
+
+static esp_err_t eq_role_gone(httpd_req_t *req) {
+  httpd_resp_set_status(req, "409 Conflict");
+  return httpd_resp_sendstr(req, "The board does not play that role now: reload the page");
+}
+
 static esp_err_t eq_get_handler(httpd_req_t *req) {
+  const int output = eq_role_output(req);
+  if (output == -2) return eq_role_gone(req);
   audio_eq_config_t cfg;
   esp_err_t err = audio_eq_get_active_config(&cfg);
   if (err != ESP_OK) {
@@ -355,9 +382,19 @@ static esp_err_t eq_get_handler(httpd_req_t *req) {
     return err;
   }
 
+  /* One speaker of two: its EQ alone, as of a speaker on both outputs. */
+  if (output == 0) {
+    cfg.right = cfg.left;
+    cfg.right_preamp_db = cfg.left_preamp_db;
+  } else if (output == 1) {
+    cfg.left = cfg.right;
+    cfg.left_preamp_db = cfg.right_preamp_db;
+  }
   cJSON *root = cJSON_CreateObject();
   cJSON_AddBoolToObject(root, "success", true);
   eq_config_to_json(&cfg, root);
+  /* A speaker on each output: left and right are two EQs, not one. */
+  cJSON_AddBoolToObject(root, "two_speakers", aac_decoder_get_second() != AAC_SPEAKER_NONE);
   output_mute_to_json(root);
   char *out = cJSON_PrintUnformatted(root);
   httpd_resp_set_type(req, "application/json");
@@ -509,7 +546,16 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid EQ settings");
     return ESP_ERR_INVALID_ARG;
   }
+  if (cfg.output_mode == AUDIO_EQ_OUTPUT_BIAMP &&
+      aac_decoder_get_second() != AAC_SPEAKER_NONE) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                        "Two speakers are connected to this board, one per output. "
+                        "Set one speaker on the Streamer's page before Bi-amp");
+    return ESP_ERR_INVALID_ARG;
+  }
 
+  const int output = eq_role_output(req);
+  if (output == -2) return eq_role_gone(req);
   char action[12] = "both";
   char query[48];
   if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
@@ -519,16 +565,23 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
   const bool do_apply = strcmp(action, "save") != 0;
   const bool do_save = strcmp(action, "apply") != 0;
   esp_err_t err = ESP_OK;
-  if (do_apply) err = audio_eq_apply_config(&cfg);
-  if (err == ESP_OK && do_save) err = audio_eq_save_config(&cfg);
+  if (do_apply) {
+    const int tweeter = audio_eq_tweeter_output();
+    err = output >= 0 ? audio_eq_apply_output(output, &cfg) : audio_eq_apply_config(&cfg);
+    /* The Streamer's page offers two speakers only without bi-amp. */
+    if (err == ESP_OK && (tweeter >= 0) != (cfg.output_mode == AUDIO_EQ_OUTPUT_BIAMP))
+      spk_link_config_changed();
+  }
+  if (err == ESP_OK && do_save)
+    err = output >= 0 ? audio_eq_save_output(output, &cfg) : audio_eq_save_config(&cfg);
   if (err != ESP_OK) {
     httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
                         esp_err_to_name(err));
     return err;
   }
 
-  AP_LOGI(TAG, "EQ %s%s", do_apply ? "applied" : "",
-           do_save ? (do_apply ? " + saved" : "saved") : "");
+  AP_LOGI(TAG, "EQ%s %s%s", output == 0 ? " of the left output" : output == 1 ? " of the right output" : "",
+          do_apply ? "applied" : "", do_save ? (do_apply ? " + saved" : "saved") : "");
   httpd_resp_set_type(req, "application/json");
   char response[96];
   snprintf(response, sizeof(response),

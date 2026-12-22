@@ -113,6 +113,9 @@ const SPOTS=[[0,30,15],[2,50,13],[1,70,15],[3,11,17],[4,8,74],[5,92,74],[6,36,44
 const short=ch=>ch===undefined?'?':SHORT[ch]||'?';
 const SEAT="<svg viewBox='0 0 24 24' role='img' aria-label='Your seat'><path d='M6 10V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v3'/><path d='M4 13a2 2 0 0 1 4 0v1h8v-1a2 2 0 0 1 4 0v4H4z'/><path d='M6 17v2M18 17v2'/></svg>";
 const e=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* A board with a speaker on each output: the two by themselves, mac being the
+ * speaker's id for calibration, Room EQ and REW (strm_speakers.h). */
+const eachSpk=l=>(l||[]).flatMap(s=>s.each?s.each.map(x=>Object.assign({},s,{distance_m:undefined,eq_after_cal:undefined,eq_src:undefined,eq_t:undefined},x,{each:undefined,board:s.mac,name:(s.name||s.ip)+' · Amp out '+x.out})):[s]);
 let state={active:false},speakers=[],biamp={},timer=null,busy=false;
 const opens=document.querySelectorAll('.rew-open-btn'),page=opens.length>0; /* /speakers, /roomeq */
 
@@ -331,9 +334,9 @@ function drawWin(){
 function importTarget(){
  const sp=speakers.find(s=>s.mac===state.mac);if(!sp)return null;
  const bi=!!biamp[state.mac],way=bi?(state.way==='full'?ov.querySelector('.rew-to').value:state.way):'both';
- return {mac:state.mac,name:(TITLE[sp.channel]?TITLE[sp.channel]+' · ':'')+(sp.name||sp.ip),bi,way};
+ return {mac:state.mac,out:sp.board?sp.out:'',name:(TITLE[sp.channel]?TITLE[sp.channel]+' · ':'')+(sp.name||sp.ip),bi,way};
 }
-function targetText(tg){return tg.way==='both'?(tg.bi?'both drivers':'both outputs'):tg.way+' output';}
+function targetText(tg){return tg.way==='both'?(tg.bi?'both drivers':tg.out?'its own EQ':'both outputs'):tg.way+' output';}
 let parsed=null,impKey='',rewDone={}; /* rewDone: speakers given REW filters in this window */
 function drawImport(){
  const box=ov.querySelector('.rew-imp'),tg=state.active&&state.mac?importTarget():null;
@@ -371,7 +374,7 @@ function drawImport(){
 function impMsg(t,c){const m=ov.querySelector('.rew-imp-msg');m.textContent=t;m.className='rew-imp-msg'+(c?' '+c:'');}
 async function applyImport(action){
  const tg=importTarget();if(!tg||!parsed||!parsed.filters.length)return;
- if(action==='both'&&!confirm('Save these filters on '+tg.name+'? They replace the EQ bands and the level of '+(tg.way==='both'?(tg.bi?'both drivers':'both outputs'):'its '+tg.way)+(tg.way!=='both'?' (and any not from REW on the other driver)':'')+'; its own high- and low-pass bands, the crossover, polarity and delay stay.'))return;
+ if(action==='both'&&!confirm('Save these filters on '+tg.name+'? They replace the EQ bands and the level of '+(tg.way==='both'?(tg.bi?'both drivers':tg.out?'this speaker only':'both outputs'):'its '+tg.way)+(tg.way!=='both'?' (and any not from REW on the other driver)':'')+'; its own high- and low-pass bands, the crossover, polarity and delay stay.'))return;
  impMsg('Sending…');
  try{
   const q=(a,b)=>fetch('/api/speakers/eq?mac='+tg.mac+'&action='+a,{method:'POST',headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):'',cache:'no-store'}).then(async r=>{const t=await r.text();if(!r.ok)throw new Error(t||('HTTP '+r.status));return JSON.parse(t);});
@@ -413,7 +416,7 @@ function closeWin(){if(ov)ov.hidden=true;poll();}
 if(page){
  opens.forEach(b=>{b.onclick=openWin;b.hidden=false;});
  document.querySelectorAll('.rew-only').forEach(e=>e.hidden=false);
- window.addEventListener('strm-speakers',ev=>{speakers=ev.detail||[];if(ov&&!ov.hidden)drawWin();});
+ window.addEventListener('strm-speakers',ev=>{speakers=eachSpk(ev.detail);if(ov&&!ov.hidden)drawWin();});
 }
 get();poll();
 })();

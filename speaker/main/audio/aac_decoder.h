@@ -18,6 +18,7 @@ typedef struct {
  * plays, on both stereo slots. Names follow the 7.1 order C L R Ls Rs Lrs
  * Rrs LFE; see the Kconfig help of AIRPLAY_MULTICHANNEL_SPEAKER for the ISO
  * caveat. A speaker whose channel is not in the stream is silent. */
+#define AAC_SPEAKER_NONE (-2) /* no second speaker (aac_decoder_get_second) */
 typedef enum {
   AAC_SPEAKER_MIX = -1, /* all channels except LFE, mono */
   AAC_SPEAKER_L = 0,
@@ -72,10 +73,19 @@ void aac_decoder_report_last_run(void);
  * Out-of-range values select AAC_SPEAKER_MIX. */
 void aac_decoder_set_speaker(int speaker);
 int aac_decoder_get_speaker(void);
+/* Two speakers on one board: speaker plays on the left amplifier output,
+ * second on the right. Only the pairs of aac_speaker_pair_valid(); any other
+ * second leaves the one speaker on both outputs, as aac_decoder_set_speaker()
+ * does. aac_decoder_get_second() is AAC_SPEAKER_NONE without a pair. */
+void aac_decoder_set_speakers(int speaker, int second);
+int aac_decoder_get_second(void);
+/* Both surrounds, or a surround and the top of its side, in either order. */
+bool aac_speaker_pair_valid(int speaker, int second);
 /* "Front Left (L)" etc.; "Mono mix" for AAC_SPEAKER_MIX. */
 const char *aac_speaker_name(int speaker);
 /* While a 5.1/7.1 stream decodes: the decoded channel index now played (-1 =
- * mix) and FDK's label for it ("front #1"). false when none is decoding or
+ * mix) and FDK's label for it ("front #1"). With two speakers the label says
+ * which of them the stream has: "pair", "left", "right" or "silent". false when none is decoding or
  * the build has no multichannel support. */
 bool aac_decoder_get_mc_status(int *output_channel, int *stream_channels,
                                char *label, size_t label_len);

@@ -101,7 +101,7 @@ amm-info@iis.fraunhofer.de
 *******************************************************************************/
 
 /* MODIFIED: Third-Party Modified Version of the Fraunhofer FDK AAC Codec
- * Library for Android, changed 2026-10-24 for esp32-airplay2-surround
+ * Library for Android, changed 2026-10-24 and 2026-12-22 for esp32-airplay2-surround
  * (github.com/Kristian8606/esp32-airplay2-surround): single-channel
  * synthesis and output for 5.1/7.1 streams, and synthesis timestamps.
  * Every change is marked "airplay-esp32 patch"; the list is in
@@ -382,6 +382,13 @@ This structure is allocated once for each CPE. */
    * previous frame; -1 = unknown. Elements that do not hold it skip inverse
    * quantization and stereo/PNS/TNS tools (see aacDecoder_SetSynthChannel). */
   SCHAR synthAacCh;
+  /* airplay-esp32 patch: a second channel synthesized beside the first
+   * (synthType2 ACT_NONE = none, see aacDecoder_SetSynthPair). The fast
+   * output is then two channels, interleaved (synthFastPath = 2). */
+  AUDIO_CHANNEL_TYPE synthType2;
+  UCHAR synthIndex2;
+  SCHAR synthPlane2;
+  SCHAR synthAacCh2;
   /* Optional clock (us) for per-stage timing of the last frame. */
   INT64 (*timeHook)(void);
   INT64 tSynthStart;

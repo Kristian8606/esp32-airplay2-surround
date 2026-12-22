@@ -98,6 +98,19 @@ typedef struct {
 esp_err_t audio_eq_init(void);
 
 esp_err_t audio_eq_save_config(const audio_eq_config_t *config);
+/* Two speakers on one board: the filters and the level go with the speaker
+ * that moves to another output. The left output takes those of output
+ * left_from, the right one those of right_from (0 = left, 1 = right). Playing
+ * at once; audio_eq_save_moved() does the same with the saved configuration
+ * (what is only applied, not saved, stays so). An audio_eq_save_config()
+ * in between has it all already. */
+esp_err_t audio_eq_move_outputs(int left_from, int right_from);
+esp_err_t audio_eq_save_moved(void);
+/* The filters and level of one output (0 = left, 1 = right), and the EQ on or
+ * off, from config into the active EQ, and into the saved one; the other
+ * output's stay as they are in each. */
+esp_err_t audio_eq_apply_output(int output, const audio_eq_config_t *config);
+esp_err_t audio_eq_save_output(int output, const audio_eq_config_t *config);
 esp_err_t audio_eq_apply_config(const audio_eq_config_t *config);
 esp_err_t audio_eq_get_active_config(audio_eq_config_t *out);
 void audio_eq_default_config(audio_eq_config_t *out);
@@ -156,6 +169,10 @@ void audio_eq_set_measure(bool eq_off, bool invert_tweeter);
  * audio_eq_process() (the wired latency test's bursts) must keep this
  * output silent. */
 int audio_eq_tweeter_output(void);
+/* Two speakers on one board: each output keeps its own sound, whatever the
+ * configuration's source selection says. Never together with bi-amp
+ * (spk_link.c and the web server refuse it). */
+void audio_eq_set_two_speakers(bool on);
 
 const char *audio_eq_filter_type_name(audio_eq_filter_type_t type);
 bool audio_eq_filter_type_from_name(const char *name,

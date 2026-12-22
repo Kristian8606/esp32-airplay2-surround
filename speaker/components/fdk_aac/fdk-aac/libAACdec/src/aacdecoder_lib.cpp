@@ -101,7 +101,7 @@ amm-info@iis.fraunhofer.de
 *******************************************************************************/
 
 /* MODIFIED: Third-Party Modified Version of the Fraunhofer FDK AAC Codec
- * Library for Android, changed 2026-10-24, 2026-10-26 and 2026-11-08 for esp32-airplay2-surround
+ * Library for Android, changed 2026-10-24, 2026-10-26, 2026-11-08 and 2026-12-22 for esp32-airplay2-surround
  * (github.com/Kristian8606/esp32-airplay2-surround): single-channel
  * synthesis and output for 5.1/7.1 streams, synthesis timestamps, S32
  * PCM output before the stock S16 rounding for every channel layout, and the
@@ -715,6 +715,29 @@ aacDecoder_SetSynthChannel(const HANDLE_AACDECODER self,
   if (self->synthType != type || self->synthIndex != index) self->synthAacCh = -1;
   self->synthType = type;
   self->synthIndex = index;
+  self->synthType2 = ACT_NONE;
+  self->synthIndex2 = 0;
+  self->synthAacCh2 = -1;
+  return AAC_DEC_OK;
+}
+
+/* airplay-esp32 patch: see aacdecoder_lib.h. */
+LINKSPEC_CPP AAC_DECODER_ERROR aacDecoder_SetSynthPair(
+    const HANDLE_AACDECODER self, const AUDIO_CHANNEL_TYPE type,
+    const UCHAR index, const AUDIO_CHANNEL_TYPE type2, const UCHAR index2) {
+  if (self == NULL) {
+    return AAC_DEC_INVALID_HANDLE;
+  }
+  if (type == ACT_NONE || type2 == ACT_NONE ||
+      (type == type2 && index == index2)) {
+    return AAC_DEC_SET_PARAM_FAIL;
+  }
+  self->synthType = type;
+  self->synthIndex = index;
+  self->synthAacCh = -1;
+  self->synthType2 = type2;
+  self->synthIndex2 = index2;
+  self->synthAacCh2 = -1;
   return AAC_DEC_OK;
 }
 
@@ -1251,6 +1274,7 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
   }
   self->synthFastPath = 0;
   self->synthPlane = -1; /* set again by this frame's synthesis */
+  self->synthPlane2 = -1;
 
   if (flags & AACDEC_INTR) {
     self->streamInfo.numLostAccessUnits = 0;
@@ -1759,7 +1783,10 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
          * then shifts only the plane it plays. */
         shiftDeferred = ((INT)PCM_OUT_HEADROOM != timeDataHeadroom) &&
                         (self->synthType != ACT_NONE) &&
-                        (self->synthPlane >= 0) && !self->sbrEnabled &&
+                        (self->synthPlane >= 0) &&
+                        (self->synthType2 == ACT_NONE ||
+                         self->synthPlane2 >= 0) &&
+                        !self->sbrEnabled &&
                         !self->mpsEnableCurr &&
                         !(self->flags[0] & (AC_USAC | AC_RSV603DA)) &&
                         (self->streamInfo.extAot != AOT_AAC_SLS);
@@ -1919,6 +1946,7 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
          * Channel labels are rebuilt by the next frame's parsing anyway. */
         synthFastOut =
             (self->synthType != ACT_NONE) && (self->synthPlane >= 0) &&
+            (self->synthType2 == ACT_NONE || self->synthPlane2 >= 0) &&
             !interleaved && (!self->limiterEnableCurr || pTimeData32 != NULL) &&
             !(self->flags[0] & (AC_USAC | AC_RSV603DA)) &&
             !(self->hDrcInfo->enable &&
@@ -1932,12 +1960,15 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
          * output, every plane otherwise. */
         if (shiftDeferred) {
           if (synthFastOut) {
-            const INT first =
-                self->synthPlane * self->streamInfo.aacSamplesPerFrame;
-            for (int i = first + self->streamInfo.frameSize - 1; i >= first;
-                 i--) {
-              pTimeData2[i] = (PCM_DEC)pTimeData3[i] >>
-                              (PCM_OUT_HEADROOM - timeDataHeadroom);
+            const INT planes[2] = {self->synthPlane, self->synthPlane2};
+            for (int p = 0; p < (self->synthType2 != ACT_NONE ? 2 : 1); p++) {
+              const INT first =
+                  planes[p] * self->streamInfo.aacSamplesPerFrame;
+              for (int i = first + self->streamInfo.frameSize - 1; i >= first;
+                   i--) {
+                pTimeData2[i] = (PCM_DEC)pTimeData3[i] >>
+                                (PCM_OUT_HEADROOM - timeDataHeadroom);
+              }
             }
           } else {
             for (int i = ((self->streamInfo.frameSize *
@@ -2075,10 +2106,28 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
       /* airplay-esp32 patch: scale the selected plane without S16 rounding. */
       const PCM_DEC *plane =
           pTimeData2 + self->synthPlane * self->streamInfo.aacSamplesPerFrame;
+      const int synthChannels = self->synthType2 != ACT_NONE ? 2 : 1;
+      if (synthChannels == 2) {
+        /* airplay-esp32 patch: two planes, interleaved in the scratch the
+         * full output interleaves in; the limiter links their gain. */
+        const PCM_DEC *plane2 =
+            pTimeData2 + self->synthPlane2 * self->streamInfo.aacSamplesPerFrame;
+        PCM_DEC *both = (PCM_DEC *)self->workBufferCore2;
+        if ((UINT)(2 * self->streamInfo.frameSize) >
+            GetRequiredMemWorkBufferCore2() / sizeof(PCM_DEC)) {
+          ErrorStatus = AAC_DEC_OUTPUT_BUFFER_TOO_SMALL;
+          goto bail;
+        }
+        for (int i = 0; i < self->streamInfo.frameSize; i++) {
+          both[2 * i] = plane[i];
+          both[2 * i + 1] = plane2[i];
+        }
+        plane = both;
+      }
       if (pTimeData32 != NULL && self->limiterEnableCurr) {
-        const bool changed = self->hLimiter->channels != 1 ||
+        const bool changed = self->hLimiter->channels != (UINT)synthChannels ||
             self->hLimiter->sampleRate != (UINT)self->streamInfo.sampleRate;
-        if (pcmLimiter_SetNChannels(self->hLimiter, 1) != TDLIMIT_OK ||
+        if (pcmLimiter_SetNChannels(self->hLimiter, synthChannels) != TDLIMIT_OK ||
             pcmLimiter_SetSampleRate(self->hLimiter, self->streamInfo.sampleRate) != TDLIMIT_OK ||
             (changed && pcmLimiter_Reset(self->hLimiter) != TDLIMIT_OK) ||
             pcmLimiter_Apply32(self->hLimiter, (PCM_LIM *)plane, pTimeData32,
@@ -2088,13 +2137,15 @@ static AAC_DECODER_ERROR aacDecoder_DecodeFrameInternal(HANDLE_AACDECODER self,
         }
         self->streamInfo.outputDelay += pcmLimiter_GetDelay(self->hLimiter);
       } else if (pTimeData32 != NULL) {
-        scaleValuesSaturate(pTimeData32, plane, self->streamInfo.frameSize,
+        scaleValuesSaturate(pTimeData32, plane,
+                            self->streamInfo.frameSize * synthChannels,
                             pcmLimiterScale);
       } else {
-        scaleValuesSaturate(pTimeData, plane, self->streamInfo.frameSize,
+        scaleValuesSaturate(pTimeData, plane,
+                            self->streamInfo.frameSize * synthChannels,
                             pcmLimiterScale);
       }
-      self->synthFastPath = 1;
+      self->synthFastPath = (UCHAR)synthChannels;
     } else if (self->limiterEnableCurr) {
       /* use workBufferCore2 buffer for interleaving */
       PCM_LIM *pInterleaveBuffer;

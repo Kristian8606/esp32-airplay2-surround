@@ -106,6 +106,12 @@ but not too loud. Like Calibrate, it disconnects the Apple TV. A subwoofer
 aligned to the fronts asks first before its delay changes by hand, as that
 ends the alignment.
 
+A board that drives **two speakers** has two rows here, two cards below and
+two speakers in the REW window, *Amp out L* and *Amp out R*: they are
+measured one after the other, and each has its own distance, delay, level
+and EQ. What is measured of a speaker goes with its role when the outputs
+are swapped. After choosing a pair, calibrate and measure both.
+
 **Last calibration** says when Calibrate was last applied; the time comes
 from the browser, and the Streamer keeps it with each speaker's distance.
 After **Apply & Save** of a speaker's EQ (from its card, or from REW) the
@@ -733,7 +739,8 @@ REW's filters then go to the marked speaker from the same window:
     the text: **both drivers** (the same filters on both outputs, ahead of
     the crossover, so they correct the whole speaker), the woofer or the
     tweeter;
-  - a speaker with one full-range output pair: to both outputs.
+  - a speaker with one full-range output pair: to both outputs;
+  - one of **two speakers on a board**: to its own output only.
 - **Apply** plays them now and **Apply & Save** also keeps them, as in
   Room EQ. New filters replace the old, never beside them: an output they
   go to keeps only its own high- and low-pass bands, and its level is the

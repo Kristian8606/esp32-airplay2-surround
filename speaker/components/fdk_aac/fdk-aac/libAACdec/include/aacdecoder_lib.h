@@ -101,7 +101,7 @@ amm-info@iis.fraunhofer.de
 *******************************************************************************/
 
 /* MODIFIED: Third-Party Modified Version of the Fraunhofer FDK AAC Codec
- * Library for Android, changed 2026-10-24, 2026-10-26 and 2026-11-08 for esp32-airplay2-surround
+ * Library for Android, changed 2026-10-24, 2026-10-26, 2026-11-08 and 2026-12-22 for esp32-airplay2-surround
  * (github.com/Kristian8606/esp32-airplay2-surround): single-channel
  * synthesis and output for 5.1/7.1 streams, synthesis timestamps, and S32
  * PCM output before the stock S16 rounding for every channel layout.
@@ -956,6 +956,17 @@ aacDecoder_SetSynthChannel(const HANDLE_AACDECODER self,
                            const AUDIO_CHANNEL_TYPE type, const UCHAR index);
 
 /**
+ * \brief airplay-esp32 patch: as aacDecoder_SetSynthChannel(), for two
+ *        channels, e.g. two speakers on the two outputs of one amplifier.
+ *        The fast output is then stereo, interleaved: the first channel left,
+ *        the second right. A later aacDecoder_SetSynthChannel() goes back to
+ *        one channel.
+ */
+LINKSPEC_H AAC_DECODER_ERROR aacDecoder_SetSynthPair(
+    const HANDLE_AACDECODER self, const AUDIO_CHANNEL_TYPE type,
+    const UCHAR index, const AUDIO_CHANNEL_TYPE type2, const UCHAR index2);
+
+/**
  * \brief airplay-esp32 patch: a clock in microseconds. When set, every frame
  *        records when synthesis started and ended (after parsing, before
  *        output), readable with aacDecoder_GetSynthInfo().
@@ -965,7 +976,9 @@ LINKSPEC_H AAC_DECODER_ERROR aacDecoder_SetTimeHook(const HANDLE_AACDECODER self
 
 /**
  * \brief airplay-esp32 patch: about the last aacDecoder_DecodeFrame().
- * \param fastPath     1 if the single-channel output was used: pTimeData then
+ * \param fastPath     2 if two channels were output (aacDecoder_SetSynthPair):
+ *                     pTimeData holds them interleaved.
+ *                     1 if the single-channel output was used: pTimeData then
  *                     holds only the aacDecoder_SetSynthChannel() channel,
  *                     mono, CStreamInfo::frameSize samples (numChannels and
  *                     the channel labels still describe the whole stream).

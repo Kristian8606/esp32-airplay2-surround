@@ -307,15 +307,143 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   return ESP_OK;
 }
 
-esp_err_t audio_eq_save_config(const audio_eq_config_t *config) {
-  if (!audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+/* Output each output's saved chain must still come from (audio_eq_move_outputs),
+ * and the mutex that keeps two savers apart. */
+static uint8_t s_moved_from[2] = {0U, 1U};
+static SemaphoreHandle_t s_save_mutex;
 
+static void swap_bytes(void *a, void *b, size_t n) {
+  uint8_t *x = a, *y = b;
+  while (n--) {
+    const uint8_t v = *x;
+    *x++ = *y;
+    *y++ = v;
+  }
+}
+
+static void move_outputs(audio_eq_config_t *c, int left_from, int right_from) {
+  if (left_from == 1 && right_from == 0) {
+    swap_bytes(&c->left, &c->right, sizeof(c->left));
+    swap_bytes(&c->left_preamp_db, &c->right_preamp_db, sizeof(c->left_preamp_db));
+  } else if (left_from == 1) {
+    c->left = c->right;
+    c->left_preamp_db = c->right_preamp_db;
+  } else if (right_from == 0) {
+    c->right = c->left;
+    c->right_preamp_db = c->left_preamp_db;
+  }
+}
+
+static esp_err_t write_config(const audio_eq_config_t *config) {
   nvs_handle_t h;
   esp_err_t err = nvs_open(EQ_NS, NVS_READWRITE, &h);
   if (err != ESP_OK) return err;
   err = nvs_set_blob(h, EQ_KEY, config, sizeof(*config));
   if (err == ESP_OK) err = nvs_commit(h);
   nvs_close(h);
+  return err;
+}
+
+esp_err_t audio_eq_save_config(const audio_eq_config_t *config) {
+  if (!audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  xSemaphoreTake(s_save_mutex, portMAX_DELAY);
+  const esp_err_t err = write_config(config);
+  if (err == ESP_OK) {
+    eq_lock();
+    s_moved_from[0] = 0U;
+    s_moved_from[1] = 1U;
+    eq_unlock();
+  }
+  xSemaphoreGive(s_save_mutex);
+  return err;
+}
+
+esp_err_t audio_eq_move_outputs(int left_from, int right_from) {
+  if (left_from < 0 || left_from > 1 || right_from < 0 || right_from > 1)
+    return ESP_ERR_INVALID_ARG;
+  if (left_from == 0 && right_from == 1) return ESP_OK;
+  audio_eq_config_t *c = malloc(sizeof(*c));
+  if (!c) return ESP_ERR_NO_MEM;
+  esp_err_t err = audio_eq_get_active_config(c);
+  if (err == ESP_OK) {
+    move_outputs(c, left_from, right_from);
+    err = audio_eq_apply_config(c);
+  }
+  free(c);
+  if (err != ESP_OK) return err;
+  eq_lock();
+  const uint8_t was[2] = {s_moved_from[0], s_moved_from[1]};
+  s_moved_from[0] = was[left_from];
+  s_moved_from[1] = was[right_from];
+  eq_unlock();
+  return ESP_OK;
+}
+
+/* Caller holds s_save_mutex. */
+static esp_err_t save_moved_locked(void) {
+  eq_lock();
+  const uint8_t from[2] = {s_moved_from[0], s_moved_from[1]};
+  s_moved_from[0] = 0U;
+  s_moved_from[1] = 1U;
+  eq_unlock();
+  esp_err_t err = ESP_OK;
+  if (from[0] != 0U || from[1] != 1U) {
+    audio_eq_config_t *c = malloc(sizeof(*c));
+    err = c ? audio_eq_load_config(c) : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+      move_outputs(c, from[0], from[1]);
+      err = write_config(c);
+    }
+    free(c);
+  }
+  return err;
+}
+
+esp_err_t audio_eq_save_moved(void) {
+  xSemaphoreTake(s_save_mutex, portMAX_DELAY);
+  const esp_err_t err = save_moved_locked();
+  xSemaphoreGive(s_save_mutex);
+  return err;
+}
+
+static void take_output(audio_eq_config_t *to, int output, const audio_eq_config_t *from) {
+  to->enabled = from->enabled;
+  if (output == 0) {
+    to->left = from->left;
+    to->left_preamp_db = from->left_preamp_db;
+  } else {
+    to->right = from->right;
+    to->right_preamp_db = from->right_preamp_db;
+  }
+}
+
+esp_err_t audio_eq_apply_output(int output, const audio_eq_config_t *config) {
+  if (output < 0 || output > 1 || !audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  audio_eq_config_t *c = malloc(sizeof(*c));
+  if (!c) return ESP_ERR_NO_MEM;
+  esp_err_t err = audio_eq_get_active_config(c);
+  if (err == ESP_OK) {
+    take_output(c, output, config);
+    err = audio_eq_apply_config(c);
+  }
+  free(c);
+  return err;
+}
+
+esp_err_t audio_eq_save_output(int output, const audio_eq_config_t *config) {
+  if (output < 0 || output > 1 || !audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  audio_eq_config_t *c = malloc(sizeof(*c));
+  if (!c) return ESP_ERR_NO_MEM;
+  xSemaphoreTake(s_save_mutex, portMAX_DELAY);
+  /* First what a changed role still has to move in the saved one. */
+  esp_err_t err = save_moved_locked();
+  if (err == ESP_OK) err = audio_eq_load_config(c);
+  if (err == ESP_OK) {
+    take_output(c, output, config);
+    err = write_config(c);
+  }
+  xSemaphoreGive(s_save_mutex);
+  free(c);
   return err;
 }
 
@@ -752,6 +880,10 @@ esp_err_t audio_eq_init(void) {
     s_eq_mutex = xSemaphoreCreateMutex();
     if (!s_eq_mutex) return ESP_ERR_NO_MEM;
   }
+  if (!s_save_mutex) {
+    s_save_mutex = xSemaphoreCreateMutex();
+    if (!s_save_mutex) return ESP_ERR_NO_MEM;
+  }
   memset(&s_eq, 0, sizeof(s_eq));
   s_eq.switch_gain = 1.0f;
   esp_err_t err = audio_eq_load_config(&s_eq.plan.config);
@@ -943,6 +1075,12 @@ void audio_eq_prepare(int sample_rate) {
   eq_unlock();
 }
 
+static bool s_two_speakers;
+
+void audio_eq_set_two_speakers(bool on) {
+  __atomic_store_n(&s_two_speakers, on, __ATOMIC_RELEASE);
+}
+
 void audio_eq_process(float *pcm, size_t frames, int channels,
                       int sample_rate) {
   if (!pcm || frames == 0 || channels != 2) return;
@@ -956,7 +1094,9 @@ void audio_eq_process(float *pcm, size_t frames, int channels,
 
   const eq_plan_t *p = &s_eq.plan;
   const audio_eq_channel_mode_t mode =
-      (audio_eq_channel_mode_t)p->config.channel_mode;
+      __atomic_load_n(&s_two_speakers, __ATOMIC_ACQUIRE)
+          ? AUDIO_EQ_CHANNEL_STEREO
+          : (audio_eq_channel_mode_t)p->config.channel_mode;
 
   if (!p->config.enabled || s_eq.ov_eq_off) {
     if (mode != AUDIO_EQ_CHANNEL_STEREO) process_source_bypass(pcm, frames, mode);

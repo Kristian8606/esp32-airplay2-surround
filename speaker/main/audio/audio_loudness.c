@@ -21,11 +21,15 @@ static volatile uint32_t s_cfg;
  * output gain the playout applies, but it only matches this speaker to the
  * others at the seat: the listener hears the sender's volume. Loudness takes
  * it out again, so every speaker gets the same correction. */
-static volatile int32_t s_trim_db10;
+static volatile int32_t s_trim_db10[2]; /* left, right output */
+
+void audio_loudness_set_trims_db10(int32_t left_db10, int32_t right_db10) {
+  __atomic_store_n(&s_trim_db10[0], left_db10 > 0 ? 0 : left_db10, __ATOMIC_RELEASE);
+  __atomic_store_n(&s_trim_db10[1], right_db10 > 0 ? 0 : right_db10, __ATOMIC_RELEASE);
+}
 
 void audio_loudness_set_trim_db10(int32_t trim_db10) {
-  if (trim_db10 > 0) trim_db10 = 0;
-  __atomic_store_n(&s_trim_db10, trim_db10, __ATOMIC_RELEASE);
+  audio_loudness_set_trims_db10(trim_db10, trim_db10);
 }
 
 /* Volume turned down (more correction): the boost glides up by at most this
@@ -92,19 +96,19 @@ esp_err_t audio_loudness_set(bool enabled, int32_t reference_db, bool save) {
 
 /* The volume of an output gain (Q15, above 0), dB (0 or below): the gain
  * without the trim. */
-static float volume_db(int32_t gain_q15) {
+static float volume_db(int32_t gain_q15, int out) {
   if (gain_q15 >= 32768) return 0.0f;
   const float db = 20.0f * log10f((float)gain_q15 * (1.0f / 32768.0f)) -
-                   (float)__atomic_load_n(&s_trim_db10, __ATOMIC_ACQUIRE) / 10.0f;
+                   (float)__atomic_load_n(&s_trim_db10[out], __ATOMIC_ACQUIRE) / 10.0f;
   return db < -MIN_ATT_DB ? db : 0.0f;
 }
 
 /* Output gain (Q15) -> attenuation to compensate, dB (0 = none). Under
  * MIN_ATT_DB is none (full volume with a trim, a volume at the reference):
  * the output stays bit-exact. */
-static float target_att_db(uint32_t cfg, int32_t gain_q15) {
+static float target_att_db(uint32_t cfg, int32_t gain_q15, int out) {
   if (!(cfg & CFG_ENABLED) || gain_q15 <= 0) return 0.0f;
-  float att = -volume_db(gain_q15) - (float)(cfg & 0xffU);
+  float att = -volume_db(gain_q15, out) - (float)(cfg & 0xffU);
   if (att < MIN_ATT_DB) att = 0.0f;
   if (att > AUDIO_LOUDNESS_MAX_ATT_DB) att = AUDIO_LOUDNESS_MAX_ATT_DB;
   return att;
@@ -119,8 +123,8 @@ void audio_loudness_get_status(audio_loudness_status_t *out) {
   out->enabled = (cfg & CFG_ENABLED) != 0U;
   out->reference_db = (int32_t)(cfg & 0xffU);
   out->output_silent = gain <= 0;
-  out->output_db = gain <= 0 ? 0.0f : volume_db(gain);
-  out->correction_db = target_att_db(cfg, gain);
+  out->output_db = gain <= 0 ? 0.0f : volume_db(gain, 0);
+  out->correction_db = target_att_db(cfg, gain, 0);
 }
 
 /* RBJ shelving filter, slope form (Audio EQ Cookbook). */
@@ -177,9 +181,9 @@ static inline float biquad(float x, const lb_coeff_t *c, lb_state_t *s) {
 
 /* Per block: move toward the target attenuation, refresh the coefficients.
  * Returns false when the block can pass untouched (bit-exact). */
-static bool loudness_prepare(int32_t gain_q15) {
+static bool loudness_prepare(int32_t gain_q15, int out) {
   const uint32_t cfg = __atomic_load_n(&s_cfg, __ATOMIC_ACQUIRE);
-  const float target = target_att_db(cfg, gain_q15);
+  const float target = target_att_db(cfg, gain_q15, out);
   if (!s_running && target == 0.0f) return false;
   if (target > s_att_db + ATT_STEP_DB) s_att_db += ATT_STEP_DB;
   else s_att_db = target; /* down, or within one step: at once */
@@ -218,8 +222,13 @@ void audio_loudness_reset(void) {
 
 /* Float PCM in place (1.0 = full scale), after the output volume. No
  * clipping here: the single saturation is the float -> int32 step before DMA. */
-void audio_loudness_process_f32(float *pcm, uint32_t frames, int32_t gain_q15) {
-  if (!pcm || frames == 0U || !loudness_prepare(gain_q15)) return;
+void audio_loudness_process_f32(float *pcm, uint32_t frames,
+                                const int32_t gain_q15[2]) {
+  if (!pcm || frames == 0U) return;
+  /* Both outputs have the same volume; the louder one also when the other
+   * is muted. Without its own trim it says what the listener hears. */
+  const int out = gain_q15[0] >= gain_q15[1] ? 0 : 1;
+  if (!loudness_prepare(gain_q15[out], out)) return;
   for (uint32_t i = 0; i < frames * 2U; ++i) {
     lb_state_t *st = s_state[i & 1U];
     const float y = biquad(pcm[i], &s_low, &st[0]);

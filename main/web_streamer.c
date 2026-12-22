@@ -54,6 +54,25 @@ static esp_err_t roomeq_page_handler(httpd_req_t *req) {
   return web_serve_page(req, web_roomeq_start, web_roomeq_end);
 }
 /* ---- Streamer: the Surround speakers and their own settings ---- */
+/* What the last applied Calibrate measured of the speaker with this id, whether
+ * its EQ was saved since (Room EQ's Step 2), and where that EQ came from
+ * (Room EQ, REW, cleared) and when. */
+static void speaker_kept_json(cJSON *o, const uint8_t id[6]) {
+  float dist = 0.0f;
+  bool eq_after = false;
+  if (strm_calib_speaker_cal(id, &dist, &eq_after)) {
+    cJSON_AddNumberToObject(o, "distance_m", roundf(dist * 100.0f) / 100.0f);
+    cJSON_AddBoolToObject(o, "eq_after_cal", eq_after);
+  }
+  uint8_t eq_src = STRM_EQ_SRC_NONE;
+  int64_t eq_t = 0;
+  if (strm_calib_eq_source(id, &eq_src, &eq_t)) {
+    static const char *const names[] = {"", "roomeq", "rew", "cleared"};
+    cJSON_AddStringToObject(o, "eq_src", names[eq_src <= STRM_EQ_SRC_CLEARED ? eq_src : 0]);
+    if (eq_t > 0) cJSON_AddNumberToObject(o, "eq_t", (double)eq_t);
+  }
+}
+
 static esp_err_t speakers_get_handler(httpd_req_t *req) {
   static strm_speaker_info_t list[SURROUND_MAX_SPEAKERS]; /* httpd task only */
   const size_t n = strm_speakers_list(list);
@@ -68,6 +87,7 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
   cJSON *arr = cJSON_AddArrayToObject(r, "speakers");
   for (size_t i = 0; arr && i < n; ++i) {
     const strm_speaker_info_t *sp = &list[i];
+    strm_calib_follow_roles(sp);
     cJSON *o = cJSON_CreateObject();
     char mac[18];
     snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", sp->mac[0],
@@ -89,21 +109,39 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
       cJSON_AddBoolToObject(o, "invert", sp->config.invert != 0U);
       cJSON_AddNumberToObject(o, "highpass_hz", sp->config.highpass_hz);
     }
-    /* What the last applied Calibrate measured, and whether its EQ was saved
-     * since (Room EQ's Step 2). */
-    float dist = 0.0f;
-    bool eq_after = false;
-    if (strm_calib_speaker_cal(sp->mac, &dist, &eq_after)) {
-      cJSON_AddNumberToObject(o, "distance_m", roundf(dist * 100.0f) / 100.0f);
-      cJSON_AddBoolToObject(o, "eq_after_cal", eq_after);
+    /* Two speakers on one board: "pairs" = this firmware can, "second" = the
+     * right output's own role, level and delay (the ones above: the left's). */
+    const bool pair = sp->outputs_valid && sp->outputs.second != SURROUND_ROLE_NONE;
+    if (sp->outputs_valid) {
+      cJSON_AddBoolToObject(o, "pairs", true);
+      cJSON_AddBoolToObject(o, "biamp", (sp->outputs.flags & SURROUND_OUTPUTS_BIAMP) != 0U);
     }
-    /* Where its saved EQ came from (Room EQ, REW, cleared) and when. */
-    uint8_t eq_src = STRM_EQ_SRC_NONE;
-    int64_t eq_t = 0;
-    if (strm_calib_eq_source(sp->mac, &eq_src, &eq_t)) {
-      static const char *const names[] = {"", "roomeq", "rew", "cleared"};
-      cJSON_AddStringToObject(o, "eq_src", names[eq_src <= STRM_EQ_SRC_CLEARED ? eq_src : 0]);
-      if (eq_t > 0) cJSON_AddNumberToObject(o, "eq_t", (double)eq_t);
+    if (pair) {
+      cJSON_AddNumberToObject(o, "second", sp->outputs.second);
+      cJSON_AddNumberToObject(o, "second_trim_db", sp->outputs.trim_db10 / 10.0);
+      cJSON_AddNumberToObject(o, "second_delay_ms", sp->outputs.delay_us / 1000.0);
+    }
+    speaker_kept_json(o, sp->mac);
+    /* Each of the two by itself, for calibration, Room EQ and REW: "mac" is
+     * the speaker's id there (strm_speakers.h). */
+    if (strm_info_pair(sp)) {
+      cJSON *each = cJSON_AddArrayToObject(o, "each");
+      for (int k = 0; each && k < 2; ++k) {
+        cJSON *e = cJSON_CreateObject();
+        uint8_t id[6];
+        strm_info_id(sp, k, id);
+        snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", id[0], id[1], id[2], id[3],
+                 id[4], id[5]);
+        cJSON_AddStringToObject(e, "mac", mac);
+        cJSON_AddStringToObject(e, "out", k ? "R" : "L");
+        cJSON_AddNumberToObject(e, "channel", k ? sp->outputs.second : sp->config.channel);
+        cJSON_AddNumberToObject(e, "trim_db",
+                                (k ? sp->outputs.trim_db10 : sp->config.trim_db10) / 10.0);
+        cJSON_AddNumberToObject(e, "delay_ms",
+                                (k ? sp->outputs.delay_us : sp->config.delay_us) / 1000.0);
+        speaker_kept_json(e, id);
+        cJSON_AddItemToArray(each, e);
+      }
     }
     if (sp->status_valid) {
       const surround_status_t *st = &sp->status;
@@ -136,7 +174,8 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
         if (strm_player_lane_status(sp->config.channel, &ch, &oc, lb, sizeof(lb))) {
           cJSON_ReplaceItemInObject(pb, "channels", cJSON_CreateNumber(ch));
           cJSON_AddNumberToObject(pb, "output_channel", oc);
-          cJSON_AddStringToObject(pb, "label", lb);
+          /* a lane has one channel: the left output's speaker plays it */
+          cJSON_AddStringToObject(pb, "label", pair && oc >= 0 ? "left lane" : lb);
         }
       }
 #endif
@@ -163,6 +202,52 @@ static bool parse_mac(const char *s, uint8_t mac[6]) {
   for (int i = 0; i < 6; ++i) mac[i] = (uint8_t)v[i];
   return true;
 }
+/* A level or delay of the page, in the protocol's units; false = out of range. */
+static bool parse_trim(const cJSON *v, int16_t *db10) {
+  const double d = cJSON_IsNumber(v) ? v->valuedouble : 1.0;
+  if (!(d >= SURROUND_TRIM_MIN_DB10 / 10.0 && d <= SURROUND_TRIM_MAX_DB10 / 10.0)) return false;
+  *db10 = (int16_t)lround(d * 10.0);
+  return true;
+}
+static bool parse_delay(const cJSON *v, int32_t *us) {
+  const double d = cJSON_IsNumber(v) ? v->valuedouble : -1.0;
+  if (!(d >= SURROUND_DELAY_MIN_US / 1000.0 && d <= SURROUND_DELAY_MAX_US / 1000.0)) return false;
+  *us = (int32_t)lround(d * 1000.0);
+  return true;
+}
+/* Two speakers on one board: "second" with every value of both outputs.
+ * Returns what is wrong, or NULL; *e is the result to report. */
+static const char *set_outputs(const cJSON *j, const uint8_t mac[6], esp_err_t *e) {
+  const cJSON *ch = cJSON_GetObjectItem(j, "channel");
+  const cJSON *second = cJSON_GetObjectItem(j, "second");
+  int16_t trim = 0, trim2 = 0;
+  int32_t delay = 0, delay2 = 0;
+  if (!cJSON_IsNumber(ch) || !cJSON_IsNumber(second) || ch->valueint < 0 ||
+      ch->valueint > 7 || second->valueint < 0 || second->valueint > 7)
+    return "channel, second: 0 .. 7";
+  if (!parse_trim(cJSON_GetObjectItem(j, "trim_db"), &trim) ||
+      !parse_trim(cJSON_GetObjectItem(j, "second_trim_db"), &trim2))
+    return "trim_db, second_trim_db: -30 .. 0";
+  if (!parse_delay(cJSON_GetObjectItem(j, "delay_ms"), &delay) ||
+      !parse_delay(cJSON_GetObjectItem(j, "second_delay_ms"), &delay2))
+    return "delay_ms, second_delay_ms: 0 .. 50";
+  const surround_set_outputs_t m = {
+      .channel = (int8_t)ch->valueint,
+      .second = (int8_t)second->valueint,
+      .trim_db10 = trim,
+      .second_trim_db10 = trim2,
+      .delay_us = delay,
+      .second_delay_us = delay2,
+  };
+  if (!surround_pair_valid(m.channel, m.second))
+    return "two speakers: both surrounds, or a surround and the top of its side";
+  *e = strm_speakers_set_outputs(mac, &m);
+  return *e == ESP_OK                  ? NULL
+         : *e == ESP_ERR_NOT_FOUND     ? "speaker not connected"
+         : *e == ESP_ERR_NOT_SUPPORTED ? "This speaker's firmware is too old for two speakers"
+         : *e == ESP_ERR_NOT_ALLOWED   ? "This speaker is set to Bi-amp"
+                                       : esp_err_to_name(*e);
+}
 static esp_err_t speakers_post_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
   char b[256];
@@ -185,6 +270,23 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   const char *error = NULL;
   if (!cJSON_IsString(mac_j) || !parse_mac(mac_j->valuestring, mac)) {
     error = "expected \"mac\": \"aa:bb:cc:dd:ee:ff\"";
+  }
+  if (!error && cJSON_GetObjectItem(j, "second")) {
+    esp_err_t pe = ESP_ERR_INVALID_ARG;
+    surround_config_t before = {0};
+    const bool was_lfe = strm_speakers_config_of(mac, &before) &&
+                         before.channel == SURROUND_ROLE_LFE;
+    error = set_outputs(j, mac, &pe);
+    if (!error && was_lfe && strm_speakers_sub_align(NULL)) {
+      AP_LOGI("web_streamer", "subwoofer alignment ends: a speaker stopped being the subwoofer");
+      (void)strm_speakers_set_sub_align(false, 0);
+    }
+    cJSON_Delete(j);
+    cJSON *r = cJSON_CreateObject();
+    cJSON_AddBoolToObject(r, "success", error == NULL);
+    if (error) cJSON_AddStringToObject(r, "error", error);
+    web_send_json(req, r);
+    return ESP_OK;
   }
   if (!error && ch) {
     if (cJSON_IsNumber(ch) && ch->valueint >= -1 && ch->valueint <= 7) {
@@ -268,8 +370,14 @@ static esp_err_t speakers_post_handler(httpd_req_t *req) {
   const bool front_hp_was = strm_speakers_front_hp();
   if (!error && sub_align && !cJSON_IsFalse(sub_align) && !was_sub)
     error = "sub_align_ms: for the subwoofer only";
+  /* "role": the level or delay of one of two speakers, by its id. */
+  const cJSON *role = j ? cJSON_GetObjectItem(j, "role") : NULL;
+  if (!error && role && (!cJSON_IsNumber(role) || role->valueint < 0 || role->valueint > 7 ||
+                         (cfg.fields & ~(SURROUND_SET_TRIM | SURROUND_SET_DELAY)) != 0U))
+    error = "role: 0 .. 7, with trim_db and delay_ms only";
   if (!error && cfg.fields != 0U) {
-    e = strm_speakers_set_config(mac, &cfg);
+    e = role ? strm_speakers_set_speaker(mac, (int8_t)role->valueint, &cfg)
+             : strm_speakers_set_config(mac, &cfg);
     if (e == ESP_ERR_NOT_FOUND) error = "speaker not connected";
     else if (e != ESP_OK) error = esp_err_to_name(e);
   }
@@ -577,7 +685,7 @@ static esp_err_t calibration_get_handler(httpd_req_t *req) {
   {
     strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
     cJSON *caps = list ? cJSON_AddObjectToObject(r, "caps") : NULL;
-    const size_t n = list ? strm_speakers_list(list) : 0U;
+    const size_t n = list ? strm_speakers_list_each(list) : 0U;
     for (size_t i = 0; caps && i < n; ++i) {
       char m[18];
       mac_str(list[i].mac, m);
@@ -826,10 +934,18 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
     return ESP_FAIL;
   }
   strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
-  char ip[16] = "";
+  char ip[16] = "", role[12] = ""; /* one of two speakers: the board finds it by its role */
   const size_t n = list ? strm_speakers_list(list) : 0U;
   for (size_t i = 0; i < n && !ip[0]; ++i) {
-    if (memcmp(list[i].mac, mac, 6) == 0) strlcpy(ip, list[i].ip, sizeof(ip));
+    if (!strm_same_board(list[i].mac, mac)) continue;
+    const bool pair = strm_info_pair(&list[i]);
+    if ((mac[0] & STRM_ID_SECOND) && !pair) break;
+    strlcpy(ip, list[i].ip, sizeof(ip));
+    if (pair) {
+      const int a = list[i].config.channel, b = list[i].outputs.second;
+      const int lo = a < b ? a : b, hi = a < b ? b : a;
+      snprintf(role, sizeof(role), "&role=%d", (mac[0] & STRM_ID_SECOND) ? hi : lo);
+    }
   }
   free(list);
   if (!ip[0]) {
@@ -862,7 +978,7 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
     (void)httpd_req_get_hdr_value_str(req, "Authorization", auth, sizeof(auth));
   }
   char url[64];
-  snprintf(url, sizeof(url), "http://%s/api/eq%s%s", ip, get ? "" : "?action=", get ? "" : action);
+  snprintf(url, sizeof(url), "http://%s/api/eq?action=%s%s", ip, action, role);
   const esp_http_client_config_t cfg = {
       .url = url,
       .method = get ? HTTP_METHOD_GET : HTTP_METHOD_POST,

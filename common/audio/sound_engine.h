@@ -150,6 +150,13 @@ esp_err_t sound_engine_set_output_latency_us(int32_t us, bool persist);
 /* Surround speaker: play this much later than the anchor says (distance to
  * the listener), on top of the output latency. Not saved here. */
 esp_err_t sound_engine_set_extra_delay_us(int32_t us);
+/* Two speakers on one board, one per amplifier output (spk_link.c): the
+ * outputs keep their own sound in the EQ, a room calibration plays on the
+ * left one only, and each has its own volume and extra delay. The plain
+ * calls set both outputs alike. */
+void sound_engine_set_two_speakers(bool on);
+void sound_engine_set_volumes_q15(int32_t left_q15, int32_t right_q15);
+esp_err_t sound_engine_set_extra_delays_us(int32_t left_us, int32_t right_us);
 /* Surround speaker: which part of a stereo source it plays, from its role
  * (spk_link.c). A 5.1/7.1 stream is not affected: it already arrives as the
  * speaker's own channel. Applied before the EQ, so the EQ's own source

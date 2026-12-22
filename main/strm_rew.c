@@ -34,7 +34,7 @@ static struct {
   bool active;
   bool selected; /* a speaker plays */
   uint8_t mac[6];
-  char name[24];
+  char name[40];
   uint8_t way; /* SURROUND_MEASURE_WAY_* */
   bool eq_on;
   bool invert;
@@ -68,7 +68,7 @@ static bool parse_mac(const char *s, uint8_t mac[6]) {
 static bool speaker_name(const uint8_t mac[6], char *name, size_t size) {
   strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
   if (!list) return false;
-  const size_t n = strm_speakers_list(list);
+  const size_t n = strm_speakers_list_each(list);
   bool found = false;
   for (size_t i = 0; i < n && !found; ++i) {
     if (memcmp(list[i].mac, mac, 6) != 0) continue;
@@ -148,7 +148,7 @@ static void state_json(cJSON *r) {
   const bool active = s_st.active, selected = s_st.selected;
   uint8_t mac[6];
   memcpy(mac, s_st.mac, sizeof(mac));
-  char name[24];
+  char name[40];
   strlcpy(name, s_st.name, sizeof(name));
   const uint8_t way = s_st.way;
   const bool eq_on = s_st.eq_on, invert = s_st.invert;
@@ -180,7 +180,7 @@ static void state_json(cJSON *r) {
       if (!list[i].status_valid) continue;
       const surround_status_t *st = &list[i].status;
       if ((st->flags & SURROUND_STATUS_ACTIVE) && st->stream_channels > 2) multichannel = true;
-      if (selected && memcmp(list[i].mac, mac, 6) == 0) {
+      if (selected && strm_same_board(list[i].mac, mac)) {
         clips = st->measure_clips;
         peak_db = (float)st->measure_peak_db10 / 10.0f;
       }
@@ -235,7 +235,7 @@ static esp_err_t rew_handler(httpd_req_t *req) {
     const cJSON *m = cJSON_GetObjectItem(j, "mac");
     const cJSON *w = cJSON_GetObjectItem(j, "way");
     uint8_t mac[6] = {0}, way = SURROUND_MEASURE_WAY_FULL;
-    char name[24] = "";
+    char name[40] = "";
     const bool none = cJSON_IsNull(m) || (cJSON_IsString(m) && m->valuestring[0] == '\0');
     if (!none && (!cJSON_IsString(m) || !parse_mac(m->valuestring, mac))) {
       error = "mac: the speaker's MAC, or \"\" for none";

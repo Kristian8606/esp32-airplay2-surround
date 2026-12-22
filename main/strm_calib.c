@@ -402,7 +402,7 @@ static bool request_play(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
   }
   xSemaphoreTake(s_lock, portMAX_DELAY);
   (void)xSemaphoreTake(s_result_sem, 0);
-  memcpy(s_wait_mac, o->mac, sizeof(s_wait_mac));
+  strm_id_board(o->mac, s_wait_mac); /* the board answers, not one of its speakers */
   s_wait_seq = s_seq;
   s_waiting = true;
   xSemaphoreGive(s_lock);
@@ -762,7 +762,7 @@ static strm_speaker_info_t s_list[SURROUND_MAX_SPEAKERS];
 
 static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *noise) {
   strm_speaker_info_t *list = s_list;
-  const size_t n = strm_speakers_list(s_list);
+  const size_t n = strm_speakers_list_each(s_list);
   strm_cal_speaker_t spk[SURROUND_MAX_SPEAKERS];
   uint8_t count = 0;
   for (size_t i = 0; i < n; ++i) {
@@ -826,7 +826,7 @@ static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *no
   }
   /* What was measured is applied; the rest stays as it is, named here and
    * in each speaker's note. */
-  char no_delay[64] = "", no_level[64] = "";
+  char no_delay[128] = "", no_level[128] = "";
   int delays = 0;
   /* Read before s_lock: the speakers registry must not be called under it. */
   int32_t sub_off_us = 0;
@@ -995,21 +995,24 @@ static void way_names(const strm_cal_sweep_t *sw, char *out, size_t size) {
     if (k) strlcat(out, ", ", size);
     strlcat(out, (w & SURROUND_CAL_WAY_TWEETER) && !(w & SURROUND_CAL_WAY_WOOFER) ? "tweeter"
                  : (w & SURROUND_CAL_WAY_WOOFER) && !(w & SURROUND_CAL_WAY_TWEETER) ? "woofer"
-                                                                                  : "both outputs",
+                 : (w & SURROUND_CAL_WAY_LEFT) && (w & SURROUND_CAL_WAY_RIGHT)      ? "both outputs"
+                 : (w & SURROUND_CAL_WAY_LEFT)                                      ? "left output"
+                                                                                    : "right output",
             size);
   }
 }
 
 /* The speaker the request names, from the list: false if not connected. */
-static bool find_request_speaker(strm_cal_speaker_t *o) {
+static bool find_request_speaker(strm_cal_speaker_t *o, int16_t *trim_db10) {
   strm_speaker_info_t *list = s_list;
-  const size_t count = strm_speakers_list(s_list);
+  const size_t count = strm_speakers_list_each(s_list);
   memset(o, 0, sizeof(*o));
   for (size_t i = 0; i < count; ++i) {
     if (!list[i].config_valid || memcmp(list[i].mac, s_sweep_req.mac, 6) != 0) continue;
     memcpy(o->mac, list[i].mac, sizeof(o->mac));
     strlcpy(o->name, list[i].name[0] ? list[i].name : list[i].ip, sizeof(o->name));
     o->channel = list[i].config.channel;
+    if (trim_db10) *trim_db10 = list[i].config.trim_db10;
     return true;
   }
   return false;
@@ -1022,7 +1025,7 @@ static void run_sweep(bool mic_ok, const char *mic_why, const cal_noise_t *noise
     return;
   }
   strm_cal_speaker_t o;
-  if (!find_request_speaker(&o)) {
+  if (!find_request_speaker(&o, NULL)) {
     set_message(STRM_CAL_FAILED, "The speaker is not connected");
     return;
   }
@@ -1254,7 +1257,7 @@ static void run_levels(bool mic_ok, const char *mic_why, float noise_dbfs) {
     return;
   }
   strm_cal_speaker_t o;
-  if (!find_request_speaker(&o)) {
+  if (!find_request_speaker(&o, NULL)) {
     set_message(STRM_CAL_FAILED, "The speaker is not connected");
     return;
   }
@@ -1341,12 +1344,11 @@ static void run_levels(bool mic_ok, const char *mic_why, float noise_dbfs) {
  * play. */
 static void run_tone(void) {
   strm_cal_speaker_t o;
-  if (!find_request_speaker(&o)) {
+  int16_t trim = 0;
+  if (!find_request_speaker(&o, &trim)) {
     set_message(STRM_CAL_FAILED, "The speaker is not connected");
     return;
   }
-  surround_config_t cfg;
-  const int16_t trim = strm_speakers_config_of(o.mac, &cfg) ? cfg.trim_db10 : 0;
   int32_t lvl = (int32_t)s_sweep_req.opts.level_db10 + trim;
   if (lvl < STRM_CAL_LEVEL_MIN_DB10) lvl = STRM_CAL_LEVEL_MIN_DB10;
   strm_cal_sweep_opts_t opts = {.level_db10 = (int16_t)lvl, .repeats = 1};
@@ -1493,7 +1495,7 @@ esp_err_t strm_calib_start(bool mic_test_only) {
 static bool connected_role(const uint8_t mac[6], int8_t *channel) {
   strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
   if (!list) return false;
-  const size_t n = strm_speakers_list(list);
+  const size_t n = strm_speakers_list_each(list);
   bool found = false;
   for (size_t i = 0; i < n && !found; ++i) {
     found = list[i].config_valid && memcmp(list[i].mac, mac, 6) == 0;
@@ -1691,6 +1693,102 @@ int16_t strm_calib_test_get(void) {
     nvs_close(h);
   }
   return v;
+}
+
+/* What is kept of one speaker by its id: its own level, distance, whether
+ * its EQ changed after Calibrate, and where that EQ came from. */
+typedef struct {
+  bool c, d, e, o, w;
+  int16_t cap;
+  uint16_t cm;
+  uint8_t after, src;
+  int64_t t;
+} kept_t;
+
+static void kept_read(nvs_handle_t h, const uint8_t id[6], kept_t *k) {
+  char key[16];
+  memset(k, 0, sizeof(*k));
+  spk_key('c', id, key);
+  k->c = nvs_get_i16(h, key, &k->cap) == ESP_OK;
+  spk_key('d', id, key);
+  k->d = nvs_get_u16(h, key, &k->cm) == ESP_OK;
+  spk_key('e', id, key);
+  k->e = nvs_get_u8(h, key, &k->after) == ESP_OK;
+  spk_key('o', id, key);
+  k->o = nvs_get_u8(h, key, &k->src) == ESP_OK;
+  spk_key('w', id, key);
+  k->w = nvs_get_i64(h, key, &k->t) == ESP_OK;
+}
+
+static void kept_write(nvs_handle_t h, const uint8_t id[6], const kept_t *k) {
+  char key[16];
+  spk_key('c', id, key);
+  (void)(k->c ? nvs_set_i16(h, key, k->cap) : nvs_erase_key(h, key));
+  spk_key('d', id, key);
+  (void)(k->d ? nvs_set_u16(h, key, k->cm) : nvs_erase_key(h, key));
+  spk_key('e', id, key);
+  (void)(k->e ? nvs_set_u8(h, key, k->after) : nvs_erase_key(h, key));
+  spk_key('o', id, key);
+  (void)(k->o ? nvs_set_u8(h, key, k->src) : nvs_erase_key(h, key));
+  spk_key('w', id, key);
+  (void)(k->w ? nvs_set_i64(h, key, k->t) : nvs_erase_key(h, key));
+}
+
+/* The id slot (0 the board's MAC, 1 the second speaker's) whose record the
+ * speaker with this role had before, -1 for a role that was not here. */
+static int kept_slot(int role, int channel, int second) {
+  if (second == SURROUND_ROLE_NONE) return role == channel ? 0 : -1;
+  if (role != channel && role != second) return -1;
+  return role == (channel < second ? channel : second) ? 0 : 1;
+}
+
+void strm_calib_follow_roles(const strm_speaker_info_t *s) {
+  static struct {
+    uint8_t mac[6];
+    int8_t channel, second;
+  } seen[SURROUND_MAX_SPEAKERS];
+  static uint8_t used, next;
+  if (!s->config_valid || !s->outputs_valid) return;
+  const int8_t ch = s->config.channel, second = s->outputs.second;
+  int i = 0;
+  while (i < used && memcmp(seen[i].mac, s->mac, 6) != 0) ++i;
+  if (i == used) { /* first seen since the start */
+    i = used < SURROUND_MAX_SPEAKERS ? used++ : next++ % SURROUND_MAX_SPEAKERS;
+    memcpy(seen[i].mac, s->mac, 6);
+    seen[i].channel = ch;
+    seen[i].second = second;
+    return;
+  }
+  const int was = seen[i].channel, was2 = seen[i].second;
+  if (was == ch && was2 == second) return;
+  seen[i].channel = ch;
+  seen[i].second = second;
+  /* One speaker given another role is the same speaker, as before. */
+  if (was2 == SURROUND_ROLE_NONE && second == SURROUND_ROLE_NONE) return;
+  int from[2] = {-1, -1};
+  if (second == SURROUND_ROLE_NONE) {
+    from[0] = kept_slot(ch, was, was2);
+  } else {
+    from[0] = kept_slot(ch < second ? ch : second, was, was2);
+    from[1] = kept_slot(ch < second ? second : ch, was, was2);
+  }
+  if (from[0] == 0 && from[1] == 1) return; /* only the outputs changed places */
+  nvs_handle_t h;
+  if (nvs_open(CAL_CAP_NS, NVS_READWRITE, &h) != ESP_OK) return;
+  uint8_t id[2][6];
+  strm_id_board(s->mac, id[0]);
+  memcpy(id[1], id[0], 6);
+  id[1][0] |= STRM_ID_SECOND;
+  kept_t old[2];
+  kept_read(h, id[0], &old[0]);
+  kept_read(h, id[1], &old[1]);
+  static const kept_t none = {0};
+  for (int k = 0; k < 2; ++k) kept_write(h, id[k], from[k] < 0 ? &none : &old[from[k]]);
+  (void)nvs_commit(h);
+  nvs_close(h);
+  rec_forget();
+  AP_LOGI(TAG, "%s: roles %d + %d now, its calibration goes with them", s->name, (int)ch,
+          (int)second);
 }
 
 esp_err_t strm_calib_test_set(int16_t db10) {
@@ -1901,7 +1999,7 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
   bool sent[SURROUND_MAX_SPEAKERS] = {false};
   const char *why[SURROUND_MAX_SPEAKERS] = {NULL};
   surround_set_config_t request[SURROUND_MAX_SPEAKERS] = {0};
-  size_t count = strm_speakers_list(s_list);
+  size_t count = strm_speakers_list_each(s_list);
   for (int i = 0; i < st.count; ++i) {
     const strm_cal_speaker_t *o = &st.spk[i];
     if (!o->has_suggestion) continue;
@@ -1916,7 +2014,7 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
       request[i].fields |= SURROUND_SET_TRIM;
       request[i].trim_db10 = (int16_t)lroundf(o->trim_db * 10.0f);
     }
-    if (strm_speakers_set_config(o->mac, &request[i]) == ESP_OK) {
+    if (strm_speakers_set_speaker(o->mac, o->channel, &request[i]) == ESP_OK) {
       sent[i] = true;
       waiting++;
     } else {
@@ -1927,7 +2025,7 @@ esp_err_t strm_calib_apply(int *applied, int *remaining, int64_t t) {
    * of this HTTP request. Confirm the effective delay and trim together. */
   const int64_t deadline = esp_timer_get_time() + CAL_APPLY_WAIT_US;
   while (waiting > 0) {
-    count = strm_speakers_list(s_list);
+    count = strm_speakers_list_each(s_list);
     for (int i = 0; i < st.count; ++i) {
       if (!sent[i] || took[i]) continue;
       const surround_config_t *cfg = calibration_speaker(&st.spk[i], count);

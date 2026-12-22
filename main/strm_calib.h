@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "esp_err.h"
+#include "strm_speakers.h"
 #include "surround_proto.h"
 
 typedef enum {
@@ -24,8 +25,8 @@ typedef enum {
 } strm_cal_state_t;
 
 typedef struct {
-  uint8_t mac[6];
-  char name[24];
+  uint8_t mac[6];     /* the speaker's id (strm_speakers.h) */
+  char name[40];
   int8_t channel;     /* role, aac_speaker_t */
   bool measured;      /* heard clearly */
   bool low;           /* subwoofer chirp */
@@ -54,7 +55,7 @@ typedef struct {
 typedef struct {
   bool valid;         /* the recording is ready */
   uint8_t mac[6];
-  char name[24];
+  char name[40];
   int8_t channel;     /* role, aac_speaker_t */
   uint8_t kind;       /* cal_chirp_kind_t: a sweep */
   bool raw;           /* played without the speaker's EQ */
@@ -83,7 +84,7 @@ typedef struct {
 typedef struct {
   bool valid;
   uint8_t mac[6];
-  char name[24];
+  char name[40];
   float level_rms_db; /* played, RMS */
   float rms_dbfs;     /* at the microphone */
   float peak_dbfs;
@@ -99,7 +100,7 @@ typedef struct {
   strm_cal_state_t state;
   bool mic_built;     /* built with the microphone */
   bool mic_test;      /* the last run was only the microphone test */
-  char message[160];
+  char message[256];
   uint8_t step, steps;
   bool sender_stopped; /* the run ended the sender's session */
   bool noise_valid;
@@ -202,6 +203,10 @@ int64_t strm_calib_applied_t(void);
 bool strm_calib_speaker_cal(const uint8_t mac[6], float *distance_m, bool *eq_after);
 /* A speaker's EQ was saved (Room EQ's Apply & Save, a REW import). */
 void strm_calib_note_eq_saved(const uint8_t mac[6]);
+/* HTTP task, with every board of strm_speakers_list(): when a board starts,
+ * changes or stops driving two speakers, what is kept by id (level, distance,
+ * EQ source) goes with the roles. */
+void strm_calib_follow_roles(const strm_speaker_info_t *s);
 /* Where a speaker's saved EQ came from, as the page that saved it says
  * (docs/calibration.md, The EQ on the speaker): kept in NVS with the
  * page's time (ms since 1970). An EQ saved on the speaker's own page is not

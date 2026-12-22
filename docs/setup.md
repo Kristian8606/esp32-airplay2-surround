@@ -31,6 +31,10 @@ every card and button on the pages does: [Settings](web-pages.md).
 4. **Give every speaker its role.** Open the Streamer's page
    `http://<streamer-ip>/` (the speakers page), pick a role, level and delay
    for each speaker, **Save**.
+   One board can also drive **two speakers**, one on each amplifier output:
+   *Surround Left + Surround Right*, *Surround Left + Top Left* or
+   *Surround Right + Top Right*. Each has its own level, delay and EQ, and
+   is calibrated by itself.
 5. **Choose the Streamer on the Apple TV.** Open Control Center, select the
    **AirPlay / audio output** icon and tick **only the Streamer**. The speakers
    are not listed there; they follow the Streamer.
