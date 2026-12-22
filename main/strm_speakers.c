@@ -81,6 +81,10 @@ typedef struct {
   bool config_valid;
   surround_outputs_t outputs; /* last OUTPUTS, follows every CONFIG */
   bool outputs_valid;
+  /* A CONFIG whose OUTPUTS is not here yet: the two are taken together, so a
+   * pair never looks like one speaker in between. */
+  surround_config_t config_next;
+  bool config_waits;
   surround_status_t status; /* last STATUS */
   int64_t status_us;        /* when it came, 0 = never */
   /* Audio target (strm_audio_target_t), from START_RESULT; 0 while none. */
@@ -581,6 +585,28 @@ static void handle_hello(strm_speaker_t *sp, const uint8_t *p, size_t len) {
 #endif
 }
 
+/* Caller holds s_lock. The speaker's settings as it has them now. */
+static void take_config(strm_speaker_t *sp, const surround_config_t *c) {
+#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
+  /* A new role is a new lane: the relay follows it at once. */
+  const int8_t old_channel = sp->config_valid ? sp->config.channel : sp->hello.channel;
+#endif
+  sp->config = *c;
+  sp->config_valid = true;
+#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
+  if (sp->config.channel != old_channel) audio_changed();
+#endif
+  AP_LOGI(TAG, "speaker %s: channel %d, trim %.1f dB, delay %" PRId32
+               " us, crossover %u Hz, LFE gain +%u dB",
+          spk_label(sp), (int)sp->config.channel,
+          sp->config.trim_db10 / 10.0, sp->config.delay_us,
+          (unsigned)sp->config.lowpass_hz,
+          (unsigned)sp->config.lfe_gain_db);
+  if (sp->config.highpass_hz || sp->config.invert)
+    AP_LOGI(TAG, "speaker %s: high-pass %u Hz, polarity %s", spk_label(sp),
+            (unsigned)sp->config.highpass_hz, sp->config.invert ? "180" : "0");
+}
+
 /* Caller holds s_lock. */
 static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
                            size_t len) {
@@ -605,32 +631,25 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
       sp->status_us = esp_timer_get_time();
       break;
     case SURROUND_MSG_CONFIG: {
-      if (len != sizeof(sp->config)) break;
-#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-      /* A new role is a new lane: the relay follows it at once. */
-      const int8_t old_channel = sp->config_valid ? sp->config.channel : sp->hello.channel;
-#endif
-      memcpy(&sp->config, p, sizeof(sp->config));
-      sp->config_valid = true;
-      sp->outputs_valid = false; /* until the OUTPUTS that follows it */
-#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-      if (sp->config.channel != old_channel) audio_changed();
-#endif
-      AP_LOGI(TAG, "speaker %s: channel %d, trim %.1f dB, delay %" PRId32
-                   " us, crossover %u Hz, LFE gain +%u dB",
-              spk_label(sp), (int)sp->config.channel,
-              sp->config.trim_db10 / 10.0, sp->config.delay_us,
-              (unsigned)sp->config.lowpass_hz,
-              (unsigned)sp->config.lfe_gain_db);
-      if (sp->config.highpass_hz || sp->config.invert)
-        AP_LOGI(TAG, "speaker %s: high-pass %u Hz, polarity %s", spk_label(sp),
-                (unsigned)sp->config.highpass_hz, sp->config.invert ? "180" : "0");
+      surround_config_t c;
+      if (len != sizeof(c)) break;
+      memcpy(&c, p, sizeof(c));
+      if (sp->outputs_valid) { /* this speaker sends OUTPUTS after every CONFIG */
+        sp->config_next = c;
+        sp->config_waits = true;
+      } else {
+        take_config(sp, &c);
+      }
       break;
     }
     case SURROUND_MSG_OUTPUTS: {
       if (len != sizeof(sp->outputs)) break;
       memcpy(&sp->outputs, p, sizeof(sp->outputs));
       sp->outputs_valid = true;
+      if (sp->config_waits) {
+        sp->config_waits = false;
+        take_config(sp, &sp->config_next);
+      }
       if (sp->outputs.second != SURROUND_ROLE_NONE)
         AP_LOGI(TAG, "speaker %s: right output channel %d, trim %.1f dB, delay %" PRId32 " us",
                 spk_label(sp), (int)sp->outputs.second, sp->outputs.trim_db10 / 10.0,

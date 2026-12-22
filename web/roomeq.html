@@ -949,7 +949,7 @@ async function loadSpeakers(){
    if(cd.eqT===undefined)cd.eqT=s.eq_t;else if(s.eq_t!==cd.eqT){cd.eqT=s.eq_t;if(cd.eq){cd.eq=null;cd.eqAsked=false;}}
    if(loaded)rewOver(cd);
    /* Each speaker's EQ once (bi-amp or not, its outputs): one at a time. */
-   if(!cd.eq&&!cd.eqAsked){cd.eqAsked=true;queue(()=>speakerEq(s.mac,'get').then(e=>{cd.eq=e;cd.dirty=true;updateCard(cd);alignRender(cd);eqAllShow();
+   if(!cd.eq&&!cd.eqAsked){cd.eqAsked=true;queue(()=>speakerEq(s.mac,'get').then(e=>{cd.eq=e;cd.dirty=true;updateCard(cd);alignRender(cd);eqSame(cd);eqAllShow();
     if(toolsMac===cd.mac){$id('c-mode-l').style.display=isBi(cd)?'':'none';}}).catch(()=>{cd.eqAsked=false;}));}});
   Object.values(cards).forEach(cd=>{if(!on.has(cd.mac)){cd.on=false;cd.spk=null;}});
   if(loaded)pairCards();
@@ -1119,7 +1119,7 @@ async function delCard(cd){
  if(cd.on){msgTo=cd.mac;cdMsg(cd,'Removing its Room EQ filters…');
   try{const e=await speakerEq(cd.mac,'get'),own=l=>(l||[]).filter(f=>f.enabled&&(f.type==='HP'||f.type==='LP'));
    const body={enabled:true,channel_mode:e.channel_mode||'stereo',left_preamp_db:0,right_preamp_db:0,left_filters:own(e.left_filters),right_filters:own(e.right_filters)};
-   await speakerEq(cd.mac,'both&src=cleared&t='+Date.now(),body);cd.eq=Object.assign(e,body);eqAllShow();setTimeout(loadSpeakers,800);
+   await speakerEq(cd.mac,'both&src=cleared&t='+Date.now(),body);cd.eq=Object.assign(e,body);eqSame(cd);eqAllShow();setTimeout(loadSpeakers,800);
   }catch(x){cdMsg(cd,'Not deleted: its EQ could not be changed ('+x.message+').','err');return;}}
  meas.filter(m=>m.mac===cd.mac).forEach(m=>cd.gone.add(m.key));meas=meas.filter(m=>m.mac!==cd.mac);cardReset(cd);cardGone(cd);
  cdMsg(cd,cd.on?'Deleted: its measurements, its correction and its Room EQ filters.':'Deleted. It is not connected: the EQ on the speaker stays.','ok');}
@@ -2125,6 +2125,10 @@ function step3Show(){const {sub,fr}=saWho(),run=!!(sa&&(sa.run||sa.res));$id('st
 
 /* ==== Room EQ on or off: every speaker's EQ, applied, not saved ==== */
 let eqBusy=false;
+/* Two speakers on one board have one on/off for both EQs: the other card
+ * shows it too. */
+function eqSame(cd){const b=cd.spk&&cd.spk.board;if(!b||!cd.eq)return;
+ Object.values(cards).forEach(o=>{if(o===cd||!o.eq||!o.spk||o.spk.board!==b||o.eq.enabled===cd.eq.enabled)return;o.eq.enabled=cd.eq.enabled;updateCard(o);});}
 function eqAllState(){const l=Object.values(cards).filter(cd=>cd.on&&cd.eq);if(!l.length)return null;const n=l.filter(cd=>cd.eq.enabled!==false).length;return n===l.length?'on':n===0?'off':'mixed';}
 function eqAllShow(){const s=eqAllState(),b=$id('eq-all');b.disabled=!s||eqBusy;b.classList.toggle('on',s==='on');
  $id('eq-all-t').textContent=s==='off'?'Room EQ off':s==='mixed'?'Room EQ on some':'Room EQ on';}
@@ -2542,7 +2546,7 @@ async function applyCorrection(cd,action){
  cdMsg(cd,'Sending…');
  try{await speakerEq(c.mac,action==='both'?'both&src=roomeq&t='+Date.now():action,body);cd.eq=Object.assign({},c.eq,body);cdMsg(cd,action==='both'?'Applied and saved on the speaker.':'Applied (not saved: a restart brings back the saved EQ).','ok');}
  catch(err){cdMsg(cd,'Not applied: '+err.message,'err');return;}
- if(cd.eq)cd.eq.enabled=true;eqAllShow();
+ if(cd.eq)cd.eq.enabled=true;eqSame(cd);eqAllShow();
  if(action!=='both'){setSt(cd,'applied');return;}
  /* Saved: the card is kept with it (on the Streamer), and the EQ saved. */
  cd.applied={t:Date.now(),left_preamp_db:body.left_preamp_db,right_preamp_db:body.right_preamp_db,left_filters:body.left_filters,right_filters:body.right_filters};
@@ -2611,7 +2615,9 @@ $id('c-lup').onclick=()=>lineBy(1);
  * second id the other. When the board changed from one speaker to two, or
  * back, a kept card may be the other's: the two change places. */
 const id2Of=mac=>(parseInt(mac.slice(0,2),16)|1).toString(16).padStart(2,'0')+mac.slice(2);
-const boardRoles=()=>{const o={};speakers.forEach(s=>{const b=s.board||s.mac;(o[b]=o[b]||[]).push(s.channel);});Object.values(o).forEach(a=>a.sort());return o;};
+/* Without "pairs" the board has not told its outputs yet (it just joined), or
+ * its firmware knows no pairs: not judged. */
+const boardRoles=()=>{const o={};speakers.forEach(s=>{if(!s.pairs)return;const b=s.board||s.mac;(o[b]=o[b]||[]).push(s.channel);});Object.values(o).forEach(a=>a.sort());return o;};
 let rolesWere={},pairsDone=new Set();
 /* A pair made or ended elsewhere while this page is open: read anew. */
 function rolesChanged(){const now=boardRoles();
