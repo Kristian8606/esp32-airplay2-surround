@@ -38,6 +38,18 @@ sources. **USB Audio** switches the USB port to sound card mode after a
 confirmation and a restart. To switch it back, open **USB Drive** and
 choose **Use USB for music**. A green outline marks the current source.
 
+<a id="powering-the-usb-sound-card"></a>
+**Powering the USB sound card.** The Streamer must get its power from one
+place only:
+
+| The Streamer is powered by | Connect the computer with |
+|---|---|
+| the computer's USB cable, and nothing else | a normal USB cable |
+| its own supply (a charger, or 5 V on the 5V pin) | a **USB power blocker**: a cable or adapter that passes the data but not the 5 V |
+
+The Waveshare ESP32-P4-NANO always needs the blocker: its USB-A port gives
+5 V itself.
+
 Beside it, a **room map** seen from above shows the screen at
 the top, you in the middle and all eight positions around you. An empty
 position is dashed, a position with a speaker is outlined, and a speaker

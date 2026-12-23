@@ -32,11 +32,13 @@ speakers, no AV receiver, one web page for the whole system.
 - ⏱️ **Every speaker in sync**, within a fraction of a millisecond, on the
   clock of your Wi-Fi access point
   ([How it works](docs/technical.md#how-it-works)).
-- 📻 **More sources on the Streamer**: web radio, music from a USB drive
+- 📻 **More sources on the Streamer**: web radio, and music from a USB drive
   ([USB player](docs/usb-player.md#usb-player-experimental), experimental)
-  or a NAS ([NAS](docs/usb-player.md#music-from-a-nas)), and a USB sound
-  card for a computer (experimental, about 1 s behind; connect the computer
-  through a [USB power blocker](docs/usb-audio-design.md#power-a-usb-power-blocker)).
+  or a NAS ([NAS](docs/usb-player.md#music-from-a-nas)).
+- 💻 **A USB sound card for a computer** (experimental, about 1 s behind).
+  Power the Streamer from the computer's USB cable only. If it has its own
+  supply (a charger or the 5V pin), connect the computer through a USB power
+  blocker ([more](docs/web-pages.md#powering-the-usb-sound-card)).
 - 🏠 **Apple Home**: the whole system as one speaker, with artwork, playback
   and volume ([Apple Home](docs/setup.md#apple-home-homekit)).
 - 🎛️ **Set up in the browser**: one page for every speaker's role, level and
@@ -227,14 +229,20 @@ Step by step, in the order you need them. All are in [`docs/`](docs/).
 
 ## Planned
 
-- 📺 **DLNA Renderer**: select the Streamer as the playback device in a
-  DLNA / UPnP app.
-- 📻 **More web radio**: HLS streams (`.m3u8`) and station playlists
-  (`.m3u`, `.pls`), so the stations that offer only these play too.
-- 🎤 **A UMIK-1 for Room EQ**: the USB measurement microphone on the
-  Streamer, calibrated, for the frequency response at your seat.
-- 🖥️ **A display and an enclosure for the Streamer**: what plays, its
-  cover, the source and the controls.
+**Partly working, more to come**
+
+- 🗄️ **NAS and DLNA**: you can already browse the music on your NAS and play
+  it from the Streamer's page ([how](docs/usb-player.md#music-from-a-nas)).
+  Still to come: choosing the Streamer as the player in a DLNA app on your
+  phone.
+- 📻 **Web radio**: MP3 and AAC stations already play. Still to come: those
+  that offer only an HLS stream or a playlist link (`.m3u8`, `.m3u`, `.pls`).
+
+**Future support**
+
+- 🏠 **Home Assistant**
+- 🎤 **UMIK-1**, a calibrated USB measurement microphone, for Room EQ
+- 🖥️ **A display and an enclosure** for the Streamer
 
 ## Licenses and credits
 

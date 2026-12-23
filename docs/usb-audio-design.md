@@ -126,9 +126,11 @@ digital loopback for REW (a second input channel returning the output at
 the moment the speaker plays it, which would give REW the absolute delay)
 waits for a working input.
 
-## Power: a USB power blocker
+## Power
 
-On both Streamers the computer's VBUS would meet the board's own 5 V:
+Powered only from the computer's USB cable, the Streamer needs nothing else.
+With its own supply (a charger or the 5V pin), the computer's 5 V (VBUS)
+would meet the board's:
 
 - **ESP32-S3 DevKitC:** the pad that gives the drive 5 V on VBUS is
   soldered, so the board's 5 V and the port's VBUS are joined.
@@ -139,10 +141,10 @@ On both Streamers the computer's VBUS would meet the board's own 5 V:
   gives 5 V.
 - **Waveshare ESP32-P4-NANO:** the USB-A port always gives 5 V.
 
-So the computer is connected through a **USB power blocker** (a cable or
-adapter without VBUS): the Streamer keeps its own supply and the computer
-sees only the data. TinyUSB does not need VBUS to enumerate. A Streamer
-powered only from the computer also works. An external USB PHY on GPIOs
+So with its own supply, the computer is connected through a **USB power
+blocker** (a cable or adapter without VBUS): the computer sees only the
+data. TinyUSB does not need VBUS to enumerate. The Waveshare ESP32-P4-NANO
+always needs the blocker. An external USB PHY on GPIOs
 (a separate connector) is not used: it needs soldering and is S3-only.
 
 ## REW drivers
