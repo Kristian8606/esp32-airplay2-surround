@@ -45,10 +45,15 @@ every card and button on the pages does: [Settings](web-pages.md).
    surround audio. Now playing shows what arrived, such as **AAC · 48 kHz ·
    5.1.2**. A missing channel is not mixed into the front pair.
 
-For a 5.1 system, choose **Settings → AirPlay Formats → Up to 5.1**.
-With height speakers, choose **All (up to 5.1.2)**, the default. Changing
-this setting disconnects the current AirPlay session. Select the Streamer
-again. The app and track still determine which formats are available.
+**AirPlay Formats** defaults to **All (up to 5.1.2)**. You can play 5.1
+without changing anything. Apple TV chooses the format based on the app
+and track.
+
+**Without height speakers**, choose **Settings → AirPlay Formats → Up to
+5.1** on the Streamer. Apple TV then mixes the height sounds of Atmos films
+into the surround speakers. With the default they would be lost, because no
+speaker plays the two Top channels. Stereo still works. Changing the setting
+ends the current AirPlay session, so select the Streamer again on Apple TV.
 
 > [!TIP]
 > **Open the Streamer by name.** It answers on mDNS to `http://<name>.local/`,

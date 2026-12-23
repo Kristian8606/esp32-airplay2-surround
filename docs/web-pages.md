@@ -18,7 +18,7 @@ is on Wi-Fi (the set-up access point), this page is also at `/`.
 | **Playback** | play/pause, next, previous and volume of the current AirPlay sender |
 | **WiFi Network** | scan and change the network |
 | **Device Settings** | the AirPlay name the Apple TV shows |
-| **AirPlay Formats** | **Up to 5.1** for systems without heights, or **All (up to 5.1.2)** by default. Changing the setting ends the current AirPlay session. |
+| **AirPlay Formats** | **All (up to 5.1.2)** is the default and includes stereo, 5.1 and 5.1.2. **Up to 5.1** is for systems without height speakers: Apple TV then mixes the height sounds of Atmos films into the surrounds. Changing this setting ends the current AirPlay session. |
 | **Apple Home** | reset the HomeKit pairing and restart the Streamer, keeping Wi-Fi and speaker settings |
 | **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Streamer and its speakers are updated |
 | **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart. **Address by name**: the Streamer's `.local` address, a link to this page by name instead of IP |

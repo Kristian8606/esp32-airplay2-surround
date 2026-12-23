@@ -100,16 +100,15 @@ digital-to-analogue converter (DAC) to the **speaker board**.
 | Existing amplifier or powered speaker | ESP32-S3 → [PCM5102A DAC](docs/hardware.md#option-b--dac--any-amplifier) → line input |
 | Digital amplifier with software controls | ESP32-S3 → [TAS5805M](docs/tas5805m-amplifier.md#wiring) → speaker(s) |
 
-<details>
-<summary><b>View the MAX98357A and PCM5102A wiring diagrams</b></summary>
-
 Use the printed signal names on your modules. The physical pin order varies.
+
+**MAX98357A with a single speaker**
 
 ![MAX98357A example. GPIO 5 to BCLK, 6 to LRC, 4 to DIN, 5V to VIN and GND to GND.](images/wiring-max98357a.png)
 
-![PCM5102A connections from an ESP32-S3 speaker board to an analogue amplifier.](images/pcm5102a-connections.svg)
+**PCM5102A with an external amplifier**
 
-</details>
+![PCM5102A connections from an ESP32-S3 speaker board to an analogue amplifier.](images/pcm5102a-connections.svg)
 
 For a woofer and tweeter on separate amplifier outputs,
 [configure the bi-amp crossover](docs/hardware.md#option-b--dac--any-amplifier)
@@ -221,10 +220,16 @@ Exit with `Ctrl+]`, disconnect the board and repeat only
 4. **Try a stereo song first.** Select the Streamer in AirPlay on your
    phone or computer. Start at low volume. You should hear both speakers
    and see **Stereo** with **FL** and **FR** lit on the room map.
-5. **Try a film once the surround speakers are ready.** Assign the remaining
-   roles. For a 5.1 build choose **Settings → AirPlay Formats → Up to 5.1**.
-   On Apple TV select only the Streamer in **Control Center → AirPlay**.
-   Play a surround track and check for **5.1** or **5.1.2** in Now playing.
+5. **Try a film in surround.** Assign the remaining speaker roles. On
+   Apple TV, select only the Streamer in **Control Center → AirPlay**.
+   Play a film with surround audio and check **Now playing** to see
+   which format Apple TV is sending.
+
+The default **All (up to 5.1.2)** already supports both **5.1** and **5.1.2**.
+
+**No height speakers?** Choose **Settings → AirPlay Formats → Up to 5.1**.
+Apple TV then mixes the height sounds of Atmos films into the surround
+speakers. With the default they would be lost. Stereo still works.
 
 > [!IMPORTANT]
 > In surround playback, a missing speaker means a missing channel. With
