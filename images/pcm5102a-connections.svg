@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="458" viewBox="0 0 1000 458" role="img" aria-labelledby="title description">
+  <title id="title">ESP32-S3 to PCM5102A and a two-channel amplifier</title>
+  <desc id="description">Connect GPIO 5 to BCK, 6 to LCK, 4 to DIN, 5V to VIN on a 5V module and GND to GND. Tie DAC SCK to ground. Connect L OUT, R OUT and signal ground to the amplifier's line inputs and ground. Power the amplifier separately.</desc>
+  <rect width="1000" height="458" rx="20" fill="#141719"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#fff">
+    <text x="32" y="46" font-size="25" font-weight="bold">Speaker wiring</text>
+    <text x="966" y="45" font-size="18" fill="#c0c6ce" text-anchor="end">Signal names only · Check the pin order on your modules</text>
+    <g fill="#20282d" stroke="#45505a" stroke-width="2">
+      <rect x="30" y="78" width="206" height="296" rx="16"/>
+      <rect x="345" y="78" width="310" height="296" rx="16"/>
+      <rect x="764" y="78" width="206" height="296" rx="16"/>
+      <path d="M30 142H236M345 142H655M764 142H970"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold" font-size="23">
+      <text x="133" y="119">ESP32-S3</text>
+      <text x="500" y="119">PCM5102A DAC</text>
+      <text x="867" y="119">Amplifier</text>
+    </g>
+    <g font-size="21">
+      <g text-anchor="end">
+        <text x="216" y="183">GPIO 5</text>
+        <text x="216" y="225">GPIO 6</text>
+        <text x="216" y="267">GPIO 4</text>
+        <text x="216" y="309" fill="#ffb193">5V</text>
+        <text x="216" y="351" fill="#d0d5da">GND</text>
+        <text x="635" y="183">L OUT</text>
+        <text x="635" y="225">R OUT</text>
+        <text x="635" y="351" fill="#d0d5da">GND</text>
+      </g>
+      <text x="365" y="183">BCK</text>
+      <text x="365" y="225">LCK / WS</text>
+      <text x="365" y="267">DIN</text>
+      <text x="365" y="309" fill="#ffb193">VIN</text>
+      <text x="365" y="351" fill="#d0d5da">GND</text>
+      <text x="784" y="183">L IN</text>
+      <text x="784" y="225">R IN</text>
+      <text x="784" y="351" fill="#d0d5da">Signal GND</text>
+      <text x="500" y="309" fill="#d0d5da">SCK</text>
+    </g>
+    <g stroke-width="4" fill="none" stroke-linecap="round">
+      <path d="M236 176H345M236 218H345M236 260H345" stroke="#80d9ff"/>
+      <path d="M236 302H345" stroke="#ff926b"/>
+      <path d="M236 344H345M424 344H576M521 319V344M655 344H764" stroke="#b3bfcc"/>
+      <path d="M655 176H764M655 218H764" stroke="#83dfa9"/>
+    </g>
+    <circle cx="521" cy="344" r="5" fill="#b3bfcc"/>
+    <g font-size="18" fill="#d0d5da">
+      <text x="32" y="422">Use a DAC module with a 5 V VIN input.</text>
+      <text x="966" y="422" text-anchor="end">The amplifier has its own power supply.</text>
+    </g>
+  </g>
+</svg>

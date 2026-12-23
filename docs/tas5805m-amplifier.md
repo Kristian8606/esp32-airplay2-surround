@@ -35,7 +35,7 @@ limiter) is switched off, so it does not colour the sound.
 | | |
 |---|---|
 | **A level setting** | like the level pot on an old amplifier: set once, a hard limit on how loud the outputs can get. The phone's volume works below it as always. It protects the tweeter whatever the ESP sends. |
-| **BTL or PBTL** | two channels (woofer and tweeter, or left and right), or both outputs in parallel for one strong channel (a subwoofer) |
+| **BTL or PBTL** | Two channels for a woofer and tweeter or a [supported speaker pair](hardware.md#two-speakers-on-one-board), or both outputs in parallel for one strong channel (a subwoofer) |
 | **Protections** | over-current, DC on the outputs, over- and under-voltage, over-temperature: it switches its outputs off by itself and reports why |
 | **Quiet power states** | it sleeps between sessions without a click, and wakes in milliseconds |
 
@@ -52,7 +52,7 @@ works exactly as before.
 | **DVDD** 3.3 V | from the ESP32-S3 board's 3.3 V pin |
 | **Two 4.7 kΩ resistors** | I2C pull-ups from SDA and SCL to 3.3 V. Without them the ESP's weak internal ones can be used ([see below](#build-the-firmware)). |
 | **A 10 kΩ resistor** | PDN to GND, so the TAS stays off while the ESP boots (most boards have it) |
-| **Speakers** | 4–8 Ω: a woofer and a tweeter (BTL), or a subwoofer (PBTL) |
+| **Speakers** | 4–8 Ω. A woofer and a tweeter or two supported speakers (BTL), or a subwoofer (PBTL) |
 
 ## Wiring
 
@@ -106,8 +106,9 @@ Then build as always (`idf.py build` in `speaker/`). The boot log shows
 
 ## Put it into the system
 
-1. **Upload the speaker firmware to the Streamer** (Speakers page → Speaker
-   firmware). **Every** speaker installs it, one after the other.
+1. **Flash each new speaker board over USB first.** For later updates use
+   **Firmware → Speakers → Update speakers** on the Streamer.
+   [All connected speaker boards](install.md#6-updates) receive the same build.
 2. The **TAS5805M speaker** finds its amplifier and plays. Its log:
 
    ```text
@@ -205,7 +206,7 @@ quieter.
 
 | | Outputs | For |
 |---|---|---|
-| **BTL** | two channels: A and B | woofer and tweeter (the speaker's **Bi-amp** mode on its EQ page), or a full-range speaker |
+| **BTL** | two channels, A and B | woofer and tweeter in **Bi-amp** mode, a full-range speaker or a [supported pair](setup.md#two-speakers-on-one-board) |
 | **PBTL** | both outputs in parallel, one channel, about twice the current | a subwoofer |
 
 PBTL is made on the board (bridges or wiring), not in software alone. Set

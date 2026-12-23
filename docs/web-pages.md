@@ -18,6 +18,8 @@ is on Wi-Fi (the set-up access point), this page is also at `/`.
 | **Playback** | play/pause, next, previous and volume of the current AirPlay sender |
 | **WiFi Network** | scan and change the network |
 | **Device Settings** | the AirPlay name the Apple TV shows |
+| **AirPlay Formats** | **Up to 5.1** for systems without heights, or **All (up to 5.1.2)** by default. Changing the setting ends the current AirPlay session. |
+| **Apple Home** | reset the HomeKit pairing and restart the Streamer, keeping Wi-Fi and speaker settings |
 | **Firmware Update** | **Open Firmware** opens the Firmware panel of the speakers page, where the Streamer and its speakers are updated |
 | **System** | IP, MAC, memory, firmware, uptime, reset reason, Wi-Fi signal and channel; restart. **Address by name**: the Streamer's `.local` address, a link to this page by name instead of IP |
 | **System Logs / WiFi Speedtest** | links to the pages below |
@@ -28,7 +30,10 @@ The Streamer has no audio output, so it has no EQ or latency cards.
 
 The Streamer's home page; `/speakers` opens it too.
 
-<a href="../images/speakers-page.png"><img src="../images/speakers-page.png" alt="Speakers page: an album from the USB stick in the Now playing card and the room map with the front pair playing" width="100%"></a>
+![Streamer playback controls and the 5.1.2 room map with example data](../images/streamer-overview.png)
+
+*Example data. The count 6 · 8 of 8 positions means six boards are
+connected and two of them each drive two speakers.*
 
 At the top, **Now playing** shows what the speakers play and where it comes
 from. An AirPlay stream shows its format (and on an ESP32-P4 Streamer its
@@ -50,7 +55,7 @@ place only:
 The Waveshare ESP32-P4-NANO always needs the blocker: its USB-A port gives
 5 V itself.
 
-Beside it, a **room map** seen from above shows the screen at
+Beside **Now playing**, a **room map** seen from above shows the screen at
 the top, you in the middle and all eight positions around you. An empty
 position is dashed, a position with a speaker is outlined, and a speaker
 that is playing glows. Two speakers on the same position are marked orange.
@@ -66,14 +71,13 @@ tweeter while measuring, and paste REW's filters for it
 ([Set up with REW](calibration.md#set-up-with-rew)). While the mode is on,
 `/speakers` and `/roomeq` show a bar, *REW: only … plays*, with **Exit**.
 
-<a href="../images/speakers-page-tiles.png"><img src="../images/speakers-page-tiles.png" alt="Speaker tiles with role, level, delay and live status" width="100%"></a>
-
-Below it, one tile per connected speaker, side by side:
+There is one tile per connected **board**. A [shared board](setup.md#two-speakers-on-one-board)
+shows both outputs on the same tile.
 
 | Field | What it does |
 |---|---|
 | **Role** | which channel it plays: Front Left … Top Right, or Mono mix |
-| **Role, two speakers** | one board with a speaker on each amplifier output: *Surround Left + Surround Right*, *Surround Left + Top Left* or *Surround Right + Top Right*. Each output then has its own **Level** and **Delay**, and its own EQ on the speaker's EQ page. **Swap outputs** exchanges what the two outputs play, with the level, delay and EQ of each. Calibrate, Room EQ and REW show them as [two speakers](calibration.md#room-calibration). Not together with Bi-amp: set the speaker to Mono on its EQ page first. A multichannel file from the USB player plays on the left output only |
+| **Role, two speakers** | Choose both surrounds or one surround with the Top speaker on the same side. Each output has independent level, delay and EQ. **Swap outputs** exchanges the two assignments and their settings. This requires Mono mode. Multichannel files from USB or NAS play on the left output only. |
 | **Level (dB)** | trim from −30 to 0 dB; turn the louder speakers down, the quietest stays at 0 dB |
 | **Delay (ms)** | 0–50 ms; about **2.9 ms per metre** a speaker is closer to the listener than the farthest one |
 | **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](setup.md#subwoofer-and-bass)) |
@@ -108,7 +112,9 @@ only its own firmware: the page reads the chosen file and says when it
 belongs in the other row, is not a firmware of this project, or is the
 build already running.
 
-**Web radio.** The **Radio** button in the Now playing card opens the
+### Web radio
+
+The **Radio** button in the Now playing card opens the
 stations: **Favourites**, your **country** (the browser's own at first, any
 other to choose), **Search** and **URL** for any stream address. The station
 lists come from [Radio Browser](https://www.radio-browser.info), straight

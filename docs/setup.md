@@ -7,6 +7,7 @@ goes and what it plays, the subwoofer, Apple Home and the Wi-Fi signal. What
 every card and button on the pages does: [Settings](web-pages.md).
 
 - [First start](#first-start)
+- [Two speakers on one board](#two-speakers-on-one-board)
 - [Speaker positions](#speaker-positions)
 - [What each speaker plays](#what-each-speaker-plays)
 - [Subwoofer and bass](#subwoofer-and-bass): the crossover, the fronts' high-pass, the LFE and the polarity
@@ -15,7 +16,9 @@ every card and button on the pages does: [Settings](web-pages.md).
 
 ## First start
 
-1. **Connect every board to Wi-Fi.** A new board opens the access point
+1. **Connect one new board at a time**, starting with the Streamer.
+   Use the same 2.4 GHz access point for every board, including the same
+   node on a mesh network. A new board opens the access point
    **`ESP32-AirPlay-Setup`**. Join it with a phone or laptop; the setup page
    opens by itself (or go to `http://192.168.4.1/`). Choose your network,
    enter the password, **Connect to WiFi**.
@@ -31,18 +34,21 @@ every card and button on the pages does: [Settings](web-pages.md).
 4. **Give every speaker its role.** Open the Streamer's page
    `http://<streamer-ip>/` (the speakers page), pick a role, level and delay
    for each speaker, **Save**.
-   One board can also drive **two speakers**, one on each amplifier output:
-   *Surround Left + Surround Right*, *Surround Left + Top Left* or
-   *Surround Right + Top Right*. Each has its own level, delay and EQ, and
-   is calibrated by itself.
-5. **Choose the Streamer on the Apple TV.** Open Control Center, select the
-   **AirPlay / audio output** icon and tick **only the Streamer**. The speakers
-   are not listed there; they follow the Streamer.
-6. **Play** something in surround (a film, or an Apple Music Dolby Atmos
-   track). The speakers page shows what every speaker plays right now, e.g.
-   *AAC · 48 kHz · 24-bit · 5.1.2 · plays: Front Left*. That format is what the
-   Apple TV really sends: if it shows *Stereo*, the track or app offered only
-   stereo.
+   Start with separate **Front Left** and **Front Right** boards.
+5. **Test stereo first.** Select the Streamer in AirPlay on an iPhone,
+   iPad or Mac and play a stereo song at low volume. Look for **Stereo**
+   in Now playing and **FL** and **FR** on the room map. The centre,
+   surrounds and Top speakers should be silent.
+6. **Test surround from Apple TV.** Assign the rest of the speakers,
+   including Centre for dialogue. In Control Center select the **AirPlay /
+   audio output** icon and tick **only the Streamer**. Play a film with
+   surround audio. Now playing shows what arrived, such as **AAC · 48 kHz ·
+   5.1.2**. A missing channel is not mixed into the front pair.
+
+For a 5.1 system, choose **Settings → AirPlay Formats → Up to 5.1**.
+With height speakers, choose **All (up to 5.1.2)**, the default. Changing
+this setting disconnects the current AirPlay session. Select the Streamer
+again. The app and track still determine which formats are available.
 
 > [!TIP]
 > **Open the Streamer by name.** It answers on mDNS to `http://<name>.local/`,
@@ -63,6 +69,29 @@ every card and button on the pages does: [Settings](web-pages.md).
 > **skip or seek** (the Apple TV then restarts the stream at a point every
 > speaker can start from). During screen mirroring it joins at once.
 
+## Two speakers on one board
+
+<a href="../images/two-speakers.png"><img src="../images/two-speakers.png" width="270" align="right" alt="Example tile with separate level and delay controls for Surround Left and Top Left"></a>
+
+The **Role** menu on a speaker tile includes a **Two speakers** group.
+Choose **Surround Left + Surround Right**, **Surround Left + Top Left**
+or **Surround Right + Top Right**. These are the only supported pairs.
+Use a two-channel amplifier with one speaker connected to each output.
+
+The example tile shows a board on the left wall with sample data. Its
+left output plays Surround Left and its right output plays Top Left.
+With 5.1 audio only the surround plays. With 5.1.2 both can play.
+
+Each output has its own **Level**, **Delay** and EQ. **Swap outputs**
+exchanges the channels along with their settings. Click **Save**.
+Calibration, Room EQ and REW treat the outputs as separate speakers.
+
+If the board uses **Bi-amp**, first switch to **Mono** on its EQ page.
+For USB and NAS multichannel files the player sends only the channel for
+the left output. See [parts and wiring](hardware.md#two-speakers-on-one-board).
+
+<br clear="right">
+
 ## Speaker positions
 
 | Position | Where to put it | Notes |
@@ -71,7 +100,7 @@ every card and button on the pages does: [Settings](web-pages.md).
 | Centre (C) | above or below the screen | most of the dialogue |
 | Subwoofer (LFE) | anywhere low, often near a corner | the low-frequency effects channel; with stereo, the L+R mix |
 | Surround Left / Right (Ls / Rs) | beside or a little behind the listener, ~100–120° | the surrounds of 5.1 and Atmos, and 7.1's rear channels |
-| Top Left / Right (Ltm / Rtm) | on the ceiling, above or a little in front of the listener, or high on the side walls | the Atmos heights and 7.1's side channels (the Apple TV sends both as 5.1.2); silent with 5.1. Without ceiling speakers, place them beside the listener, ~90° |
+| Top Left / Right (TL / TR on the map, Ltm / Rtm in the menu) | on the ceiling, above or a little in front of the listener, or high on the side walls | Height channels in 5.1.2 and side channels for a 7.1 file. Silent with 5.1. Without ceiling speakers, place them beside the listener, ~90° |
 | Mono mix | anywhere | every channel except LFE in one speaker; uses the most CPU |
 
 > [!IMPORTANT]
@@ -86,8 +115,9 @@ every card and button on the pages does: [Settings](web-pages.md).
 
 | Source | Front L / R | Centre | Subwoofer | Surround / Top | Mono mix |
 |---|---|---|---|---|---|
-| **5.1.2** (Dolby Atmos and 7.1, as the Apple TV sends them) | own channel | own channel | LFE channel | Surround: the surrounds (7.1's rears); Top: the heights (7.1's sides) | all except LFE |
-| **5.1** (films, series) | own channel | own channel | LFE channel | Surround L/R; Top silent (Atmos heights come from the surrounds) | all except LFE |
+| **5.1.2** (Apple TV, eight-channel AAC) | own channel | own channel | LFE channel | Surround L/R and Top L/R, according to the [Apple TV render](technical.md#channels) | all except LFE |
+| **7.1 file** (USB or NAS, separate boards) | own channel | own channel | LFE channel | Rear pair on Surround, side pair on Top | all except LFE |
+| **5.1** (films, series) | own channel | own channel | LFE channel | Surround L/R, Top silent | all except LFE |
 | **Stereo** (music, YouTube) | left / right | silent | mix of L and R | silent | mix of L and R |
 
 With stereo the subwoofer plays the bass below its crossover and the front

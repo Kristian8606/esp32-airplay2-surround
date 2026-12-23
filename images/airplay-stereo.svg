@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="312" viewBox="0 0 1040 312" role="img" aria-labelledby="title desc">
+  <title id="title">A three-board stereo system</title>
+  <desc id="desc">An Apple device sends audio to one ESP32-S3 or ESP32-P4 Streamer over AirPlay 2. Wi-Fi carries audio and timing to two ESP32-S3 boards, each with its own amplifier and speaker.</desc>
+  <defs>
+    <linearGradient id="warm" x2="1" y2="1">
+      <stop stop-color="#402a20"/>
+      <stop offset="1" stop-color="#221d1a"/>
+    </linearGradient>
+    <g id="speaker">
+      <rect width="312" height="122" rx="18" fill="#211e1d" stroke="#51473f"/>
+      <g transform="translate(22 21)" fill="#151414" stroke="#ffb38b" stroke-width="2.5">
+        <rect width="54" height="80" rx="8"/>
+        <circle cx="27" cy="18" r="6"/>
+        <circle cx="27" cy="51" r="17"/>
+        <circle cx="27" cy="51" r="6" fill="#ffb38b"/>
+      </g>
+      <text x="96" y="81" fill="#d2cbc5" font-size="18">ESP32-S3 + amplifier</text>
+    </g>
+  </defs>
+  <rect width="1040" height="312" rx="22" fill="#131212"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#fffaf5">
+    <g text-anchor="middle">
+      <g fill="none" stroke="#ffb38b" stroke-width="3" stroke-linejoin="round">
+        <rect x="61" y="64" width="102" height="65" rx="7"/>
+        <path d="M92 138h40m-20 0v-9"/>
+        <path fill="#ffb38b" d="M104 85l18 11-18 11z"/>
+        <rect x="143" y="90" width="32" height="54" rx="6" fill="#131212"/>
+        <path d="M154 137h10" stroke-linecap="round"/>
+      </g>
+      <text x="118" y="185" font-size="25" font-weight="bold">Apple TV</text>
+      <text x="118" y="213" fill="#d2cbc5" font-size="18">or iPhone, iPad, Mac</text>
+      <text x="267" y="137" fill="#ffb38b" font-size="19" font-weight="bold">AirPlay 2</text>
+      <rect x="334" y="42" width="226" height="228" rx="20" fill="url(#warm)" stroke="#ffb38b" stroke-width="2"/>
+      <g fill="none" stroke="#ffb38b" stroke-width="3" stroke-linecap="round">
+        <rect x="421" y="77" width="52" height="52" rx="7"/>
+        <path d="M433 69v8m14-8v8m14-8v8m-28 52v8m14-8v8m14-8v8M413 89h8m-8 14h8m-8 14h8m52-28h8m-8 14h8m-8 14h8"/>
+        <path d="M433 103h4l4-9 5 19 5-23 5 13h5" stroke-linejoin="round"/>
+      </g>
+      <text x="447" y="178" font-size="29" font-weight="bold">Streamer</text>
+      <text x="447" y="207" font-size="19">ESP32-S3 or P4</text>
+      <text x="447" y="240" fill="#ffc9a9" font-size="17">One AirPlay receiver</text>
+      <text x="626" y="137" fill="#ffb38b" font-size="19" font-weight="bold">Wi-Fi</text>
+      <text x="626" y="184" fill="#d2cbc5" font-size="17">Audio</text>
+      <text x="626" y="205" fill="#d2cbc5" font-size="17">+ timing</text>
+    </g>
+    <g stroke="#ffb38b" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M210 155H318m-10-9 10 9-10 9M560 155h108"/>
+      <path d="M686 85h-8q-10 0-10 10v120q0 10 10 10h8m-9-149 10 9-10 9m0 122 10 9-10 9"/>
+    </g>
+    <use href="#speaker" x="702" y="24"/>
+    <use href="#speaker" x="702" y="164"/>
+    <g font-size="25" font-weight="bold">
+      <text x="798" y="75">Front Left</text>
+      <text x="798" y="215">Front Right</text>
+    </g>
+  </g>
+</svg>

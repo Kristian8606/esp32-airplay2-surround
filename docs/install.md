@@ -23,6 +23,7 @@ Then, in every new terminal, load ESP-IDF; it makes `idf.py` available:
 . ~/esp-idf/export.sh
 ```
 
+If you see `idf.py: command not found`, load ESP-IDF in the current terminal.
 With ESP-IDF in another folder, use the `export.sh` in that folder. After
 switching ESP-IDF to another version, such as v6.1.1, run its `install.sh`
 once more. On Windows, open the ESP-IDF terminal the installer adds.
@@ -96,38 +97,37 @@ the same menus; some options matter for one firmware only:
 
 | Menu | What you can set | For |
 |---|---|---|
-| **Surround Build Role** | the role (set by the folder: leave it); the Streamer board (it sets the default pins); a fixed Streamer address for networks that filter mDNS; the sync test pulse; the calibration microphone (INMP441 or PDM) and its pins | both |
+| **Surround Build Role** | Leave the role set by the folder. Options include a fixed Streamer address for networks that filter mDNS, a sync test pulse and the calibration microphone (INMP441, PDM or ES8311). | both |
 | **AirPlay Receiver** | setup Wi-Fi name and password; HomeKit, setup code, manufacturer, artwork; playback buttons (for AirPlay and the USB player) and AirPlay model (the icon senders show) | Wi-Fi both, the rest Streamer |
 | **Multichannel Experiment** | 5.1 / 5.1.2 on or off, default speaker position | both |
 | **I2S Playout** | BCLK / LRCK / DATA / MCLK GPIOs, output latency of your DAC, wired latency test; web admin password | speakers (password both) |
-| **Amplifier Power Control** | amplifier enable GPIO and level | speakers |
+| **Amplifier Power Control** | amplifier enable GPIO and level, [TAS5805M control](tas5805m-amplifier.md#build-the-firmware) | speakers |
 | **RGB Audio/VU LED** | LED on/off and GPIO | both |
 | **USB Player (experimental)** | player streams (speakers), the Streamer's player and its USB drive; all on by default | both |
 | **AirPlay Logs and Diagnostics** | log detail | both |
 
-Every speaker runs the same firmware: its role is set later on the Streamer's
-page.
+Speaker boards with the same wiring share a firmware. Set their roles
+on the Streamer's page, including [two speakers on one board](setup.md#two-speakers-on-one-board).
 
 ### 16 MB flash
 
-By default both firmwares are built for **8 MB** flash (`partitions.csv`).
+By default both **ESP32-S3** firmwares use **8 MB** flash (`partitions.csv`).
 A board with **16 MB** (N16R8) uses all of it with `partitions_16mb.csv`, two settings next to each other in menuconfig (ESP-IDF
 does not tie the partition table to the flash size):
 
 1. `idf.py menuconfig` → **Serial flasher config → Flash size** → **16 MB**.
 2. **Partition Table → Custom partition CSV file** →
    `partitions_16mb.csv` (in `speaker/`: `../partitions_16mb.csv`).
-3. `idf.py build flash` **over a cable, once** (the Streamer over its UART
-   port): a partition table reaches the
-   board only so, not with an update over Wi-Fi. Afterwards updates work
-   over Wi-Fi as before.
+3. Save and exit. [Build and flash over a cable](#5-build-and-flash)
+   once to install the new partition table. Later firmware updates can
+   use Wi-Fi.
 
 | Partition | 8 MB | 16 MB |
 |---|---|---|
 | nvs (settings, Wi-Fi, HomeKit), otadata, phy | as is | the same place and size, so the settings stay |
 | ota_0, ota_1 (the firmware, twice for updates) | 3 MB each | the same |
 | storage (the speaker firmware the Streamer hands out) | 1.9 MB | 3 MB, as large as a speaker's own slot |
-| userdata (for later features) | — | 6.9 MB |
+| userdata (includes [Room EQ storage](calibration.md#where-the-measurements-are-kept) on the Streamer) | — | 6.9 MB |
 
 The 16 MB table does not fit an 8 MB flash: ESP-IDF stops the build. A
 16 MB flash with the 8 MB table builds and runs, with a warning that the
@@ -145,11 +145,6 @@ flash size in menuconfig.
 | ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM) | `esp32s3` | [16 MB flash](#16-mb-flash) |
 | DFRobot FireBeetle 2 ESP32-P4 with its ESP32-C6, Streamer only | `esp32p4` | set by the target: 16 MB, `partitions_esp32p4.csv` |
 | Waveshare ESP32-P4-NANO with its ESP32-C6, Streamer only | `esp32p4`, [P4 boards](#p4-boards) | as the FireBeetle 2 |
-
-```bash
-idf.py set-target esp32p4
-idf.py -p /dev/cu.usbserial-0001 build flash monitor
-```
 
 `set-target` applies `sdkconfig.defaults.<chip>` (for the P4: Wi-Fi through
 the C6, the board's pins, an 8 MiB relay buffer; see
@@ -182,7 +177,6 @@ Pick the board and the chip revision once:
 ```bash
 idf.py set-target esp32p4
 idf.py menuconfig
-idf.py -p PORT build flash monitor
 ```
 
 In menuconfig: Streamer board (ESP32-P4) → Board and Chip revision. The
@@ -211,30 +205,56 @@ or adapter without VBUS). The Ethernet port is not used yet.
 
 ## 5. Build and flash
 
-Connect a speaker over its USB port, the Streamer over its UART port.
+The commands below assume a fresh checkout. Run `set-target` once per
+project **before** changing options. Skip it on subsequent builds to keep
+your settings. In `menuconfig`, save with `S` and exit with `Q`.
 
-**Speakers** (repeat for every speaker):
+**Streamer first.** In the repository root, choose the row for your board.
+
+| Board | Programming port | Before the first build |
+|---|---|---|
+| ESP32-S3 | **UART** (native USB is for [music](usb-player.md)) | Run `idf.py set-target esp32s3`. For N16R8, apply the [16 MB options](#16-mb-flash) to use the full flash. |
+| ESP32-P4 | **USB-C programming port** | Follow the [P4 target, board and revision steps](#p4-boards). |
+
+Build and flash the Streamer.
+
+```bash
+idf.py build
+idf.py flash monitor
+```
+
+The first build downloads dependencies and may take a few minutes. The
+monitor shows the boot log. Exit with `Ctrl+]`. You can now configure
+the [Streamer's Wi-Fi](setup.md#first-start) and power it separately.
+
+**Speaker boards.** Connect the first ESP32-S3 via its **native USB**
+port. In the same terminal, from the repository root, run
 
 ```bash
 cd speaker
-idf.py -p /dev/cu.usbmodem101 build flash monitor
+idf.py set-target esp32s3
 ```
 
-**Streamer**, from the repository folder, over its **UART** port (the native
-USB port is the [USB player](usb-player.md#usb-player-experimental)'s drive port):
+Apply any [16 MB flash settings](#16-mb-flash) and enable the
+[TAS5805M option](tas5805m-amplifier.md#build-the-firmware) if needed.
+Then run
 
 ```bash
-idf.py -p /dev/cu.usbserial-0001 build flash monitor
+idf.py build
+idf.py flash monitor
 ```
 
-For an **ESP32-P4** Streamer run `idf.py set-target esp32p4` once first
-([Boards](#boards)); it is flashed and logs over its USB-C port.
+For each additional board with the same hardware, exit with `Ctrl+]`,
+connect the next board and repeat only `idf.py flash monitor`. Type
+`cd ..` to return to the Streamer project afterwards.
+
+**Port selection.** If several devices are connected, replace the flash
+command with `idf.py -p PORT flash monitor`, substituting the actual port.
 
 On macOS list the ports with `ls /dev/cu.*` (a speaker's USB port is a
 `usbmodem`, a UART port a `usbserial` or `wchusbserial`); on Windows the port
-is `COMx`, on Linux `/dev/ttyACM0` (USB) or `/dev/ttyUSB0` (UART). A
-speaker's log goes to its USB port, the Streamer's to its UART port, so
-`idf.py monitor` shows it, and every board's to its `/logs` page.
+is `COMx`, on Linux `/dev/ttyACM0` (USB) or `/dev/ttyUSB0` (UART). Every board also has a
+`/logs` page. Continue with [first start and playback](setup.md#first-start).
 
 ## 6. Updates
 

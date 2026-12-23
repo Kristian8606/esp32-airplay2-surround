@@ -9,29 +9,32 @@
   </tr>
 </table>
 
-**Plug in a USB stick, open the page, press play.** No phone, no app, no
-streaming service: the Streamer itself becomes a music player for the whole
-surround system.
+*Earlier player views. The [current home page](web-pages.md) has separate
+USB Drive and NAS buttons. Both sources use the same file player.*
 
-And it does not cut corners. A FLAC or WAV reaches every speaker **bit for
-bit**, exactly as it is in the file: not squeezed into AAC on the way, as
-many AirPlay streams are, and not mixed down. Every speaker gets **only its own channel**, so a 5.1
-or 7.1 music file or film soundtrack plays the way it was mixed: centre in
-the centre, surrounds around you, each from its own speaker. A stereo album
-plays on the front pair with the subwoofer underneath, like on an AV
-receiver.
+**Plug in a USB stick, open USB Drive and press play.** The Streamer
+decodes the file and sends one channel per board using ALAC. For 44.1 or
+48 kHz lossless files, the selected channel can reach the speaker **bit for
+bit** before EQ and volume. Resampling and computed mixes change samples.
+A stereo album plays on the front pair and, if present, the subwoofer.
+
+> [!IMPORTANT]
+> For a complete 5.1 or 7.1 mix from USB or NAS, use one board per position.
+> A [shared board](hardware.md#two-speakers-on-one-board) plays only the
+> left output's channel for multichannel files.
 
 **What you get**
 
-- 🎵 **Lossless and then some:** FLAC, WAV and ALAC bit for bit, AAC and
-  MP3 too. Hi-res files up to 192 kHz play as well (brought down to
-  48 kHz / 24-bit, which the speakers play).
+- 🎵 **File formats** include FLAC, WAV, ALAC, AAC and MP3. The Streamer
+  downsamples 88.2 and 176.4 kHz to 44.1 kHz, and 96 and 192 kHz to
+  48 kHz, with 24-bit output.
 - 🖼️ **Covers and tags:** the album art, title, artist and album, from the
   file itself or a `cover.jpg` / `folder.jpg` next to it. Names in
   Cyrillic and any other script. The ESP32-P4 also makes small thumbnails
   of large covers and keeps them on the stick, so they show at once.
-- 🔁 **Albums without gaps:** live albums and DJ mixes flow from track to
-  track without a click or a pause.
+- 🔁 **Gapless playback** works between compatible tracks with matching
+  output sample rate, bit depth and channel layout. A format change starts
+  a new stream.
 - 📂 **A library on the page:** browse the stick's folders, play a whole
   folder, start from any song, add songs to the queue, see what comes next,
   or play your **m3u playlists**. **All songs** shows an artist's folder
@@ -52,8 +55,8 @@ receiver.
 
 | Plays | |
 |---|---|
-| FLAC, WAV, ALAC (`.m4a`) | lossless, bit for bit, 16 / 24-bit |
-| AAC (`.m4a`, `.aac`), MP3 | including VBR and gapless albums |
+| FLAC, WAV, ALAC (`.m4a`) | lossless, 16 / 24-bit, mono, stereo, 5.1 or 7.1 |
+| AAC (`.m4a`, `.aac`), MP3 | mono or stereo, including VBR |
 | m3u / m3u8 playlists | from the stick or a web server; up to 500 songs |
 | Mono, stereo, 5.1, 7.1 | 44.1 / 48 kHz, and hi-res 88.2 / 96 / 176.4 / 192 kHz |
 

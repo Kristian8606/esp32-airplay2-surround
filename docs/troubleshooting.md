@@ -4,19 +4,26 @@
 
 ## Limitations
 
-- **Experimental.** Tested with one Apple TV and an iPhone, a Streamer and
-  five speakers playing together: 5.1, 7.1 and stereo AAC, skip, seek,
-  pause, volume, role and level changes while playing, a second sender
-  taking over, web radio.
+- **Test coverage.** Playback with one Streamer and seven speakers has
+  been reported for Apple TV films (5.1 and 5.1.2) and iPhone stereo.
+  Earlier five-speaker tests included skip, seek, pause, volume, role and
+  level changes during playback, switching senders and web radio. The
+  [eight supported positions](hardware.md#number-of-boards) describe the
+  layout capacity.
 - **Room calibration** is tested with an INMP441 and up to six speakers.
   An echo more than 12 dB louder than the direct sound (a speaker behind an
-  obstacle) still misleads its timing, and the subwoofer's level is left
-  to the ear. Its delay includes its own crossover's delay and the
-  microphone's low cut (about 1 ms in the simulation), so check it by ear.
+  obstacle) can mislead its timing. The subwoofer's chirp includes its
+  crossover delay and the microphone's low cut (about 1 ms in simulation).
+  For stereo, use [Subwoofer and front speakers](calibration.md#subwoofer-and-front-speakers)
+  to check delay, polarity and level after calibration.
 - **Realtime** (screen mirroring, system audio from a Mac) through the
   Streamer works, also in the REW measuring mode.
-- **Not yet tested:** the stereo routing to front pair and subwoofer,
-  oscilloscope measurements, more than five speakers, a weak Wi-Fi signal.
+- **Test limits.** The results here cover up to seven speakers. They do
+  not establish performance with all eight positions playing together,
+  stereo routing with a subwoofer, oscilloscope timing or weak Wi-Fi.
+- **Two speakers on one board.** Only the [three surround and Top
+  combinations](hardware.md#two-speakers-on-one-board) work. Multichannel
+  USB and NAS files play only the left output's channel on a shared board.
 - **Late joins:** a speaker that connects during a film waits for the next
   skip or seek; until then it stays silent.
 - **One access point.** All boards must be associated with the same access
@@ -63,7 +70,10 @@
 | `no common TSF, no sender time` on a speaker | It is on another access point (or mesh node) than the Streamer. |
 | `TIMING WATCHDOG ... reason=no-sender-time` | Check Streamer `apple_clock` readiness, Announce and Delay_Req/answered counters. Audio can already be buffered while the clock is acquiring. |
 | No sound at all after a Streamer update or restart | The Apple TV dropped the session: select the Streamer again as the audio output. |
-| The Apple TV sends stereo only | The track or app may only offer stereo (YouTube, some "Atmos" tracks); the speakers page shows the layout. |
+| Apple TV sends stereo only | Check **Now playing**. The app or track may offer only stereo over AirPlay, even with an Atmos label. |
+| Dialogue is missing on the front pair | For a 5.1 or 5.1.2 film, assign a Centre speaker. Front Left and Front Right play only their own channels. Test a new pair with stereo music first. |
+| Top speakers are silent | Check the format. Stereo and 5.1 have no Top channels. For 5.1.2, choose **Settings → AirPlay Formats → All (up to 5.1.2)** and reconnect. |
+| Only one speaker of a pair plays | Check the [board's two roles](setup.md#two-speakers-on-one-board), the incoming format and the source. A 5.1 stream has no heights. The file player sends one channel per board. |
 | Subwoofer silent with surround music | Normal: most music has no LFE. Try a film. |
 | Dropouts | Wi-Fi signal at that speaker and at the Streamer (`/speedtest`, RSSI under **System** in the settings). |
 | One speaker early or late | Its **Delay** on `/speakers`; its **Output Latency** (DSP, external processors). |

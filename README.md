@@ -12,237 +12,313 @@
 
 # ESP32 AirPlay 2 Surround Streamer
 
-**Wireless 5.1 and Dolby Atmos 5.1.2 surround sound from an Apple TV, built
-from low-cost ESP32 boards: one Streamer, and one ESP32-S3 board in every
-speaker.**
+Build a wireless speaker system with **three ESP32 boards** for stereo.
+Add speakers for **5.1** films or **5.1.2** with two height channels for
+Dolby Atmos content from Apple TV. You can also play music directly from
+a USB drive, a NAS or web radio.
 
-The Apple TV sees **one AirPlay 2 speaker: the Streamer**. The Streamer
-passes the surround stream over your Wi-Fi to up to **eight speakers**, and
-each speaker plays **only its own channel** (Front Left, Centre, Subwoofer,
-…) through any amplifier, in sync with the others. No cables between the
-speakers, no AV receiver, one web page for the whole system.
+[How it works](#how-it-works) · [Layouts](#speaker-layouts) · [Features](#what-it-does) · [Parts](#what-you-need) · [Wiring](#wiring) · [Quick start](#quick-start) · [First playback](#first-playback) · [Guides](#guides)
+
+## How it works
+
+![Stereo example. An Apple device sends AirPlay 2 to one Streamer. Wi-Fi carries audio and timing to a separate ESP32-S3 and amplifier for each front speaker.](images/airplay-stereo.svg)
+
+1. **Select the Streamer in AirPlay.** Your Apple TV, iPhone, iPad or Mac
+   sees one receiver. The Streamer forwards the same AirPlay stream and
+   timing information to all speaker boards over Wi-Fi.
+2. **Choose each speaker's role in a browser.** The boards find the Streamer
+   automatically. Assign **Front Left** to one board and **Front Right**
+   to the other. You can change roles without reflashing.
+3. **Each speaker board decodes its own channel** and feeds a local
+   amplifier. The boards use the same Wi-Fi access point as a shared
+   clock to stay in sync.
+
+The Streamer has no speaker output. You don't need an AV receiver or
+audio cables from the Streamer to the speakers. Each speaker still needs
+power and a connection to its amplifier.
+
+## Speaker layouts
+
+Start with one Streamer and one ESP32-S3 per speaker position.
+**The totals include the Streamer.**
+
+| Layout | Speakers in the room | Total boards |
+|---|---|---|
+| Stereo (2.0) | Front Left and Front Right | 1 + 2 = **3** |
+| 2.1 | Stereo plus a subwoofer | 1 + 3 = **4** |
+| 5.1 | 2.1 plus Centre and Surround Left/Right | 1 + 6 = **7** |
+| 5.1.2 | 5.1 plus Top Left/Right above the listener | 1 + 8 = **9** |
+
+**Fewer boards for AirPlay.** With a two-channel amplifier, one board
+can drive both surrounds or a surround and the Top speaker on the same
+side. This brings 5.1 down to **6 boards** and 5.1.2 to **7**. The front
+pair always needs two boards. For multichannel USB or NAS files, use the
+standard counts above. A [shared board](docs/hardware.md#two-speakers-on-one-board)
+plays only its left output for those files.
+
+**5.1.2 or 7.1?** Apple TV renders compatible Dolby Atmos content before
+sending it. AirPlay calls the eight-channel AAC format **7.1**. The system
+plays it as **5.1.2**, with two height speakers. A **7.1 file** from USB
+or NAS uses Surround for the rear pair and Top for the side pair.
+[Channel mapping](docs/technical.md#channels) · [Speaker placement](docs/setup.md#speaker-positions)
 
 ## What it does
 
-- 🎬 **Surround from an Apple TV**: 5.1, 7.1 and Dolby Atmos, which the
-  Apple TV sends as 5.1.2 with two height speakers
-  ([Channels](docs/technical.md#channels)).
-- 🎵 **Stereo from any AirPlay 2 sender** (iPhone, iPad, Mac), lossless
-  included, on the front pair and the subwoofer.
-- ⏱️ **Every speaker in sync**, within a fraction of a millisecond, on the
-  clock of your Wi-Fi access point
-  ([How it works](docs/technical.md#how-it-works)).
-- 📻 **More sources on the Streamer**: web radio, and music from a USB drive
-  ([USB player](docs/usb-player.md#usb-player-experimental), experimental)
-  or a NAS ([NAS](docs/usb-player.md#music-from-a-nas)).
-- 💻 **A USB sound card for a computer** (experimental, about 1 s behind).
-  Power the Streamer from the computer's USB cable only. If it has its own
-  supply (a charger or the 5V pin), connect the computer through a USB power
-  blocker ([more](docs/web-pages.md#powering-the-usb-sound-card)).
-- 🏠 **Apple Home**: the whole system as one speaker, with artwork, playback
-  and volume ([Apple Home](docs/setup.md#apple-home-homekit)).
-- 🎛️ **Set up in the browser**: one page for every speaker's role, level and
-  delay, and on each speaker its own 2 × 24-band EQ, bi-amp (woofer +
-  tweeter) and loudness ([Settings](docs/web-pages.md)).
-- 🎤 **Room calibration and Room EQ** with a microphone on the Streamer, or
-  with REW ([Room calibration](docs/calibration.md)).
-- 🔄 **Updates over Wi-Fi**: the Streamer updates every speaker
-  ([Updates](docs/install.md#6-updates)).
-
-The speakers never show up on an iPhone or the Apple TV: they belong to the
-system and follow the Streamer.
-
-> [!NOTE]
-> **The project is under active development.** A Streamer and seven speakers
-> play films in 5.1 and Dolby Atmos 5.1.2 from an Apple TV, and stereo from
-> an iPhone, audibly in sync. Features, defaults and wiring may still change.
-> See [Limitations](docs/troubleshooting.md#limitations).
-
-## Gallery
-
-**All pictures** with a short description, AirPlay with its artwork
-included: [GALLERY.md](GALLERY.md).
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <a href="images/airplay-surround-dark.png"><img src="images/airplay-surround-dark.png" alt="ESP32 AirPlay 2 Surround 7.1" width="100%"></a>
-      <br><sub><b>7.1 around the listener:</b> one Streamer, one ESP32-S3 board in every speaker</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="images/airplay-surround-light.png"><img src="images/airplay-surround-light.png" alt="Surround setup around a TV" width="100%"></a>
-      <br><sub>One board in every speaker, all fed wirelessly through the Streamer</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <a href="images/speakers-page.png"><img src="images/speakers-page.png" alt="Streamer speakers page in the Warm theme: an album from the USB stick playing with its cover, and the room map with the front pair lit" width="100%"></a>
-      <br><sub><b>Streamer speakers page:</b> what plays now, here an album from the USB stick bit for bit on the front pair, and the room map with the positions that play</sub>
-    </td>
-  </tr>
-</table>
+- **Music and films** — AirPlay 2 stereo from iPhone, iPad and Mac (including
+  lossless ALAC), Apple TV surround, and [web radio, USB, NAS and computer audio](#other-audio-sources).
+- **Control** — a [live room map](#web-interface), playback and volume,
+  and [Apple Home](docs/setup.md#apple-home-homekit)
+  with artwork and controls for the whole system.
+- **Sound** — individual levels, delays, bass settings, loudness, two
+  24-band equalisers per board and [bi-amp, calibration and Room EQ](#tuning-the-sound).
+- **Maintenance** — [update the Streamer and all speaker boards over Wi-Fi](docs/install.md#6-updates),
+  check signal strength, inspect live logs and run a network speed test.
 
 ## What you need
 
-| For | You need |
+**For a first stereo build**, get three ESP32-S3 boards, two MAX98357A
+amplifier modules, two small full-range speakers, power supplies, jumper
+wires and a USB data cable. Use one board as the Streamer and build the
+same speaker circuit twice.
+
+| Part | How to choose |
 |---|---|
-| **The Streamer** | one **ESP32-S3** board with a UART port besides its USB port (a DevKitC has both), or an **ESP32-P4** board: the DFRobot FireBeetle 2 ESP32-P4 or the Waveshare ESP32-P4-NANO. No wiring: a USB supply is all it needs. |
-| **Every speaker** | one **ESP32-S3** board with PSRAM (N8R8 or N16R8), an amplifier (a MAX98357A, a DAC with any amplifier, or a TAS5805M) and a speaker |
-| **Wi-Fi** | 2.4 GHz, every board on the same access point |
-| **Sender** | an **Apple TV** for surround; an iPhone, iPad or Mac sends stereo |
-| *Optional* | an INMP441 microphone for room calibration (the P4 boards have one of their own), a USB stick with music |
+| Streamer | An ESP32-S3 DevKitC with separate UART and native USB ports, or a DFRobot FireBeetle 2 ESP32-P4 or Waveshare ESP32-P4-NANO. The P4 boards offer faster USB, an onboard microphone and AirPlay artwork in the browser. |
+| Speaker boards | Always ESP32-S3, even with a P4 Streamer. For **all S3 boards** choose **N16R8** (16 MB flash, 8 MB PSRAM) when buying new. N8R8 works with less flash space. |
+| Wi-Fi | Connect every ESP board to **one 2.4 GHz access point**. On a mesh, use the same node. A shared network name alone is insufficient for timing. |
 
-Start with the Streamer and two speakers, Front Left and Front Right, and add
-the rest later. Buying ESP32-S3 boards? Take **N16R8** (16 MB flash): the
-8 MB boards are nearly full, and new features will need the room.
+[Full parts list and S3 vs P4 comparison](docs/hardware.md#what-you-need)
 
-More: [the full list, S3 or P4, how many boards](docs/hardware.md#what-you-need) ·
-[wiring a speaker](docs/hardware.md#speaker-wiring)
+## Wiring
+
+The Streamer only needs USB power for AirPlay. Connect the amplifier or
+digital-to-analogue converter (DAC) to the **speaker board**.
+
+| Use case | Signal path and wiring guide |
+|---|---|
+| Small speaker | ESP32-S3 → [MAX98357A](docs/hardware.md#option-a--i2s-amplifier-max98357a) → speaker |
+| Existing amplifier or powered speaker | ESP32-S3 → [PCM5102A DAC](docs/hardware.md#option-b--dac--any-amplifier) → line input |
+| Digital amplifier with software controls | ESP32-S3 → [TAS5805M](docs/tas5805m-amplifier.md#wiring) → speaker(s) |
+
+<details>
+<summary><b>View the MAX98357A and PCM5102A wiring diagrams</b></summary>
+
+Use the printed signal names on your modules. The physical pin order varies.
+
+![MAX98357A example. GPIO 5 to BCLK, 6 to LRC, 4 to DIN, 5V to VIN and GND to GND.](images/wiring-max98357a.png)
+
+![PCM5102A connections from an ESP32-S3 speaker board to an analogue amplifier.](images/pcm5102a-connections.svg)
+
+</details>
+
+For a woofer and tweeter on separate amplifier outputs,
+[configure the bi-amp crossover](docs/hardware.md#option-b--dac--any-amplifier)
+before playing audio.
+
+An optional [INMP441 measurement microphone](docs/hardware.md#calibration-microphone)
+connects to the **Streamer**. Both listed P4 boards use their own microphone
+by default. [Optional speaker hardware](docs/hardware.md#optional-extras-speakers)
+includes amplifier standby control, an RGB level indicator and a wired
+output latency test.
 
 ## Quick start
 
-### 1. Install ESP-IDF (once per computer)
+There are **two firmware projects**. The repository root builds the
+Streamer. The `speaker/` folder builds the speaker firmware. These steps
+are for a first install. For later versions use [Wi-Fi updates](docs/install.md#6-updates).
 
-ESP-IDF is Espressif's toolkit that builds the firmware. On macOS and Linux,
-in a terminal:
+### 1. Prepare the computer
+
+ESP-IDF is Espressif's toolkit that builds the firmware. On macOS or
+Linux, install it once.
 
 ```bash
 git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git ~/esp-idf
 ~/esp-idf/install.sh esp32s3,esp32p4
 ```
 
-The first line downloads ESP-IDF v6.1 into the folder `esp-idf` in your home
-folder, the second installs its tools for the two chips this project uses
-(a few minutes). On Windows, use Espressif's installer instead
-([Windows](docs/install.md#windows)).
+On Windows, use [Espressif's installer](docs/install.md#windows) and work
+in its ESP-IDF terminal. [Already have ESP-IDF, or use v6.1.1?](docs/install.md#1-install-esp-idf)
 
-### 2. Build and flash the Streamer
-
-Connect the Streamer with a USB cable: an ESP32-S3 by its **UART** port, an
-ESP32-P4 board by its **USB-C** port. Then, in a terminal:
+Load ESP-IDF in **every new terminal** (macOS and Linux).
 
 ```bash
 . ~/esp-idf/export.sh
+```
+
+Then download this project once.
+
+```bash
 git clone https://github.com/Kristian8606/esp32-airplay2-surround.git
 cd esp32-airplay2-surround
+```
+
+### 2. Flash the Streamer
+
+Connect the Streamer to your computer and choose its chip.
+
+**ESP32-S3**, connected by its **UART** port:
+
+```bash
 idf.py set-target esp32s3
+```
+
+For N16R8, follow the [16 MB flash settings](docs/install.md#16-mb-flash)
+now to use the full flash.
+
+**ESP32-P4**, connected by its **USB-C programming port**:
+
+```bash
+idf.py set-target esp32p4
+idf.py menuconfig
+```
+
+In the menu choose your [board and chip revision](docs/install.md#p4-boards).
+
+Then, for either Streamer, build and flash.
+
+```bash
 idf.py build
 idf.py flash monitor
 ```
 
-Line by line:
+A P4 installs its ESP32-C6 firmware automatically on first boot and restarts.
+Exit the log with `Ctrl+]`. Disconnect the Streamer until Wi-Fi setup.
 
-1. loads ESP-IDF from its folder into this terminal; do it in every new
-   terminal (on Windows, open the **ESP-IDF terminal** instead)
-2. downloads this project
-3. goes into its folder
-4. picks the Streamer's chip: `esp32s3`, or **`esp32p4`** for a P4 board
-5. builds the firmware; the first time takes a few minutes
-6. writes it to the board and shows its log; leave the log with `Ctrl+]`
+### 3. Flash the speaker boards
 
-- **Waveshare ESP32-P4-NANO:** after `set-target`, run `idf.py menuconfig`
-  and pick **Streamer board (ESP32-P4)** → **Board**: Waveshare
-  ESP32-P4-NANO, and the **Chip revision** of your board. Save with `S`,
-  leave with `Q` ([P4 boards](docs/install.md#p4-boards)).
-- **ESP32-S3 with 16 MB (N16R8):** after `set-target`, set the flash size
-  and the partition table in `idf.py menuconfig`
-  ([16 MB flash](docs/install.md#16-mb-flash)).
-- **Several boards plugged in?** Name the port:
-  `idf.py -p PORT flash monitor`. On a Mac, `ls /dev/cu.*` lists the ports;
-  on Windows it is `COM3` or similar, on Linux `/dev/ttyUSB0` or
-  `/dev/ttyACM0`.
-- **ESP-IDF already in another folder?** Use the `export.sh` in that
-  folder, for example `. ~/esp/esp-idf/export.sh`. The project builds with
-  ESP-IDF v6.1 and v6.1.1; after switching ESP-IDF to another version, run
-  its `install.sh` once more.
-- **`idf.py: command not found`** means the first line was skipped in this
-  terminal.
-
-A P4 Streamer installs this project's firmware on its ESP32-C6 by itself on
-the first start and restarts once.
-
-### 3. Build and flash every speaker
-
-Connect a speaker by its **USB** port. In the same terminal (in a new one,
-run the first line of step 2 and `cd esp32-airplay2-surround` first):
+Connect a speaker board via its **native USB** port. In the same terminal,
+switch to the speaker project.
 
 ```bash
 cd speaker
 idf.py set-target esp32s3
+```
+
+For a [TAS5805M](docs/tas5805m-amplifier.md#build-the-firmware), enable
+its option in `idf.py menuconfig` now. For a [16 MB speaker build](docs/install.md#16-mb-flash)
+the partition file is `../partitions_16mb.csv`. Then build and flash.
+
+```bash
 idf.py build
 idf.py flash monitor
 ```
 
-The speakers are always ESP32-S3, and every speaker runs the same firmware:
-its role is set later on the Streamer's page. For the next speaker, plug it
-in and run only `idf.py flash monitor` again. A speaker with a **TAS5805M**
-amplifier needs its option in `idf.py menuconfig` after `set-target`
-([TAS5805M amplifier](docs/tas5805m-amplifier.md#build-the-firmware)).
+Exit with `Ctrl+]`, disconnect the board and repeat only
+`idf.py flash monitor` for each identical board. [Port selection](docs/install.md#5-build-and-flash)
 
-Later versions install over Wi-Fi, from the Streamer's page
-([Updates](docs/install.md#6-updates)).
+## First playback
 
-### 4. First start
+1. **Set up Wi-Fi one board at a time.** Power up the Streamer first. Join
+   `ESP32-AirPlay-Setup` from a phone or laptop and open `http://192.168.4.1/`
+   if the page doesn't appear. Choose your home network, enter its password
+   and press **Connect to WiFi**. Power up and configure each speaker board in turn.
+2. **Open the Streamer** from your home network at `http://<streamer-ip>/`.
+   Find the IP address in the router or serial log. The speaker boards
+   appear automatically. Give each a descriptive name under **Page**.
+3. **Assign the front pair.** Choose **Front Left** on one tile and
+   **Front Right** on the other. Press **Save** on each tile.
+4. **Try a stereo song first.** Select the Streamer in AirPlay on your
+   phone or computer. Start at low volume. You should hear both speakers
+   and see **Stereo** with **FL** and **FR** lit on the room map.
+5. **Try a film once the surround speakers are ready.** Assign the remaining
+   roles. For a 5.1 build choose **Settings → AirPlay Formats → Up to 5.1**.
+   On Apple TV select only the Streamer in **Control Center → AirPlay**.
+   Play a surround track and check for **5.1** or **5.1.2** in Now playing.
 
-1. **Wi-Fi.** A new board opens the access point **`ESP32-AirPlay-Setup`**.
-   Join it with a phone or laptop; the setup page opens by itself (or go to
-   `http://192.168.4.1/`). Choose your network, enter its password,
-   **Connect to WiFi**. Do this for every board.
-2. **Open the Streamer's page** at `http://<streamer-ip>/` (your router
-   shows the IP, and so does the Streamer's log). The speakers show up
-   there by themselves.
-3. **Give every speaker its role** (Front Left, Centre, Subwoofer, …) and
-   **Save**.
-4. **On the Apple TV**, open Control Center, select the **AirPlay** icon and
-   tick **only the Streamer**. Play a film.
+> [!IMPORTANT]
+> In surround playback, a missing speaker means a missing channel. With
+> only Front Left and Front Right, a 5.1 film can lose most dialogue
+> because it belongs to Centre. [What each speaker plays](docs/setup.md#what-each-speaker-plays)
 
-Names, where each speaker goes, what it plays and the subwoofer:
-[Setup](docs/setup.md).
+## Web interface
 
-## Guides
+![Streamer home page with playback controls, four source buttons and all eight positions of a 5.1.2 room lit.](images/streamer-overview.png)
 
-Step by step, in the order you need them. All are in [`docs/`](docs/).
+*Example data in the current web interface. Six speaker boards cover eight
+positions because each surround shares a board with the Top speaker on its side.*
 
-**1. Build it**
+- **Now playing** shows the incoming format and playback controls. Select
+  a position on the **Room** map to jump to its board.
+- **Speaker tiles** show the role, level, delay, Wi-Fi signal and sync.
+  Use **Bass** on the subwoofer, **EQ** for filters or **Page** for the
+  board's own settings.
+- **Settings** opens the Streamer's Wi-Fi, name and AirPlay format options.
+  The **Firmware** panel on the main page updates both types of board.
 
-| Guide | Read it when you want to… |
+[All settings](docs/web-pages.md) · [Gallery](GALLERY.md) · [Apple Home](docs/setup.md#apple-home-homekit)
+
+## Tuning the sound
+
+For a full tune-up, adjust the EQ before measuring levels and delays.
+
+1. **Set up each speaker.** Adjust the preamp, loudness and
+   [24 filters per output](docs/web-pages.md#speaker-audio-eq-page-eq).
+   In **Bi-amp** mode one board drives a woofer and tweeter through an
+   active crossover.
+2. **Correct the room response.** With a microphone at the listening seat,
+   [Room EQ](docs/calibration.md#room-eq) measures up to four positions per
+   speaker, proposes filters and lets you check the result. You can also
+   [align bi-amp drivers](docs/calibration.md#bi-amp-drivers) or
+   [measure and import filters with Room EQ Wizard (REW)](docs/calibration.md#set-up-with-rew).
+3. **Match the speakers.** [Calibrate](docs/calibration.md#room-calibration)
+   measures distance and suggests levels and delays. Review them before
+   applying. Finish by [aligning the subwoofer](docs/calibration.md#subwoofer-and-front-speakers)
+   with the front pair for stereo.
+
+## Other audio sources
+
+The Streamer can play music without an Apple device. The source buttons
+are under **Now playing**.
+
+| Button | What you can do |
 |---|---|
-| [Hardware: parts and wiring](docs/hardware.md) | know what to get for the Streamer and every speaker (S3 or P4, how many boards), and wire a speaker with a MAX98357A, or with a DAC and any amplifier (one driver, or woofer + tweeter); the GPIOs and the optional extras |
-| [TAS5805M amplifier](docs/tas5805m-amplifier.md) | use a TAS5805M amplifier on a speaker: wiring, `menuconfig`, the speaker's **Amplifier** card, choosing its level, BTL or PBTL, its faults and what they mean |
-| [Installation](docs/install.md) | install ESP-IDF (Windows too), build and flash the Streamer and the speakers, choose a P4 board, 16 MB flash, and update them later |
+| **Radio** | Search by country or station, save favourites or paste a direct MP3 or AAC stream URL. [Web radio](docs/web-pages.md#web-radio) |
+| **USB Drive** | Browse a FAT32 drive, queue tracks, create or shuffle playlists and play compatible albums gaplessly. Supports FLAC, WAV, ALAC, AAC and MP3, with covers and tags. [USB player](docs/usb-player.md) |
+| **NAS** | Find a DLNA/UPnP server on your local network and browse, queue or play its music. [NAS setup](docs/usb-player.md#music-from-a-nas) |
+| **USB Audio** | Use the Streamer as a computer sound card. Switching between drive and sound card restarts the Streamer. Stereo only, 44.1 kHz / 16-bit, about one second of delay. [USB audio](docs/usb-audio-design.md) |
 
-**2. Set it up and use it**
+> [!WARNING]
+> **Power for USB Audio.** Power the Streamer from the computer's USB cable
+> only. If it has its own supply (a charger or the 5V pin), connect the
+> computer through a USB power blocker. The Waveshare ESP32-P4-NANO always
+> needs the blocker. [More](docs/web-pages.md#powering-the-usb-sound-card)
 
-| Guide | Read it when you want to… |
+The file player and USB sound card are experimental. USB and NAS support
+5.1 and 7.1 in WAV, FLAC and ALAC. High-resolution files up to 192 kHz
+are downsampled to 44.1 or 48 kHz. For large multichannel files, prefer
+FLAC on an S3 or use a P4 Streamer.
+
+## Limitations and troubleshooting
+
+This project is under active development. A Streamer and seven speakers
+have played films from Apple TV and stereo from an iPhone. The design
+supports up to eight speaker positions. Features, defaults and wiring may change.
+
+| If you notice… | Check this first |
 |---|---|
-| [Setup](docs/setup.md) | go through the first start, place the speakers, know what each one plays, set up the subwoofer and Apple Home, read the Wi-Fi signal |
-| [Settings](docs/web-pages.md) | know what every card and button on the Streamer's and the speakers' pages does: roles, levels, delays, EQ, bi-amp, latency, the Amplifier card, web radio |
-| [Room calibration and Room EQ](docs/calibration.md) | measure the speakers from your seat with a microphone: distance, delay and level in one click at one level for all speakers, a frequency-response correction (Room EQ) for each speaker at its own level, or REW on a Mac |
-| [USB player](docs/usb-player.md) | play music from a USB drive or a NAS on the Streamer (experimental) |
+| A board is missing or silent | Check the access point, assigned role and Wi-Fi signal. If it joined mid-film, skip or seek once. |
+| Only the fronts and subwoofer play | This is normal for stereo. An Atmos badge alone doesn't guarantee a surround stream. |
+| The Top speakers are silent | A 5.1 stream has no Top channels. Check **Now playing** and **Settings → AirPlay Formats**. |
+| The subwoofer is quiet in a film | In surround it plays the dedicated effects channel (LFE). The [stereo crossover](docs/setup.md#subwoofer-and-bass) works differently. |
 
-**3. When something is wrong, or to know more**
-
-| Guide | Read it when you want to… |
-|---|---|
-| [Limitations and troubleshooting](docs/troubleshooting.md) | find out why a speaker is silent, early, late or not found, and what a log line means |
-| [Technical details](docs/technical.md) | understand how it works, the formats, channels, signal path, synchronisation and the code |
+[Full limitations and logs](docs/troubleshooting.md) · [Measured synchronisation](docs/technical.md#sync-as-measured)
 
 ## Planned
 
-**Partly working, more to come**
+- Select the Streamer as a playback device from a DLNA app on a phone.
+- Play radio stations that require HLS or station playlists (`.m3u8`, `.m3u`, `.pls`).
+- Add Home Assistant support and UMIK-1 USB microphone support for Room EQ.
+- Build a display and enclosure for the Streamer. [Concept illustration](images/stream.png)
 
-- 🗄️ **NAS and DLNA**: you can already browse the music on your NAS and play
-  it from the Streamer's page ([how](docs/usb-player.md#music-from-a-nas)).
-  Still to come: choosing the Streamer as the player in a DLNA app on your
-  phone.
-- 📻 **Web radio**: MP3 and AAC stations already play. Still to come: those
-  that offer only an HLS stream or a playlist link (`.m3u8`, `.m3u`, `.pls`).
+## Guides
 
-**Future support**
-
-- 🏠 **Home Assistant**
-- 🎤 **UMIK-1**, a calibrated USB measurement microphone, for Room EQ
-- 🖥️ **A display and an enclosure** for the Streamer
+| Task | Documentation |
+|---|---|
+| Build the system | [Hardware and wiring](docs/hardware.md) · [TAS5805M amplifier](docs/tas5805m-amplifier.md) · [Installation and updates](docs/install.md) |
+| Use it | [Setup and placement](docs/setup.md) · [Web controls](docs/web-pages.md) · [USB and NAS](docs/usb-player.md) · [Gallery](GALLERY.md) |
+| Tune it | [Calibration, Room EQ and REW](docs/calibration.md) · [Subwoofer and bass](docs/setup.md#subwoofer-and-bass) |
+| Diagnose or develop | [Troubleshooting](docs/troubleshooting.md) · [Signal path, timing and code](docs/technical.md) · [All documentation](docs/) |
 
 ## Licenses and credits
 
@@ -260,10 +336,10 @@ Step by step, in the order you need them. All are in [`docs/`](docs/).
 - **AirPlay 2 protocol core** (`components/ap2_core`,
   `components/apple_clock`, Apache License 2.0) is part of this repository;
   the Streamer and the speakers share the one copy. Its **FairPlay setup
-  replies** (`components/ap2_core/src/fairplay/fairplay_tables.c`) are fixed
+  replies** ([`fairplay_tables.c`](components/ap2_core/src/fairplay/fairplay_tables.c)) are fixed
   interop data from reverse engineering, not under the Apache License; see
   [`components/ap2_core/NOTICE`](components/ap2_core/NOTICE).
-- **Fraunhofer FDK AAC** (`speaker/components/fdk_aac/fdk-aac`) is under the
+- **Fraunhofer FDK AAC** ([`fdk-aac`](speaker/components/fdk_aac/fdk-aac)) is under the
   Fraunhofer FDK license, [`NOTICE`](speaker/components/fdk_aac/fdk-aac/NOTICE). The
   copy here is a **Third-Party Modified Version of the Fraunhofer FDK AAC
   Codec Library for Android**; the changes and their dates are listed in

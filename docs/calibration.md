@@ -66,9 +66,9 @@ themselves.
 ## Room calibration
 
 **Levels and delays**, at the top of the page. An optional **INMP441 microphone** on the
-Streamer (wiring in [The Streamer](hardware.md#the-streamer)), or on the
-ESP32-P4 board its own PDM microphone (**Surround Build Role → Calibration
-microphone type**), measures every speaker from your seat and suggests its
+Streamer ([wiring](hardware.md#calibration-microphone)), or the onboard
+microphone of a FireBeetle 2 ESP32-P4 (PDM) or Waveshare ESP32-P4-NANO
+(ES8311), measures every speaker from your seat and suggests its
 **delay** and **level**, in about 2 s per speaker:
 
 1. Put the Streamer with its microphone at your listening seat, at ear

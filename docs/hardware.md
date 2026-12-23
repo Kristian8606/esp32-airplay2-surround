@@ -15,7 +15,7 @@ speaker.
 | *Or:* **a DFRobot FireBeetle 2 ESP32-P4** or **a Waveshare ESP32-P4-NANO** (16 MB flash, 32 MB PSRAM, Wi-Fi through their ESP32-C6) | The Streamer with the most features (see below). Built with `idf.py set-target esp32p4`; the board is picked in menuconfig ([P4 boards](install.md#p4-boards), [how it works](p4-streamer-bringup.md)). The speakers stay ESP32-S3. |
 | **A place with a good signal** | It receives the stream from the Apple TV and sends it again to every speaker, so it carries the most Wi-Fi traffic. Near the access point is best. |
 | *Optional:* **a USB stick** | Music for the [USB player](usb-player.md#usb-player-experimental): FAT32. On the S3 it goes on the native USB port, which needs 5 V from the board; on the P4 on its high-speed USB port. |
-| *Optional:* **INMP441 I2S microphone** | For [room calibration](calibration.md#room-calibration): VDD → 3V3, GND and L/R → GND, SCK → GPIO 5, WS → GPIO 6 (GPIO 52 on the P4), SD → GPIO 4 (changeable in `menuconfig`). The FireBeetle 2 ESP32-P4 has a PDM microphone on the board and the Waveshare ESP32-P4-NANO an ES8311 codec's; each board's own is used by default. |
+| *Optional* **INMP441 I2S microphone** | See [microphone wiring](#calibration-microphone) for both chips. The FireBeetle 2 ESP32-P4 has an onboard PDM microphone and the Waveshare ESP32-P4-NANO uses an ES8311 codec. |
 
 ### Streamer: ESP32-S3 or ESP32-P4
 
@@ -40,7 +40,10 @@ limits below. The speakers are always ESP32-S3.
 Both Streamers are measured: an S3 Streamer's limits above, and on a P4
 Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
-### Per speaker (one set for every position)
+### Speaker hardware
+
+Start with one board per position. For AirPlay surround you can also
+[share a board between two speakers](#two-speakers-on-one-board).
 
 | Part | Notes |
 |---|---|
@@ -48,7 +51,7 @@ Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 | **Audio output**, one of: | |
 | &nbsp;&nbsp;• an **I2S amplifier** such as **MAX98357A** | Simplest: digital in, speaker out, about 3 W. Good for small satellites and surrounds ([wiring](#option-a--i2s-amplifier-max98357a)). |
 | &nbsp;&nbsp;• an **I2S DAC** such as **PCM5102A** + **any analogue amplifier** | Any size: mini (PAM8403, 2 × 3 W), medium or powerful (TPA3110 / TPA3116, TDA7498, a plate amplifier for a subwoofer…), **one- or two-channel** ([wiring](#option-b--dac--any-amplifier)). |
-| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V: up to 2 × 23 W (BTL: woofer + tweeter, or stereo) or 1 × 45 W (PBTL: subwoofer; 4 Ω, 21 V). Set up and watched by the speaker over I2C ([TAS5805M amplifier](tas5805m-amplifier.md)). |
+| &nbsp;&nbsp;• a **TAS5805M** amplifier board (I2S + I2C) | A digital class-D amplifier, 4.5–26.4 V. Up to 2 × 23 W in BTL for a woofer and tweeter or a supported pair of speakers, or 1 × 45 W in PBTL for a subwoofer (4 Ω, 21 V). The ESP32-S3 controls it over I2C. [TAS5805M amplifier](tas5805m-amplifier.md) |
 | **Speaker(s)**, 4–8 Ω | One full-range driver, or a woofer + tweeter pair (see [Option B](#option-b--dac--any-amplifier)). |
 | **Power supply** | 5 V USB (≥ 1 A) for the ESP32-S3; a separate supply for a larger amplifier (e.g. 12 V ≥ 2 A, as your amplifier requires). |
 | **Enclosure** | 3D-printed, wooden or an existing speaker box. |
@@ -56,14 +59,42 @@ Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
 ### Number of boards
 
-| System | Boards | Positions |
-|---|---|---|
-| 5.1 | 1 Streamer + 6 speakers | Front L, Front R, Centre, Subwoofer, Surround L, Surround R |
-| 5.1.2 (Dolby Atmos) | 1 Streamer + 8 speakers | the 5.1 positions + Top L, Top R |
-| Start small | 1 Streamer + 2–3 speakers | e.g. Front L + Front R (+ Centre) |
+Each system has **one Streamer**. The totals below include it.
+
+| System | Positions | Standard total | Minimum total for AirPlay |
+|---|---|---:|---:|
+| Stereo | Front L and Front R | 3 | 3 |
+| 2.1 | Front L, Front R and Subwoofer | 4 | 4 |
+| 5.1 | 2.1 plus Centre and Surround L/R | 7 | 6 |
+| 5.1.2 | 5.1 plus Top L/R | 9 | 7 |
 
 A channel without a speaker is simply not played. The **centre carries most
-of the dialogue**, so build it early.
+of the dialogue**, so build it early. Test a front pair with stereo music.
+
+### Two speakers on one board
+
+One ESP32-S3 can drive two separate speakers over one stereo I2S connection
+to a DAC and two-channel amplifier, or a TAS5805M wired for BTL. Each
+speaker connects to its own amplifier output. Choose **Role → Two speakers**
+on that board's tile on the Streamer, then select a pair and **Save**.
+
+| Left amplifier output | Right amplifier output | Typical use |
+|---|---|---|
+| Surround Left | Surround Right | One board for both surrounds in 5.1 |
+| Surround Left | Top Left | One board on the left side in 5.1.2 |
+| Surround Right | Top Right | One board on the right side in 5.1.2 |
+
+Use **Swap outputs** and **Save** if the wires run the other way round.
+Each position has independent level, delay, EQ and calibration. Front Left
+and Front Right require separate boards. For 5.1.2 with the fewest boards,
+use both same-side pairs and four boards for the fronts, centre and subwoofer.
+
+**Bi-amp** uses both outputs for the drivers of a single speaker. Switch
+to **Mono** on the EQ page before assigning a pair. With multichannel
+**USB or NAS files**, a shared board receives only the left output's channel.
+Use one board per position for full file playback.
+
+[See the two-output controls](setup.md#two-speakers-on-one-board)
 
 ### Sender and network
 
@@ -85,6 +116,23 @@ of the dialogue**, so build it early.
 > boards now, buy N16R8.** 8 MB boards build and update as before. The
 > ESP32-P4 Streamer has 16 MB anyway.
 
+## Calibration microphone
+
+For an external INMP441, select **Surround Build Role → Calibration
+microphone type → INMP441 on I2S** in the Streamer build. The S3 uses
+this by default. Both listed P4 boards default to their onboard microphone.
+
+| INMP441 pin | ESP32-S3 Streamer | ESP32-P4 Streamer |
+|---|---|---|
+| VDD | 3V3 | 3V3 |
+| GND and L/R | GND | GND |
+| SCK | GPIO 5 | GPIO 5 |
+| WS | GPIO 6 | GPIO 52 |
+| SD | GPIO 4 | GPIO 4 |
+
+GPIO 6 on the P4 carries the C6 time pulse. Check the microphone with
+**Calibration & Room EQ → Settings → Test mic** before [measuring](calibration.md#room-calibration).
+
 ## Speaker wiring
 
 The Streamer needs no wiring (only the optional calibration microphone, see
@@ -100,6 +148,9 @@ The Streamer needs no wiring (only the optional calibration microphone, see
 ## Option A — I2S amplifier (MAX98357A)
 
 <a href="../images/wiring-max98357a.png"><img src="../images/wiring-max98357a.png" alt="MAX98357A wiring" width="420" align="right"></a>
+
+Follow the signal names in the table. The pin order on your boards may
+differ from the illustration.
 
 | ESP32-S3 | MAX98357A |
 |---|---|
@@ -120,7 +171,7 @@ The Streamer needs no wiring (only the optional calibration microphone, see
 
 ## Option B — DAC + any amplifier
 
-<a href="../images/wiring-pcm5102a-2way.jpg"><img src="../images/wiring-pcm5102a-2way.jpg" alt="PCM5102A wiring with a 2-channel amplifier" width="420" align="right"></a>
+![Connect the PCM5102A to the ESP32-S3 and the amplifier's line inputs using the signal names in the table.](../images/pcm5102a-connections.svg)
 
 | ESP32-S3 | PCM5102A |
 |---|---|
@@ -135,13 +186,14 @@ On the common purple PCM5102A module check the solder jumpers on the back:
 **FLT = L, DEMP = L, XSMT = H** (otherwise the DAC stays muted), **FMT = L**
 (I2S).
 
-The DAC's **L OUT** and **R OUT** carry the same speaker channel, which lets
-you use **any amplifier, small or powerful, one- or two-channel**:
+By default the DAC's **L OUT** and **R OUT** carry the same speaker
+channel. Use separate outputs for a bi-amp speaker or a supported pair.
 
 | Amplifier | Connection | Setup on the speaker's EQ page |
 |---|---|---|
 | **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | nothing; a subwoofer's low-pass is its **Crossover** on the Streamer's speakers page |
 | **Two channels, one full-range speaker** | L OUT → amp, use one channel | nothing |
+| **Two channels, two speakers** | L OUT → CH1 → first speaker, R OUT → CH2 → second speaker | Mono, then [assign a pair on the Streamer](#two-speakers-on-one-board) |
 | **Two channels, active 2-way (woofer + tweeter)** | L OUT → CH1 → **woofer**, R OUT → CH2 → **tweeter** | **Bi-amp** mode, with its crossover |
 | **Powered speaker / active subwoofer** | L/R OUT → its line input | nothing |
 
@@ -171,14 +223,12 @@ its own supply (e.g. 12 V ≥ 2 A). Connect the grounds of the DAC and the
 amplifier (the signal ground), and keep the amplifier's power wires away
 from the I2S wires.
 
-<br clear="right">
-
 ## Option C — TAS5805M amplifier (I2S + I2C)
 
 <a href="../images/speaker-amplifier-card.png"><img src="../images/speaker-amplifier-card.png" alt="The speaker's Amplifier card with a TAS5805M" width="420" align="right"></a>
 
 TI's TAS5805M: a digital class-D amplifier on the speaker's I2S, set up and
-watched over I2C. Up to 2 × 23 W (woofer + tweeter) or 1 × 45 W
+watched over I2C. Up to 2 × 23 W (woofer + tweeter or a supported pair) or 1 × 45 W
 (subwoofer), no DAC. The ESP stays the only sound processor; the TAS only
 amplifies, with a level setting, its protections and quiet power states.
 
@@ -198,8 +248,8 @@ Amplifier card, the level, the faults and troubleshooting:
 
 ## Speaker pins
 
-Every speaker uses the same GPIOs, so one speaker firmware fits them all
-and the Streamer updates every speaker:
+These are the defaults. Boards with the same wiring can share one
+speaker firmware and receive updates from the Streamer.
 
 | Function | GPIO |
 |---|---|
@@ -225,4 +275,4 @@ and the Streamer updates every speaker:
 | Amplifier enable / standby | 1 | switches the amplifier on while audio plays; active high or low |
 | WS2812 RGB VU LED | 38 | the on-board LED of many DevKitC boards |
 | Wired latency measurement (ADC loopback) | 7 | DAC output → coupling capacitor + bias divider → ADC pin |
-| Sync test pulse (also on the Streamer, GPIO 9 there) | 3 | for an oscilloscope, see [Measuring sync](calibration.md#measuring-sync) |
+| Sync test pulse | 3 | GPIO 9 on an S3 Streamer, 50 on a P4 Streamer. See [Measuring sync](calibration.md#measuring-sync) |

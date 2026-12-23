@@ -1,31 +1,39 @@
-<p align="center">
-  <a href="images/stream.png"><img src="images/stream.png" alt="Wireless surround 7.1 / 5.1 / 2.1 from an ESP32 streamer: USB, radio and AirPlay to wireless speakers" width="100%"></a>
-</p>
-
 # Gallery
 
-**From an ESP32 AirPlay receiver to a wireless surround streamer.** One
-Streamer, now also on the ESP32-P4, plays AirPlay, web radio and music from
-a USB stick to up to eight wireless speakers, 7.1, 5.1 or stereo with a
-subwoofer, every speaker its own channel.
-
-Click an image to open it full size. Back to the [README](README.md).
-
-*The picture above is an illustration. A display and an enclosure for the
-Streamer are planned. Today the Streamer is a bare board, and everything is
-controlled from its web page.*
+[← README](README.md) · [Speaker hardware](#building-a-speaker) · [Room EQ](#room-calibration-and-room-eq) · [Apple Home](#apple-home)
 
 ## The system
+
+![AirPlay Streamer showing 5.1.2 playback and eight speaker positions](images/streamer-overview.png)
+
+*The Streamer's web interface with example data.* In this 5.1.2 layout,
+six ESP32-S3 boards drive eight speakers. Each surround shares a board
+with the Top speaker on the same side.
+[See the two-output controls](docs/setup.md#two-speakers-on-one-board)
+
+The map uses **TL** and **TR** for Top Left and Top Right. Apple TV can
+send an eight-channel **5.1.2** render over AirPlay. The file player
+also supports **7.1** files from USB and NAS.
+[How the channels map](docs/technical.md#channels)
+
+## Concept illustrations
+
+The Streamer is currently a development board controlled in the browser.
+The enclosure and display below are planned. These illustrations use
+the earlier 7.1 labels. Use the [placement guide](docs/setup.md#speaker-positions)
+to position your speakers.
+
+<a href="images/stream.png"><img src="images/stream.png" alt="Concept for a future Streamer enclosure and display" width="100%"></a>
 
 <table>
   <tr>
     <td align="center" width="50%">
       <a href="images/airplay-surround-dark.png"><img src="images/airplay-surround-dark.png" alt="ESP32 AirPlay 2 Surround 7.1" width="100%"></a>
-      <br><sub><b>7.1 around the listener:</b> one Streamer, one ESP32-S3 board in every speaker</sub>
+      <br><sub>Home cinema concept in a dark room</sub>
     </td>
     <td align="center" width="50%">
       <a href="images/airplay-surround-light.png"><img src="images/airplay-surround-light.png" alt="Surround setup around a TV" width="100%"></a>
-      <br><sub><b>No cables between the speakers:</b> the Streamer feeds them all over Wi-Fi</sub>
+      <br><sub>Audio travels over Wi-Fi from the Streamer to the speaker boards</sub>
     </td>
   </tr>
 </table>
@@ -48,6 +56,10 @@ controlled from its web page.*
 </table>
 
 ## The Streamer's speakers page
+
+The earlier screenshots below show album art, playback and diagnostics.
+Some use the old name **Gateway** and **RL/RR** labels. For today's
+controls and layout, see the [current interface](#the-system).
 
 <table>
   <tr>
@@ -144,8 +156,8 @@ controlled from its web page.*
       <br><sub><b>The simplest speaker:</b> ESP32-S3 + MAX98357A I2S amplifier + one driver</sub>
     </td>
     <td align="center" width="50%">
-      <a href="images/wiring-pcm5102a-2way.jpg"><img src="images/wiring-pcm5102a-2way.jpg" alt="ESP32-S3 + PCM5102A DAC + 2-channel amplifier, woofer and tweeter" width="100%"></a>
-      <br><sub><b>An active 2-way speaker:</b> ESP32-S3 + PCM5102A DAC + 2-channel amplifier, bi-amp woofer and tweeter</sub>
+      <a href="images/pcm5102a-connections.svg"><img src="images/pcm5102a-connections.svg" alt="ESP32-S3 to PCM5102A DAC and a two-channel amplifier" width="100%"></a>
+      <br><sub>PCM5102A line outputs to an amplifier. See the <a href="docs/hardware.md#option-b--dac--any-amplifier">bi-amp setup</a> for a woofer and tweeter.</sub>
     </td>
   </tr>
 </table>

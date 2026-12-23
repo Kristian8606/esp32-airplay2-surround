@@ -8,11 +8,10 @@ The Apple TV sends surround sound over AirPlay 2 only to a receiver that says
 it accepts it. The Streamer says so, receives the whole multichannel stream
 and shares it with the speakers:
 
-1. **The Streamer is the only AirPlay receiver.** It announces 5.1 and
-   8-channel AAC, so the Apple TV sends it the full multichannel stream (its
-   own 5.1.2 render of Dolby Atmos and 7.1). mDNS, HAP pairing,
-   RTSP and the Apple TV's PTP clock all run there.
-2. **It forwards, it does not decode.** Every instruction from the Apple TV
+1. **The Streamer is the only AirPlay receiver.** By default it advertises
+   stereo, 5.1 and 8-channel AAC support. Apple TV chooses a format for
+   the content. The Streamer handles mDNS, HAP pairing, RTSP and PTP.
+2. **It forwards AirPlay audio without decoding it.** Every instruction from the Apple TV
    (format, key, start, flush, pause, volume, timing) is passed to the
    speakers over a small control protocol, and every encrypted audio packet
    is copied byte for byte to each speaker. The Streamer reads the stream into
@@ -20,26 +19,27 @@ and shares it with the speakers:
    at a track change the
    old track is dropped from the buffer at once instead of being sent only
    to be thrown away.
-3. **Every speaker decodes only its own channel.** One ESP32-S3 cannot decode
-   all eight channels in real time, and it does not need to. A speaker is
-   not an AirPlay receiver: it finds the Streamer by mDNS, decrypts the stream
-   with the key the Streamer passed on and plays its channel
-   on **both outputs** of its DAC or amplifier (L = R), so you can drive one
-   speaker or a subwoofer amplifier, or, in **bi-amp** mode, the woofer on one
-   output and the tweeter on the other through its crossover.
+3. **Each speaker board selects its channels locally.** It finds the
+   Streamer by mDNS and decrypts the AirPlay stream with the supplied key.
+   The ESP32-S3 normally synthesises one surround channel. It can also
+   synthesise a [supported pair](hardware.md#two-speakers-on-one-board)
+   for two amplifier outputs. Mono mix processes all non-LFE channels.
 4. **One two-way Apple clock for all.** The Streamer measures both directions
    of the PTP path with Sync / Follow_Up and Delay_Req / Delay_Resp, then
    publishes one smooth clock line. Every board on the same access point
    shares its beacon timer (TSF). Eight times a second the Streamer tells the
    speakers "the Apple TV's time P is TSF T". Each speaker converts T to its
-   own clock and plays every sample at the moment the Apple TV scheduled it.
+   own clock and schedules playback against that timeline. See
+   [measured timing differences](#sync-as-measured).
    (On the ESP32-P4 the Wi-Fi radio is the board's ESP32-C6: a firmware of
    this project on the C6, installed by the Streamer itself, marks the TSF
    with a pulse on a wire that the P4 timestamps in hardware.)
 
 You choose each speaker's role (Front Left, Centre, Subwoofer, …) on the
-Streamer's page, even while music is playing. Start with two or three
-speakers and add the rest later.
+Streamer's page, even while music is playing. This diagram shows the
+AirPlay path with one channel per board. The [file player](usb-player.md)
+instead decodes USB and NAS files on the Streamer and sends one ALAC
+channel to each board.
 
 ```
                        ┌─────────────────────────────┐
@@ -52,7 +52,7 @@ speakers and add the rest later.
          ┌──────────┬────────┴─┬────────────┴┬────────────┐
          ▼          ▼          ▼             ▼            ▼
        ESP32      ESP32      ESP32         ESP32        ESP32    (… up to 8)
-      Front L    Front R    Centre       Subwoofer    Top L/R
+      Front L    Front R    Centre       Subwoofer   Surround L
          │          │          │             │            │
         amp        amp        amp           amp          amp
          │          │          │             │            │
@@ -132,8 +132,11 @@ Top speaker; in the 7.1.4 tones the front and the rear height of a side
 come out together on that side's Top speaker. The Top speakers are silent
 for every other channel.
 
-AirPlay calls this format "7.1" (bit 40), and other receivers read it as
-7.1. With only 5.1 announced, the Apple TV sends Atmos as its 5.1 core: the
+AirPlay calls this format "7.1" (bit 40). **Now playing** labels the
+Apple TV eight-channel AAC render **5.1.2** and an eight-channel USB or
+NAS file **7.1**. To limit AirPlay to six channels, select **Settings →
+AirPlay Formats → Up to 5.1** and reconnect. With only 5.1 announced,
+the Apple TV sends Atmos as its 5.1 core: the
 heights are then mixed into the surrounds. A Dolby Digital Plus 7.1 track
 without Atmos arrives as 5.1 too (its main format is 5.1): its side and
 rear channels come mixed in the surrounds, and Top L/R are silent.
@@ -144,7 +147,7 @@ plays 5.1 content on the other six.
 
 ## Stereo sources
 
-With a stereo stream every speaker decodes both channels and takes what its
+With a stereo AirPlay stream every speaker decodes both channels and takes what its
 role needs: **Front L / R** play left / right, **Subwoofer** and **Mono mix**
 play (L + R) / 2, **Centre, Surround and Top** stay silent. 5.1 and 5.1.2 streams
 are never touched by this.
@@ -152,16 +155,17 @@ are never touched by this.
 ## Decoding and signal path (on each speaker)
 
 1. **AAC** is decoded with **Fraunhofer FDK AAC**, patched to synthesise
-   only the selected channel: the bits of all channels are read, but only the
-   element that holds the selected speaker is inverse quantised, filtered and
-   transformed. Output is signed 32-bit, straight to float, without a 16-bit
+   the selected channel or pair. The decoder reads the bits of all
+   channels and can skip synthesis for unused channels.
+   Output is signed 32-bit, straight to float, without a 16-bit
    step. **ALAC** uses Espressif's decoder; 24-bit samples also go straight to
    float.
 2. **DSP** in 32-bit float: stereo routing, EQ / crossover, loudness,
    volume (the Apple TV's volume, then the speaker's level trim).
-3. **I2S** with 32-bit samples at the stream's rate: 44.1 or 48 kHz for
-   stereo, 48 kHz for surround. The selected speaker goes to **both slots**
-   (L = R), or in bi-amp mode its woofer and tweeter ways to their outputs.
+3. **I2S** carries 32-bit samples at the stream's rate, 44.1 or 48 kHz
+   for stereo and 48 kHz for AirPlay surround. By default both slots
+   carry the same speaker (L = R). Bi-amp separates woofer and tweeter.
+   A board assigned two speakers sends one role to each output.
 
 ## Synchronisation
 
@@ -321,7 +325,7 @@ once.
 
 | | Streamer | Speaker (one channel of 5.1.2) |
 |---|---|---|
-| CPU | relays AirPlay without decoding (not yet measured); decodes and encodes only for the web radio and the USB player | ~31–34 % of one core (measured on a rear speaker) |
+| CPU | relays AirPlay without decoding (not yet measured), processes local sources including web radio, USB and NAS | ~31–34 % of one core (measured on a surround speaker) |
 | Audio buffer | 4 MiB relay buffer in PSRAM (8 MiB on the ESP32-P4) | 6 MB compressed stream buffer in PSRAM |
 | Decode task stack | — | 20 KiB in PSRAM (deepest use ~11 KiB) |
 | Free PSRAM during 5.1.2 | — | ~400 KiB |
@@ -332,7 +336,7 @@ once.
 | Streamer | RTSP, PTP, web radio (decode, ALAC encode) | Wi-Fi, LwIP, buffered and realtime relays, speaker links |
 | Speaker | AAC decoding | Wi-Fi, LwIP, stream reader, I2S playout, status / LED / log tasks |
 
-The FDK changes (single-channel synthesis, 32-bit output, hardware bit
+The FDK changes (selective synthesis, 32-bit output, hardware bit
 counting on the ESP32-S3, element skipping, smaller buffers, lazy limiter)
 are listed in
 [`speaker/components/fdk_aac/MODIFICATIONS.md`](../speaker/components/fdk_aac/MODIFICATIONS.md).
@@ -363,7 +367,9 @@ are listed in
 | Room calibration and Room EQ | `main/strm_calib.c`, `main/strm_mic.c`, `common/surround/cal_chirp.c`, `web/roomeq.html` | microphone capture, chirp search and level / delay suggestions; the sweeps of Room EQ, whose response and filters the browser computes (`strm_calib` in the log); the speaker side plays the chirps and sweeps (`ROOM CAL …`) |
 | Web radio | `main/strm_radio.c`, `web/radio.js` | reads a station, decodes MP3 / AAC, encodes ALAC and sends it to the buffered relay like an Apple sender (`strm_radio` in the log); the stations panel and its Now playing card |
 | USB player | `main/strm_player*.c`, `main/strm_usb.c`, `web/player.js` | reads a file (USB drive or HTTP), decodes it on core 0, encodes one ALAC lane per speaker on core 1 and sends them to the buffered relay in lane mode (`strm_player`, `strm_usb` in the log); the Library and its Now playing card. The speakers take the lanes with **Player streams** (`common/surround/surround_player_formats.h`) |
-| Speaker EQ | `speaker/main/audio/audio_eq.c`, `web/eq.html` | 24 biquads per output, mono or bi-amp with a Linkwitz-Riley crossover, delay and polarity per output |
+| NAS | `main/strm_nas.c`, `web/player.js` | DLNA discovery, browsing and track selection for the file player |
+| USB sound card | `main/strm_uac.c`, `main/strm_uac_src.c` | computer audio to the speakers through the realtime relay |
+| Speaker EQ | `speaker/main/audio/audio_eq.c`, `web/eq.html` | 24 biquads per output, independent EQ for a pair or bi-amp with a Linkwitz-Riley crossover, delay and polarity per output |
 | AirPlay artwork (ESP32-P4) | `main/strm_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_STREAMER_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
 | Local volume | `main/strm_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
 | USB covers (ESP32-P4) | `main/strm_cover_thumbnail.c`, `main/strm_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |
