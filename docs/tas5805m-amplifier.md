@@ -48,11 +48,12 @@ works exactly as before.
 | Part | Notes |
 |---|---|
 | A **TAS5805M board** | a module, or your own board after the datasheet's typical application (that is what this was tested on). With an LC output filter (inductors) or ferrite beads. |
+| **Output inductors** | 10 µH, with a **saturation current above 5 A**: the TAS5805M's over-current protection acts at about 5 A, and an inductor that saturates earlier trips it. For PBTL with two inductors TI uses 7 A ones. |
 | **PVDD** supply | 4.5 to 26.4 V, for example 12 V. More voltage, more power. |
 | **DVDD** 3.3 V | from the ESP32-S3 board's 3.3 V pin |
 | **Two 4.7 kΩ resistors** | I2C pull-ups from SDA and SCL to 3.3 V. Without them the ESP's weak internal ones can be used ([see below](#build-the-firmware)). |
 | **A 10 kΩ resistor** | PDN to GND, so the TAS stays off while the ESP boots (most boards have it) |
-| **Speakers** | 4–8 Ω. A woofer and a tweeter or two supported speakers (BTL), or a subwoofer (PBTL) |
+| **Speakers** | **BTL**: 6 Ω or more; 4 Ω only with a supply below 20 V. **PBTL**: 4 Ω or more. A woofer and a tweeter or two supported speakers (BTL), or a subwoofer (PBTL) |
 
 ## Wiring
 
@@ -202,6 +203,9 @@ before: Normal 70 % at 12 V (−11.5 dB) becomes Full gain 28 %. Back to
 Normal it goes to the same level, or to Normal's 100 % when that is
 quieter.
 
+Full gain also draws the most current, above all at high levels. If
+**Over-current** comes up, see [Over-current](#over-current).
+
 ## BTL and PBTL
 
 | | Outputs | For |
@@ -213,6 +217,17 @@ PBTL is made on the board (bridges or wiring), not in software alone. Set
 **Outputs** on the card to match the board. In PBTL the TAS plays the left
 I2S channel, which the ESP fills with the subwoofer's sound.
 
+How the outputs are joined for PBTL:
+
+| Join | Speaker |
+|---|---|
+| **OUT_A+ with OUT_A−** | + |
+| **OUT_B+ with OUT_B−** | − |
+
+**A board wired for PBTL must never play in BTL**: the joined outputs would
+work against each other, which is a short circuit. Choose **PBTL** on the
+card first, and connect the speaker after that.
+
 ## Faults
 
 The speaker reads the TAS's fault registers every second while it plays,
@@ -223,12 +238,34 @@ fault.
 | Fault | What happened | What the TAS does | What to do |
 |---|---|---|---|
 | **DC on the output** | a DC voltage on an output for over half a second | outputs off until cleared | check the wiring and the speakers; then **Clear faults** |
-| **Over-current** | a short circuit, or a load too low | that channel off | check for a short (wires touching, 2 Ω instead of 8 Ω); **Clear faults** |
+| **Over-current** | a short circuit, a load too low, or an inductor that saturates | outputs off until cleared | [Over-current](#over-current) |
 | **Over-temperature warning** | the chip is above 135 °C | turns its own gain down a little | more air or a heatsink, or a lower level |
 | **Over-temperature shutdown** | above 160 °C | outputs off, back by itself when it cools | as above |
 | **PVDD over-voltage** | PVDD above about 28 V | outputs off until it drops | check the supply |
 | **PVDD under-voltage** | PVDD below about 4 V | outputs off until it rises | check the supply and its current |
 | **Clock error** | the I2S clocks stopped or are wrong | outputs off until they come back | normal for a moment after a pause or a format change; counted only when it stays while playing (check SCLK, LRCLK) |
+
+**DC on the output** and **Over-current** keep the outputs off until **Clear
+faults**. The others end by themselves: when the TAS plays again the red goes
+away, and the fault stays counted under **Since boot**.
+
+### Over-current
+
+The TAS switches off at about 5 A (10 A in PBTL). Turn the **Level** down,
+press **Clear faults**, and check in this order:
+
+1. **A short**: speaker wires that touch, or one that touches ground.
+2. **The outputs**: **BTL** or **PBTL** on the card, the same as the board
+   ([BTL and PBTL](#btl-and-pbtl)).
+3. **The speaker**: at least 6 Ω in BTL (4 Ω only with a supply below 20 V),
+   at least 4 Ω in PBTL.
+4. **The inductors**: 10 µH and a saturation current above 5 A. A 3 A
+   inductor can trip the protection at loud peaks although nothing is
+   shorted.
+5. **Full gain**: if it comes up only at a high level, use a lower level or
+   **Normal**.
+
+### Silent without a fault
 
 Three more problems keep the speaker silent without a fault bit. The card
 shows them as **Amplifier problem:** and says what to do:
@@ -236,8 +273,8 @@ shows them as **Amplifier problem:** and says what to do:
 | Problem | What happened | What to do |
 |---|---|---|
 | **It stopped answering on I2C** | three reads in a row failed or came back impossible | the wiring and the supply of the TAS (a TAS that lost DVDD looks like this), then restart the speaker |
-| **Its settings could not be written** | the configuration at the start of playback failed | it tries again at the next start of playback; if it stays, the I2C wiring |
-| **It should play, but is in Hi-Z / Sleep / Deep sleep** | a session plays, the clocks run, no fault, but the TAS is not in Play for two seconds | **Clear faults** puts it back in Play; if it comes back, restart the speaker |
+| **Its settings could not be written** | I2C failed while the settings were written | it tries again by itself, up to three times, and at the next start of playback; if it stays, the I2C wiring |
+| **It should play, but is in Hi-Z / Sleep / Deep sleep** | a session plays, the clocks run, no fault, but the TAS is not in Play and three new starts did not help | **Clear faults** tries again; if it comes back, check the 3.3 V (DVDD) and PDN of the TAS |
 
 ## Troubleshooting
 
@@ -248,6 +285,7 @@ shows them as **Amplifier problem:** and says what to do:
 | `attempt 1/3: no TAS5805M at 0x2C-0x2F` and `I2C scan 0x08-0x77: nothing answers` | the bus works, but nothing answers on it | DVDD 3.3 V at the TAS, PDN going high (GPIO 1), ground, SDA/SCL wires right up to the chip |
 | `I2C scan …: 0x..` (another address) | something else answers | the ADR/FAULT resistor and its contact |
 | `fault registers: not readable` … `readable again after N bad reads` | I2C failed for a while, then came back | a loose wire (this is what a loose contact looks like), or a weak bus: add the 4.7 kΩ pull-ups |
+| `the TAS was reset (did DVDD or PDN drop?): set up again` | the TAS lost its settings while it played; the speaker wrote them again and went on | the 3.3 V (DVDD) at the TAS, the PDN wire, ground |
 | `TAS5805M did not answer after 3 attempts` | no TAS found: the speaker stays silent | the lines above; after a fix press **Try again** |
 | a TAS speaker turns back into an old firmware | the Streamer installed its own speaker firmware on it | upload the TAS build to the Streamer, not only over USB |
 
@@ -278,8 +316,9 @@ on it), driven by the speaker's ESP32-S3:
 
 Two things the speaker does because of how the chip works:
 
-- **PDN low clears every TAS register**, so after every power-up of the TAS
-  the speaker writes its whole configuration again.
+- **The TAS keeps no settings of its own**: without power, or with PDN low,
+  it forgets them all. They are saved in the ESP32, and the speaker writes
+  them to the TAS at every start of playback.
 - **BTL or PBTL is fixed by the board.** Software can only match it, which
   is why the card asks whether the outputs are wired in parallel before it
   switches to PBTL.
@@ -289,7 +328,8 @@ Two things the speaker does because of how the chip works:
 The driver follows TI's documents only:
 
 - [SLASEH5D, TAS5805M datasheet](https://www.ti.com/lit/ds/symlink/tas5805m.pdf);
-- [SLOA263, TAS5805M process flows](https://www.ti.com/lit/an/sloa263/sloa263.pdf).
+- [SLOA263, TAS5805M process flows](https://www.ti.com/lit/an/sloa263/sloa263.pdf);
+- [SLAAEU8, How to avoid over-current shutdown](https://www.ti.com/lit/pdf/slaaeu8).
 
 After start-up the speaker switches ADR/FAULT to its FAULTZ output (datasheet
 7.6.1.24/25), which goes low on a fault. The die ID (register 0x67, 7.6.1.27)

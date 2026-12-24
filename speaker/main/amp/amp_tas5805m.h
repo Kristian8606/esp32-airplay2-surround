@@ -80,5 +80,6 @@ esp_err_t amp_tas5805m_retry(void);
 /* Clears the TAS's latched faults (7.6.1.43) and the counts. */
 esp_err_t amp_tas5805m_clear_faults(void);
 /* Saved for the next start: the amplifier (false = I2S DAC + amplifier),
- * PBTL and the modulation (0 BD, 1 1SPW). The caller restarts. */
-esp_err_t amp_tas5805m_save_setup(bool tas, bool pbtl, uint8_t modulation);
+ * PBTL (1, 0) and the modulation (0 BD, 1 1SPW); -1 keeps what is saved.
+ * The caller restarts. */
+esp_err_t amp_tas5805m_save_setup(bool tas, int pbtl, int modulation);

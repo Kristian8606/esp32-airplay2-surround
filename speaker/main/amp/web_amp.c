@@ -138,8 +138,6 @@ static esp_err_t amp_post_handler(httpd_req_t *req) {
     return ESP_FAIL;
   }
   cJSON *j = cJSON_Parse(b);
-  amp_tas_info_t i;
-  amp_tas5805m_info(&i);
   esp_err_t e = ESP_ERR_INVALID_ARG;
   bool restart = false;
   const char *what = "";
@@ -148,18 +146,18 @@ static esp_err_t amp_post_handler(httpd_req_t *req) {
   if (j && (v = cJSON_GetObjectItem(j, "amplifier")) && cJSON_IsString(v)) {
     const bool tas = strcmp(v->valuestring, "tas") == 0;
     if (tas || strcmp(v->valuestring, "dac") == 0) {
-      e = amp_tas5805m_save_setup(tas, i.pbtl, i.modulation);
+      e = amp_tas5805m_save_setup(tas, -1, -1);
       restart = true;
       what = tas ? "amplifier: TAS5805M" : "amplifier: I2S DAC + amplifier";
     }
   } else if (j && (v = cJSON_GetObjectItem(j, "pbtl")) && cJSON_IsBool(v)) {
-    e = amp_tas5805m_save_setup(true, cJSON_IsTrue(v), i.modulation);
+    e = amp_tas5805m_save_setup(true, cJSON_IsTrue(v) ? 1 : 0, -1);
     restart = true;
     what = cJSON_IsTrue(v) ? "PBTL" : "BTL";
   } else if (j && (v = cJSON_GetObjectItem(j, "modulation")) && cJSON_IsString(v)) {
     const bool spw = strcmp(v->valuestring, "1SPW") == 0;
     if (spw || strcmp(v->valuestring, "BD") == 0) {
-      e = amp_tas5805m_save_setup(true, i.pbtl, spw ? 1U : 0U);
+      e = amp_tas5805m_save_setup(true, -1, spw ? 1 : 0);
       restart = true;
       what = spw ? "modulation 1SPW" : "modulation BD";
     }

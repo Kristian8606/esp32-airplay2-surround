@@ -45,13 +45,19 @@ static const char *TAG = "amp_tas5805m";
 #define TAS_BAD_READS_ALERT 3U
 /* Polls in a row in another state while it should play. */
 #define TAS_NOT_PLAYING_ALERT 2U
-/* 7.6.1.3 MUTE ramps the volume down; with the reset ramp (7.6.1.16, 0.5 dB
- * per sample) 0 dB to mute takes about 5 ms at 44.1 kHz. */
+/* The digital volume ramps to mute (7.6.1.15): with the reset ramp
+ * (7.6.1.16, 0.5 dB per sample) 0 dB to mute takes about 5 ms at 44.1 kHz. */
 #define TAS_MUTE_RAMP_MS   10U
+#define TAS_DIG_VOL_MUTE   0xFFU
 /* 7.5.3.1 step 4: "once I2S clocks are stable". The clocks are started by
  * the ESP just before; this long after, the TAS's PLL has locked. */
 #define TAS_CLOCK_SETTLE_MS 30U
 #define TAS_LEVEL_DEFAULT  70
+/* When it does not play and no fault says why: set up again, this many
+ * times. The count starts over at a new playback, or after this many polls
+ * in Play, so a TAS that keeps losing its supply is not started for ever. */
+#define TAS_RECOVERS       3U
+#define TAS_RECOVER_POLLS  30U
 
 /* NVS values (settings_get_amp). */
 #define TAS_KIND_TAS       0
@@ -97,6 +103,9 @@ static bool s_error;
 static bool s_warning;
 static bool s_cfg_failed;          /* the last configuration was not written */
 static unsigned s_not_play_strikes; /* polls not in Play while it should be */
+static unsigned s_recovers;         /* set up again by itself (TAS_RECOVERS) */
+static unsigned s_play_polls;       /* polls in Play since the last of them */
+static bool s_clk_stale; /* the clock fault of a pause, behind another fault */
 
 /* The copy the page reads, and the alerts for STATUS. */
 static portMUX_TYPE s_info_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -292,15 +301,32 @@ static void tas_count(amp_tas_count_t k, bool now) {
  * warning. A clock fault alone is normal after the clocks stopped
  * (7.3.4): it counts, and is an error, only when it is still there with
  * the clocks running on two reads in a row. clear_clock: clear it when it
- * is the only fault (the clocks just came back). The other faults stay
- * until Clear: a DC fault keeps the outputs in Hi-Z on purpose
- * (7.5.3.3.2). */
+ * is the only fault (the clocks just came back). An over-current or DC
+ * fault stays until Clear: it keeps the outputs in Hi-Z on purpose
+ * (7.5.3.3.1-2). */
 /* A read is believed only when no reserved bit is set (7.6.1.36-39 give
  * them as 0): on a weak or disturbed bus a read can come back as 0xFF.
  * And a fault counts only when two reads in a row show it, so one bad
  * read never shows a fault on the page or the Streamer. */
 static void tas_bad_read(const char *why) {
   if (s_bad_reads++ == 0U) ESP_LOGW(TAG, "fault registers: %s", why);
+}
+
+/* The supply, over-temperature and clock faults end by themselves
+ * (7.5.3.3.3-5, 7.3.4), only their bits stay latched. Once it plays again
+ * they are cleared; true when they did not come straight back. */
+static bool tas_clear_ended(void) {
+  uint8_t now[4] = {0};
+  if (tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR) != ESP_OK ||
+      tas_read(TAS_REG_CHAN_FAULT, now, sizeof(now)) != ESP_OK ||
+      (now[1] & (TAS_GLOBAL1_CLK | TAS_GLOBAL1_PVDD_OV | TAS_GLOBAL1_PVDD_UV)) != 0U ||
+      (now[2] & TAS_GLOBAL2_OTSD) != 0U)
+    return false;
+  s_prev_raw[1] = s_prev_raw[2] = 0U;
+  s_faults[1] = s_faults[2] = 0U;
+  s_clk_strikes = 0U;
+  ESP_LOGI(TAG, "it plays again; the fault is over");
+  return true;
 }
 
 static void tas_check_faults(bool clear_clock) {
@@ -325,6 +351,7 @@ static void tas_check_faults(bool clear_clock) {
     f[i] = raw[i] & s_prev_raw[i];
     s_prev_raw[i] = raw[i];
   }
+  if (s_clk_stale) f[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
   const bool clk = (f[1] & TAS_GLOBAL1_CLK) != 0U;
   s_clk_strikes = (clk && s_clocks) ? s_clk_strikes + 1U : 0U;
   tas_count(AMP_TAS_COUNT_DC,
@@ -350,15 +377,19 @@ static void tas_check_faults(bool clear_clock) {
   const bool raw_clk = (raw[1] & TAS_GLOBAL1_CLK) != 0U;
   const bool others = raw[0] != 0U || (raw[1] & (uint8_t)~TAS_GLOBAL1_CLK) != 0U ||
                       raw[2] != 0U;
+  if (!raw_clk) s_clk_stale = false;
+  if (clear_clock && raw_clk && others) s_clk_stale = true;
   if (clear_clock && raw_clk && !others) {
     s_prev_raw[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
     (void)tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
     s_faults[1] &= (uint8_t)~TAS_GLOBAL1_CLK;
     s_clk_strikes = 0U;
   }
-  s_error = (f[0] & 0x0FU) != 0U ||
-            (f[1] & (TAS_GLOBAL1_PVDD_OV | TAS_GLOBAL1_PVDD_UV)) != 0U ||
-            (f[2] & TAS_GLOBAL2_OTSD) != 0U || s_clk_strikes >= 2U;
+  bool ends = (f[1] & (TAS_GLOBAL1_PVDD_OV | TAS_GLOBAL1_PVDD_UV)) != 0U ||
+              (f[2] & TAS_GLOBAL2_OTSD) != 0U || s_clk_strikes >= 2U;
+  if (ends && raw[0] == 0U && s_state == TAS_STATE_PLAY && tas_clear_ended())
+    ends = false;
+  s_error = (f[0] & 0x0FU) != 0U || ends;
   s_warning = (f[3] & TAS_OTW) != 0U;
 }
 
@@ -602,8 +633,10 @@ static esp_err_t tas_configure(void) {
   if (err == ESP_OK) err = tas_write(TAS_REG_ADR_PIN_CTRL, TAS_ADR_OE);
   if (err == ESP_OK) err = tas_write(TAS_REG_ADR_PIN_CONFIG, TAS_ADR_AS_FAULTZ);
 #endif
-  /* 7.6.1.43: clear what the boot left (the clocks were absent). */
-  if (err == ESP_OK) err = tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
+  /* 7.6.1.43: clear what the boot or a pause left (the clocks were absent),
+   * but not an over-current or DC fault: that one waits for Clear. */
+  if (err == ESP_OK && (s_faults[0] | s_prev_raw[0]) == 0U)
+    err = tas_write(TAS_REG_FAULT_CLEAR, TAS_ANALOG_FAULT_CLEAR);
   if (err == ESP_OK)
     err = tas_set_state(s_powered ? TAS_STATE_PLAY : TAS_STATE_SLEEP);
   if (err == ESP_OK) {
@@ -619,10 +652,25 @@ static esp_err_t tas_configure(void) {
   return err;
 }
 
+/* The only way to Play. The settings are written every time: a TAS that lost
+ * DVDD or PDN for a moment is back at its reset values (BTL, 0 dB), and Play
+ * with those would short a board wired for PBTL. */
+static esp_err_t tas_set_up(void) {
+  const esp_err_t err = tas_configure();
+  s_configured = err == ESP_OK; /* else tas_poll() tries again */
+  s_cfg_failed = err != ESP_OK;
+  if (err != ESP_OK)
+    ESP_LOGE(TAG, "configuration failed: %s", esp_err_to_name(err));
+  tas_read_state();
+  return err;
+}
+
 /* ---- requests from the page ---- */
 
-/* The new level: under MUTE (7.6.1.3, a soft ramp down and up) when it
- * plays, so the step is not heard as a click. */
+/* The new level: under a soft mute when it plays, so the step is not heard
+ * as a click. The mute is the digital volume, not the state register: no
+ * Play is written here, so a TAS that was just reset stays in Deep sleep
+ * until tas_poll() sets it up. */
 static void tas_apply_level(void) {
   const uint8_t old_again = s_again, old_dig = s_dig_vol;
   tas_load_settings();
@@ -631,12 +679,15 @@ static void tas_apply_level(void) {
   const bool playing = s_powered && s_clocks && s_state == TAS_STATE_PLAY;
   esp_err_t err = ESP_OK;
   if (playing) {
-    err = tas_write(TAS_REG_DEVICE_CTRL_2, TAS_CTRL_MUTE | TAS_STATE_PLAY);
+    (void)tas_write(TAS_REG_DIG_VOL, TAS_DIG_VOL_MUTE);
     vTaskDelay(pdMS_TO_TICKS(TAS_MUTE_RAMP_MS));
   }
-  if (err == ESP_OK) err = tas_write(TAS_REG_AGAIN, s_again);
-  if (err == ESP_OK) err = tas_write(TAS_REG_DIG_VOL, s_dig_vol);
-  if (playing) (void)tas_set_state(TAS_STATE_PLAY);
+  for (int i = 0; i < 2; ++i) { /* once more after an I2C error */
+    err = tas_write(TAS_REG_AGAIN, s_again);
+    if (err == ESP_OK) err = tas_write(TAS_REG_DIG_VOL, s_dig_vol);
+    if (err == ESP_OK) break;
+  }
+  if (err != ESP_OK) s_configured = false; /* all of it again: tas_poll() */
   if (err == ESP_OK) {
     ESP_LOGI(TAG, "level %d%% = %.1f dB (AGAIN %u, DIG_VOL 0x%02X), %s%d mV%s",
              (int)s_level_pct, (double)s_level_half_db / 2.0, s_again, s_dig_vol,
@@ -668,8 +719,12 @@ static void tas_request(void) {
     memset(s_count, 0, sizeof(s_count));
     memset(s_seen, 0, sizeof(s_seen));
     memset(s_prev_raw, 0, sizeof(s_prev_raw));
+    memset(s_faults, 0, sizeof(s_faults));
     s_clk_strikes = 0U;
-    if (s_configured && s_powered && s_clocks) (void)tas_set_state(TAS_STATE_PLAY);
+    s_clk_stale = false;
+    s_recovers = 0U;
+    s_not_play_strikes = 0U;
+    if (s_powered && s_clocks) (void)tas_set_up();
     ESP_LOGI(TAG, "faults cleared");
   }
   if (s_found && (req & (REQ_REFRESH | REQ_CLEAR | REQ_CHECK))) {
@@ -697,18 +752,9 @@ static esp_err_t tas_probe(void) {
   return ESP_OK;
 }
 
-/* 7.5.3.1 steps 4-5 for a TAS already set up: Hi-Z with the DSP on, at
- * least 5 ms, then Play. Never straight from Sleep to Play. */
-static esp_err_t tas_hiz_then_play(void) {
-  esp_err_t err = tas_set_state(TAS_STATE_HIZ);
-  if (err == ESP_OK) vTaskDelay(pdMS_TO_TICKS(TAS_DSP_SETTLE_MS + 1U));
-  if (err == ESP_OK) err = tas_set_state(TAS_STATE_PLAY);
-  tas_read_state();
-  return err;
-}
-
 static void tas_play(void) {
   s_clocks = true;
+  s_recovers = 0U;
   if (!s_found) {
     tas_publish();
     return;
@@ -716,24 +762,14 @@ static void tas_play(void) {
   /* The clocks have just started: let them settle first (7.5.3.1). */
   vTaskDelay(pdMS_TO_TICKS(TAS_CLOCK_SETTLE_MS));
   if (!s_configured) {
-    const esp_err_t err = tas_configure();
-    if (err != ESP_OK) {
-      ESP_LOGE(TAG, "configuration failed: %s (next try at the next clock "
-               "start)", esp_err_to_name(err));
-      s_cfg_failed = true;
-      tas_publish();
-      return;
-    }
-    s_configured = true;
-    s_cfg_failed = false;
-    tas_check_faults(false);
+    if (tas_set_up() == ESP_OK) tas_check_faults(false);
     tas_publish();
     return;
   }
   /* The clocks came back (after a sleep or a rate change); the clock fault
    * they left stays latched until cleared (7.5.3.3.5). */
   tas_check_faults(true);
-  if (s_powered) (void)tas_hiz_then_play();
+  if (s_powered) (void)tas_set_up();
   else tas_read_state();
   ESP_LOGI(TAG, "clocks running, state %s", state_name(s_state));
   tas_publish();
@@ -757,8 +793,9 @@ static void tas_power_on(unsigned sessions) {
     tas_publish();
     return;
   }
-  /* Out of Sleep with the clocks already running: Hi-Z first (7.5.3.1). */
-  if (s_configured && s_clocks) (void)tas_hiz_then_play();
+  s_recovers = 0U;
+  /* Out of Sleep with the clocks already running. */
+  if (s_found && s_clocks) (void)tas_set_up();
   ESP_LOGI(TAG, "Amplifier ON TAS5805M 0x%02X sessions=%u%s", s_addr,
            sessions, s_configured ? "" : " (Play after the first clocks)");
   tas_publish();
@@ -766,7 +803,8 @@ static void tas_power_on(unsigned sessions) {
 
 static void tas_power_off(void) {
   s_powered = false;
-  if (s_configured) {
+  /* Also when its settings could not be written while it played. */
+  if (s_configured || (s_found && s_state != TAS_STATE_DEEP_SLEEP)) {
     /* 7.5.3.2: Hi-Z, at least 6 ms, then Sleep (7.4.5), not PDN low: PDN
      * low clears every register. */
     (void)tas_set_state(TAS_STATE_HIZ);
@@ -791,14 +829,46 @@ static void tas_check_playing(bool state_read) {
     ESP_LOGW(TAG, "should play, but the TAS is in %s", state_name(s_state));
 }
 
+/* It should play and does not, and no fault keeps it so: a write was lost, or
+ * the TAS was reset. A clock fault alone may be what a pause left. */
+static void tas_recover(void) {
+  if (s_recovers >= TAS_RECOVERS || s_bad_reads != 0U || s_prev_raw[0] != 0U ||
+      (s_prev_raw[1] & (TAS_GLOBAL1_PVDD_OV | TAS_GLOBAL1_PVDD_UV)) != 0U ||
+      (s_prev_raw[2] & TAS_GLOBAL2_OTSD) != 0U)
+    return;
+  s_recovers++;
+  s_play_polls = 0U;
+  ESP_LOGW(TAG, "%s: set up again (%u/%u)",
+           !s_configured ? "the settings were not written"
+           : s_state == TAS_STATE_DEEP_SLEEP
+               ? "the TAS was reset (did DVDD or PDN drop?)"
+               : "it should play, but does not",
+           s_recovers, TAS_RECOVERS);
+  (void)tas_set_up();
+}
+
 static void tas_poll(void) {
-  if (!s_configured) return;
+  if (!s_configured) {
+    if (s_found && s_powered && s_clocks) {
+      tas_check_faults(false);
+      tas_recover();
+      tas_publish();
+    }
+    return;
+  }
   const uint8_t before = s_state;
   s_state = 0xFF;
   tas_read_state();
   const bool state_read = s_state != 0xFF;
   if (!state_read) s_state = before;
   tas_check_faults(false);
+  if (state_read && s_powered && s_clocks) {
+    if (s_state != TAS_STATE_PLAY) {
+      tas_recover();
+    } else if (s_recovers > 0U && ++s_play_polls >= TAS_RECOVER_POLLS) {
+      s_recovers = 0U;
+    }
+  }
   tas_check_playing(state_read);
   tas_publish();
 }
@@ -918,10 +988,11 @@ esp_err_t amp_tas5805m_clear_faults(void) {
   return ESP_OK;
 }
 
-esp_err_t amp_tas5805m_save_setup(bool tas, bool pbtl, uint8_t modulation) {
-  if (modulation > 1U) return ESP_ERR_INVALID_ARG;
+esp_err_t amp_tas5805m_save_setup(bool tas, int pbtl, int modulation) {
+  if (modulation > 1) return ESP_ERR_INVALID_ARG;
   int32_t kind = TAS_KIND_TAS, old_pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
   (void)settings_get_amp(&kind, &old_pbtl, &pct, &mod);
-  return settings_set_amp(tas ? TAS_KIND_TAS : TAS_KIND_GPIO, pbtl ? 1 : 0, pct,
-                          (int32_t)modulation);
+  return settings_set_amp(tas ? TAS_KIND_TAS : TAS_KIND_GPIO,
+                          pbtl < 0 ? old_pbtl : (int32_t)(pbtl != 0), pct,
+                          modulation < 0 ? mod : (int32_t)modulation);
 }
