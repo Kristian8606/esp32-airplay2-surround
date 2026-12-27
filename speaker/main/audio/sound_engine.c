@@ -31,6 +31,7 @@
 #include "pcm_rtp_ring.h"
 #include "audio_playout.h"
 #include "realtime_receiver.h"
+#include "rtp_time.h"
 #include "esp_heap_caps.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -508,8 +509,8 @@ static void buffered_control_classify_current_head(void *context) {
 
   /* Immediate FLUSH consumes every sequential block before
    * flushUntilSeq. The endpoint block itself survives; overshoot also ends the
-   * request and keeps the overshooting block. Completion cancels all deferred
-   * requests. There is deliberately no RTP rescue, plausibility window or
+   * request and keeps the overshooting block. Deferred requests made since it
+   * was armed stay. There is deliberately no RTP rescue, plausibility window or
    * byte-FIFO shortcut. */
   if (s_buffered_control.immediate_active) {
     const int32_t d = seq23_delta(packet->seq,
@@ -519,7 +520,6 @@ static void buffered_control_classify_current_head(void *context) {
       decision->immediate_completed = true;
       decision->immediate_overshoot = d > 0;
       s_buffered_control.immediate_active = false;
-      memset(s_buffered_control.deferred, 0, sizeof(s_buffered_control.deferred));
     } else {
       decision->drop = true;
     }
@@ -542,10 +542,9 @@ static void buffered_control_classify_current_head(void *context) {
                        : until_delta == 0 ? FLUSH_EV_END : FLUSH_EV_OVERSHOOT};
       r->active = false;
       r->in_use = false;
-    } else if (r->active || from_delta == 0) {
-      /* A deferred request activates only on the packet whose
-       * sequence number is exactly flushFromSeq. A request that arrives after
-       * that packet stays inactive and simply ends at/after flushUntilSeq. */
+    } else if (r->active || from_delta >= 0) {
+      /* Also a request that arrives after flushFromSeq has gone by drops the
+       * rest up to flushUntilSeq: the audio that replaces it comes there. */
       if (!r->active) {
         r->active = true;
         if (event_count < AP2_MAX_DEFERRED_FLUSH * 2U)
@@ -964,7 +963,7 @@ static bool wanted_rtp_now(const timing_snapshot_t *snap, uint32_t *out) {
   const int sr = snap->format.sample_rate > 0 ? snap->format.sample_rate : 44100;
   const int64_t now_ns = (int64_t)presentation_now_ns(snap);
   const int64_t dt_ns = now_ns - (int64_t)presentation_anchor_ns(snap);
-  int64_t ds = (dt_ns * (int64_t)sr) / 1000000000LL;
+  int64_t ds = rtp_time_frames(dt_ns, sr);
   ds -= (int64_t)snap->playout_latency_samples;
   *out = snap->anchor_rtp + (uint32_t)ds;
   return true;
@@ -975,7 +974,7 @@ static bool wanted_rtp_at_presentation_ns(const timing_snapshot_t *snap,
   if (!snap || !out || !snap->playing || !timing_clock_ready(snap)) return false;
   const int sr = snap->format.sample_rate > 0 ? snap->format.sample_rate : 44100;
   const int64_t dt_ns = (int64_t)time_ns - (int64_t)presentation_anchor_ns(snap);
-  int64_t ds = (dt_ns * (int64_t)sr) / 1000000000LL;
+  int64_t ds = rtp_time_frames(dt_ns, sr);
   ds -= (int64_t)snap->playout_latency_samples;
   *out = snap->anchor_rtp + (uint32_t)ds;
   return true;
@@ -1610,12 +1609,21 @@ static void status_print_audio_events(void) {
 static void status_print_audio_events(void) {}
 #endif
 
+/* Frames from the anchor to rtp, however long ago the anchor was. The clock
+ * map must be valid. */
+static int64_t frames_from_anchor(const timing_snapshot_t *snap, uint32_t rtp) {
+  const int sr = snap->format.sample_rate > 0 ? snap->format.sample_rate : 44100;
+  return rtp_time_from_anchor(rtp, snap->anchor_rtp,
+                              (int64_t)presentation_now_ns(snap) -
+                                  (int64_t)presentation_anchor_ns(snap),
+                              sr);
+}
+
 static bool rtp_to_presentation_ns(const timing_snapshot_t *snap, uint32_t rtp,
                                     uint64_t *out_time_ns) {
   if (!snap || !out_time_ns || !timing_clock_ready(snap)) return false;
   const int sr = snap->format.sample_rate > 0 ? snap->format.sample_rate : 44100;
-  const int32_t ds = rtp_delta(rtp, snap->anchor_rtp);
-  const int64_t dt_ns = ((int64_t)ds * 1000000000LL) / (int64_t)sr;
+  const int64_t dt_ns = rtp_time_ns(frames_from_anchor(snap, rtp), sr);
   const int64_t latency_ns =
       ((int64_t)snap->playout_latency_samples * 1000000000LL) / (int64_t)sr;
   const int64_t t = (int64_t)presentation_anchor_ns(snap) + dt_ns + latency_ns;
@@ -1824,9 +1832,10 @@ static bool buffered_select_format(
   }
   if (valid) {
     if (rebase) {
-      const int64_t delta_ns =
-          (int64_t)rtp_delta(packet_rtp, snap.anchor_rtp) * 1000000000LL /
-          snap.format.sample_rate;
+      const int64_t delta_ns = rtp_time_ns(
+          timing_clock_ready(&snap) ? frames_from_anchor(&snap, packet_rtp)
+                                    : rtp_delta(packet_rtp, snap.anchor_rtp),
+          snap.format.sample_rate);
       const int64_t remote_ns = (int64_t)snap.anchor_ptp_ns + delta_ns;
       const int64_t local_ns = (int64_t)snap.anchor_local_ns + delta_ns;
       if (remote_ns < 0 || (snap.anchor_local_valid && local_ns < 0)) {
@@ -5202,16 +5211,11 @@ void sound_engine_set_immediate_flush(uint32_t until_seq, uint32_t until_ts) {
   if (++s_buffered_control.revision == 0U) ++s_buffered_control.revision;
   s_buffered_control.immediate_until_seq = masked_until_seq;
   s_buffered_control.immediate_until_rtp = until_ts;
-
-  if (masked_until_seq == 0U) {
-    /* A flush to block 0 is finished at once: no packet is discarded, and,
-     * as when any immediate flush finishes, all deferred requests are
-     * cancelled. Play stop, anchor reset and PCM reset below still apply. */
-    s_buffered_control.immediate_active = false;
-    memset(s_buffered_control.deferred, 0, sizeof(s_buffered_control.deferred));
-  } else {
-    s_buffered_control.immediate_active = true;
-  }
+  /* It cancels the deferred requests made before it, not the later ones. */
+  memset(s_buffered_control.deferred, 0, sizeof(s_buffered_control.deferred));
+  /* A flush to block 0 is finished at once: no packet is discarded. Play
+   * stop, anchor reset and PCM reset below still apply. */
+  s_buffered_control.immediate_active = masked_until_seq != 0U;
   taskENTER_CRITICAL(&s.state_mux);
   s.playing = false;
   taskEXIT_CRITICAL(&s.state_mux);

@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include "airplay_log.h"
+#include "rtp_time.h"
 #include "sound_engine.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -106,8 +107,8 @@ static const char *TAG = "strm_relay";
 #define STRM_RELAY_LATE_MAX_NS  (600LL * 1000000000LL)
 /* The anchor's local time is taken from the Apple clock again this often. */
 #define STRM_RELAY_ANCHOR_REFRESH_US 1000000LL
-/* Deferred FLUSHes remembered: the speakers start one only on the frame
- * with exactly its fromSeq, so that frame is always sent. */
+/* Deferred FLUSHes remembered: speakers up to v4.5.165 start one only on the
+ * frame with exactly its fromSeq, so that frame is always sent. */
 #define STRM_RELAY_DEFER_KEEP   8U
 /* Buffered frames carry a 23-bit sequence number (sound_engine.c). */
 #define STRM_RELAY_SEQ_MASK    0x007fffffU
@@ -549,10 +550,10 @@ static bool deferred_from(uint32_t seq) {
  * false without an anchor or for an RTP time far off its timeline. */
 static bool frame_lateness(uint64_t i, int64_t now_ns, int64_t *late_ns) {
   if (!s.anchor_ok) return false;
-  const int32_t d = (int32_t)(fx(i)->rtp - s.anchor_rtp);
-  const double rate = (double)sound_engine_get_sample_rate();
-  const int64_t play_ns = s.anchor_local_ns + (int64_t)((double)d * 1e9 / rate);
-  *late_ns = now_ns - play_ns;
+  const int rate = (int)sound_engine_get_sample_rate();
+  const int64_t since_ns = now_ns - s.anchor_local_ns;
+  *late_ns = since_ns - rtp_time_ns(rtp_time_from_anchor(fx(i)->rtp, s.anchor_rtp,
+                                                         since_ns, rate), rate);
   return *late_ns <= STRM_RELAY_LATE_MAX_NS;
 }
 
@@ -1340,6 +1341,10 @@ void strm_relay_set_lanes(bool lanes) {
 
 void strm_relay_flush(uint32_t until_seq) {
   strm_relay_clear_anchor(); /* the next track comes with its own */
+  /* Until block 0: no frame is discarded, as in the speakers
+   * (sound_engine_set_immediate_flush). As a sequence number, 0 would hold
+   * back the upper half of them. */
+  if ((until_seq & STRM_RELAY_SEQ_MASK) == 0U) return;
   taskENTER_CRITICAL(&s_flush_mux);
   s_flush_req_seq = until_seq & STRM_RELAY_SEQ_MASK;
   s_flush_req_gen++;

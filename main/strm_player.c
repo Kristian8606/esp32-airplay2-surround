@@ -62,6 +62,7 @@
 #include "strm_relay.h"
 #include "strm_speakers.h"
 #include "lwip/sockets.h"
+#include "rtp_time.h"
 #include "rtsp_server.h"
 #include "sodium.h"
 #include "sound_engine.h"
@@ -477,9 +478,9 @@ typedef struct {
 
 static int64_t lead_ns(const player_t *p) {
   if (!p->playing) return PL_START_DELAY_NS;
-  const int64_t sent_ns =
-      (int64_t)(uint32_t)(p->rtp - p->anchor_rtp) * 1000000000LL / p->rate;
-  return p->anchor_ns + sent_ns - now_ns();
+  const int64_t since_ns = now_ns() - p->anchor_ns;
+  return rtp_time_ns(rtp_time_from_anchor(p->rtp, p->anchor_rtp, since_ns, p->rate),
+                     p->rate) - since_ns;
 }
 
 static void anchor_now(player_t *p) {
@@ -1893,10 +1894,8 @@ static uint32_t play_rtp(const player_t *p) {
   if (!p->playing) return p->rtp;
   int64_t d = now_ns() - p->anchor_ns;
   if (d < 0) d = 0;
-  uint64_t played = (uint64_t)d * (uint64_t)p->rate / 1000000000ULL;
-  const uint32_t sent = p->rtp - p->anchor_rtp;
-  if (played > sent) played = sent;
-  return p->anchor_rtp + (uint32_t)played;
+  const uint32_t due = p->anchor_rtp + (uint32_t)rtp_time_frames(d, p->rate);
+  return (int32_t)(p->rtp - due) < 0 ? p->rtp : due;
 }
 
 static double play_pos_s(const player_t *p) {

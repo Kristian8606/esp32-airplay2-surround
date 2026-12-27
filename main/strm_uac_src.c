@@ -38,6 +38,7 @@
 #include "strm_radio.h"
 #include "strm_uac.h"
 #include "lwip/sockets.h"
+#include "rtp_time.h"
 #include "rtsp_server.h"
 #include "sdkconfig.h"
 #include "sodium.h"
@@ -243,7 +244,8 @@ typedef struct {
 
 static int64_t lead_ns(const stream_t *o) {
   if (!o->playing) return UAC_LEAD_NS;
-  return o->anchor_ns + (int64_t)(uint32_t)(o->rtp - o->anchor_rtp) * 1000000000LL / UAC_RATE - now_ns();
+  const int64_t since_ns = now_ns() - o->anchor_ns;
+  return rtp_time_ns(rtp_time_from_anchor(o->rtp, o->anchor_rtp, since_ns, UAC_RATE), UAC_RATE) - since_ns;
 }
 
 static void put_be16(uint8_t *p, uint16_t v) {
@@ -281,9 +283,9 @@ static bool send_udp(stream_t *o, const uint8_t *p, size_t n, const struct socka
  * is taken on a whole sample, so every sync says the same mapping. */
 static void send_sync(stream_t *o) {
   const int64_t since_ns = now_ns() - o->anchor_ns;
-  const int64_t k = since_ns >= 0 ? since_ns * UAC_RATE / 1000000000LL
+  const int64_t k = since_ns >= 0 ? rtp_time_frames(since_ns, UAC_RATE)
                                   : -((-since_ns * UAC_RATE + 999999999LL) / 1000000000LL);
-  const uint64_t at_ns = (uint64_t)(o->anchor_ns + k * 1000000000LL / UAC_RATE);
+  const uint64_t at_ns = (uint64_t)(o->anchor_ns + rtp_time_ns(k, UAC_RATE));
   uint8_t p[UAC_SYNC_LEN];
   p[0] = 0x80;
   p[1] = UAC_PT_SYNC;

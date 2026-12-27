@@ -54,6 +54,7 @@
 #include "esp_mp3_dec.h"
 #include "lwip/sockets.h"
 #include "nvs.h"
+#include "rtp_time.h"
 #include "rtsp_server.h"
 #include "sodium.h"
 #include "sound_engine.h"
@@ -412,9 +413,9 @@ typedef struct {
 
 static int64_t lead_ns(const stream_t *o) {
   if (!o->playing) return RADIO_START_DELAY_NS;
-  const int64_t sent_ns =
-      (int64_t)(uint32_t)(o->rtp - o->anchor_rtp) * 1000000000LL / o->rate;
-  return o->anchor_ns + sent_ns - now_ns();
+  const int64_t since_ns = now_ns() - o->anchor_ns;
+  return rtp_time_ns(rtp_time_from_anchor(o->rtp, o->anchor_rtp, since_ns, o->rate),
+                     o->rate) - since_ns;
 }
 
 /* The RTP time playing now; false while nothing is anchored. */
@@ -422,7 +423,7 @@ static bool play_rtp(const stream_t *o, uint32_t *rtp) {
   if (!o->playing) return false;
   const int64_t d = now_ns() - o->anchor_ns;
   *rtp = d < 0 ? o->anchor_rtp - 1U
-               : o->anchor_rtp + (uint32_t)(d * o->rate / 1000000000LL);
+               : o->anchor_rtp + (uint32_t)rtp_time_frames(d, o->rate);
   return true;
 }
 

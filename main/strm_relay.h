@@ -53,8 +53,9 @@ bool strm_relay_is_idle(void);
 void strm_relay_set_playing(bool playing);
 
 /* An immediate FLUSH (FLUSHBUFFERED without a start): the frames before
- * until_seq are not sent to the speakers any more (they drop them as well).
- * The anchor goes with it (strm_relay_clear_anchor). */
+ * until_seq are not sent to the speakers any more (they drop them as well);
+ * until 0, every frame still is. The anchor goes with it
+ * (strm_relay_clear_anchor). */
 void strm_relay_flush(uint32_t until_seq);
 
 /* The sender's anchor (SETRATEANCHORTIME, strm_proxy.c): with it the relay
@@ -67,7 +68,7 @@ void strm_relay_flush(uint32_t until_seq);
 void strm_relay_set_anchor(uint64_t clock_id, uint64_t network_time_ns,
                          uint32_t rtp_time);
 void strm_relay_clear_anchor(void);
-/* A deferred FLUSH: the speakers start it only on the frame with exactly
+/* A deferred FLUSH: older speakers start it only on the frame with exactly
  * from_seq, so that frame is sent even when late. */
 void strm_relay_deferred_flush(uint32_t from_seq);
 
