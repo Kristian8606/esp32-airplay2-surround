@@ -667,7 +667,7 @@ The bar at the top stays while the mode is on, also with the window closed.*
 | **Whole / Woofer / Tweeter** | a bi-amp speaker only: both drivers through the crossover, or one of them, the other output silent. **Whole**, and its filters to both drivers, corrects the speaker as it is heard, both drivers together: the simple way. |
 | **EQ On / EQ Off** | a button that shows which it is; the mode starts with **EQ Off**. Off: the speaker without its EQ bands and levels, for a measurement to make new filters from. On: as it plays, to check them. The crossover, polarity and delay always stay. It changes only when you press it. |
 | **Invert the tweeter** | a bi-amp speaker only: flips the tweeter while the mode is on, nothing saved. With both drivers playing it shows the dip at the crossover, which helps to find their delay with REW's RTA. |
-| **Filters from REW** | REW's filters for the marked speaker or driver (below) |
+| **Filters from REW** | what is on the marked speaker now, and REW's filters for it or for one driver (below) |
 | **Warnings** | a 5.1 or 5.1.2 stream (the speaker plays its own channel, not L+R), and clipping: samples above full scale, with the peak |
 | **Close / Exit REW mode** | Close only hides the window, the mode stays on; Exit ends it |
 
@@ -722,10 +722,55 @@ The bar at the top stays while the mode is on, also with the window closed.*
 A 5.1 or 5.1.2 stream plays each speaker's own channel, not L+R: play stereo
 from REW. Calibration and Room EQ do not start while the mode is on.
 
-A good order for a bi-amp speaker: the EQ of each driver (Woofer, then
-Tweeter), then their delay and polarity (the [Alignment](#bi-amp-drivers) tab
-of its card, or by ear with **Invert the tweeter** and REW's RTA), then
-**Calibrate** (Levels and delays) for level and delay against the other speakers.
+A good order: each speaker's EQ [from the seat](#one-measurement-from-the-seat),
+on a bi-amp speaker as **Whole**. Then its drivers' delay and polarity (the
+[Alignment](#bi-amp-drivers) tab of its card, or by ear with **Invert the
+tweeter** and REW's RTA). Then **Calibrate** (Levels and delays) for level and
+delay against the other speakers.
+
+### One measurement from the seat
+
+The room is part of the bass you hear, so the bass is corrected as it sounds
+at the seat. Higher up the ear follows the sound that comes straight from the
+speaker, but a microphone at the seat also takes in the reflections. An EQ made
+from all of it corrects the reflections and spoils a good speaker.
+
+REW's **frequency dependent window** (FDW) solves this with one measurement:
+the window is long in the bass and gets shorter with frequency. On a recording
+of one speaker from the seat, with 15 cycles, 1–8 kHz came within 0.6 dB of the
+direct sound (2.3 dB with the usual window), and the bass within 1.5 dB of the
+usual window. There is no border between speaker and room to fall on a peak.
+
+For each speaker by itself:
+
+1. Press **EQ Off** and click the speaker (bi-amp: **Whole**).
+2. Measure 20–20000 Hz at the seat and at four places around your head. Keep
+   the volume the same.
+3. Click **IR Windows** in the toolbar at the top of REW's main window. Set
+   **Right width (ms)** to 500, tick **Add FDW** with **15 cycles**, and press
+   **Apply windows to all**.
+4. On **All SPL** press **Average the responses**. The rest is done with the
+   average.
+5. In REW's EQ window:
+
+   | Setting | Value | Why |
+   |---|---|---|
+   | Match Range | 40–10000 Hz | |
+   | Individual and Overall Max Boost | 0 dB | only cuts: a dip at the seat comes back at another seat |
+   | Allow narrow filters below 200 Hz | on | room modes are narrow |
+   | Vary max Q above 200 Hz | on | broad filters higher up |
+   | Add room curve, HF Fall | from 1000 Hz, 0.5 dB/octave | not sharp |
+   | Target Level | the line through the middle of the highs, not below them | else the highs are cut as a whole |
+
+6. Export the filters and import them (below): **Apply**.
+7. Press **EQ On** and measure again with the same windows. If it is good,
+   **Apply & Save**.
+
+Then run Alignment and **Calibrate**: a new EQ changes the level and the
+drivers' phase.
+
+Without a calibrated microphone take large filters above 2–3 kHz with care:
+they may correct the microphone.
 
 ### Filters from REW
 
@@ -751,9 +796,10 @@ REW's filters then go to the marked speaker from the same window:
   - a speaker with one full-range output pair: to both outputs;
   - one of **two speakers on a board**: to its own output only.
 - **Apply** plays them now and **Apply & Save** also keeps them, as in
-  Room EQ. New filters replace the old, never beside them: an output they
-  go to keeps only its own high- and low-pass bands, and its level is the
-  `Preamp` line's (−24 to 0 dB) or 0 dB. On a bi-amp speaker given one
+  Room EQ. Before that the window says what is on the speaker now and how
+  many old filters go. New filters replace the old, never beside them: an
+  output they go to keeps only its own high- and low-pass bands, and its
+  level is the `Preamp` line's (−24 to 0 dB) or 0 dB. On a bi-amp speaker given one
   driver's filters, the other driver keeps filters from REW (imported one
   after the other) but loses any from elsewhere, such as Room EQ. The
   crossover, polarity and delay stay.
