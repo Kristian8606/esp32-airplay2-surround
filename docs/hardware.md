@@ -89,8 +89,9 @@ Each position has independent level, delay, EQ and calibration. Front Left
 and Front Right require separate boards. For 5.1.2 with the fewest boards,
 use both same-side pairs and four boards for the fronts, centre and subwoofer.
 
-**Bi-amp** uses both outputs for the drivers of a single speaker. Switch
-to **Mono** on the EQ page before assigning a pair. With multichannel
+**Bi-amp** uses both outputs for the drivers of a single speaker. Connect
+speakers with their own crossover and switch to **Mono** on the EQ page
+before assigning a pair. With multichannel
 **USB or NAS files**, a shared board receives only the left output's channel.
 Use one board per position for full file playback.
 
@@ -186,8 +187,9 @@ On the common purple PCM5102A module check the solder jumpers on the back:
 **FLT = L, DEMP = L, XSMT = H** (otherwise the DAC stays muted), **FMT = L**
 (I2S).
 
-By default the DAC's **L OUT** and **R OUT** carry the same speaker
-channel. Use separate outputs for a bi-amp speaker or a supported pair.
+The DAC's **L OUT** and **R OUT** carry the same speaker channel, or
+separate ones for a bi-amp speaker or a supported pair. On a new board both
+are silent until you choose on its EQ page what is connected.
 
 | Amplifier | Connection | Setup on the speaker's EQ page |
 |---|---|---|
@@ -199,9 +201,12 @@ channel. Use separate outputs for a bi-amp speaker or a supported pair.
 
 **Active 2-way speaker** (bi-amp):
 
-1. Open `http://<speaker-ip>/eq` and tick **Enable EQ and preamp**.
-2. Switch the output mode to **Bi-amp** and choose which output drives the
-   tweeter (the other one drives the woofer).
+1. Open `http://<speaker-ip>/eq`. On a new board choose **A woofer and a
+   tweeter** with the output your tweeter is wired to, then **Save and
+   play**. On a board in use switch the output mode to **Bi-amp** and check
+   **Tweeter on**. Either output can drive the tweeter; the wiring and the
+   choice must match.
+2. Tick **Enable EQ and preamp**.
 3. Set the **crossover**: frequency 800–8000 Hz (2500 Hz by default) and
    slope **LR2**, **LR4** (24 dB/oct, the default) or **LR8**
    (48 dB/oct). The tweeter's output stays silent whenever its high-pass
@@ -217,6 +222,13 @@ channel. Use separate outputs for a bi-amp speaker or a supported pair.
 > Always set the tweeter's high-pass **before** playing loud. Full-range
 > bass destroys a tweeter in seconds. The per-output **Mute** buttons on the
 > EQ page help while setting up.
+>
+> The speaker keeps the tweeter's output and the crossover apart from the EQ:
+> if the saved EQ is ever lost, it still plays in Bi-amp with that crossover.
+> Leaving Bi-amp or moving the tweeter to the other output must be confirmed
+> on the EQ page. The board cannot see a wrong wire, though: a capacitor in
+> series with the tweeter, big enough not to change the crossover, keeps most
+> of the bass away in that case.
 
 **Power:** the ESP32-S3 and the DAC run from USB 5 V; a larger amplifier gets
 its own supply (e.g. 12 V ≥ 2 A). Connect the grounds of the DAC and the

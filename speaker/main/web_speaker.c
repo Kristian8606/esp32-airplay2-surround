@@ -20,6 +20,7 @@
 #include "settings.h"
 #include "spk_link.h"
 #if CONFIG_SPK_AMP_TAS5805M
+#include "amp_backend.h"
 #include "web_amp.h"
 #endif
 
@@ -315,6 +316,22 @@ static void eq_config_to_json(const audio_eq_config_t *cfg, cJSON *root) {
   cJSON_AddNumberToObject(root, "right_delay_ms", cfg->right_delay_ms);
 }
 
+/* What is wired to the outputs (audio_eq.h), for the page's questions. */
+static void eq_wiring_to_json(cJSON *root) {
+  static const char *const names[] = {"unknown", "full", "biamp"};
+  audio_eq_outputs_t o;
+  audio_eq_get_outputs(&o);
+  cJSON_AddStringToObject(root, "wired", names[o.wired]);
+  if (o.tweeter_output >= 0)
+    cJSON_AddStringToObject(root, "wired_tweeter", o.tweeter_output ? "right" : "left");
+  cJSON_AddBoolToObject(root, "silent", o.silent);
+  cJSON_AddBoolToObject(root, "eq_lost", o.eq_lost);
+#if CONFIG_SPK_AMP_TAS5805M
+  /* Its terminals are marked A (left) and B (right). */
+  cJSON_AddBoolToObject(root, "outputs_ab", amp_tas5805m_selected());
+#endif
+}
+
 static void output_mute_to_json(cJSON *root) {
   const uint32_t mask = sound_engine_get_output_mute_mask();
   cJSON_AddBoolToObject(root, "left_muted", (mask & 1U) != 0U);
@@ -395,6 +412,7 @@ static esp_err_t eq_get_handler(httpd_req_t *req) {
   eq_config_to_json(&cfg, root);
   /* A speaker on each output: left and right are two EQs, not one. */
   cJSON_AddBoolToObject(root, "two_speakers", aac_decoder_get_second() != AAC_SPEAKER_NONE);
+  eq_wiring_to_json(root);
   output_mute_to_json(root);
   char *out = cJSON_PrintUnformatted(root);
   httpd_resp_set_type(req, "application/json");
@@ -490,6 +508,23 @@ static bool parse_eq_output(cJSON *array, audio_eq_output_config_t *output) {
   return true;
 }
 
+/* The outputs' state the Streamer shows (spk_link.c send_config). */
+static uint32_t eq_outputs_state(void) {
+  audio_eq_outputs_t o;
+  audio_eq_get_outputs(&o);
+  return (o.biamp ? 1U : 0U) | (o.silent ? 2U : 0U) | (o.eq_lost ? 4U : 0U);
+}
+
+static esp_err_t eq_not_confirmed(httpd_req_t *req) {
+  httpd_resp_set_status(req, "409 Conflict");
+  return httpd_resp_sendstr(
+      req, audio_eq_silent()
+               ? "This board is silent until you choose what is connected to its outputs, "
+                 "on the speaker's EQ page"
+               : "The saved Bi-amp drives a tweeter directly: another use of the outputs "
+                 "must be confirmed on the speaker's EQ page");
+}
+
 static esp_err_t eq_post_handler(httpd_req_t *req) {
   if (req->content_len <= 0 || req->content_len > 16384) {
     httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid EQ body");
@@ -540,6 +575,9 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
     cfg.channel_mode = (uint8_t)parsed_mode;
     valid = audio_eq_validate_config(&cfg);
   }
+  /* The user has just said what is wired to the outputs (audio_eq.h). */
+  const bool confirmed =
+      cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "outputs_confirmed"));
   cJSON_Delete(root);
 
   if (!valid) {
@@ -565,15 +603,20 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
   const bool do_apply = strcmp(action, "save") != 0;
   const bool do_save = strcmp(action, "apply") != 0;
   esp_err_t err = ESP_OK;
-  if (do_apply) {
-    const int tweeter = audio_eq_tweeter_output();
-    err = output >= 0 ? audio_eq_apply_output(output, &cfg) : audio_eq_apply_config(&cfg);
-    /* The Streamer's page offers two speakers only without bi-amp. */
-    if (err == ESP_OK && (tweeter >= 0) != (cfg.output_mode == AUDIO_EQ_OUTPUT_BIAMP))
-      spk_link_config_changed();
-  }
+  const uint32_t was = eq_outputs_state();
+  if (do_apply)
+    err = output >= 0 ? audio_eq_apply_output(output, &cfg)
+                      : audio_eq_apply_config(&cfg, confirmed);
   if (err == ESP_OK && do_save)
-    err = output >= 0 ? audio_eq_save_output(output, &cfg) : audio_eq_save_config(&cfg);
+    err = output >= 0 ? audio_eq_save_output(output, &cfg)
+                      : audio_eq_save_config(&cfg, confirmed);
+  /* The Streamer's page offers two speakers only without bi-amp, and warns
+   * about a silent board and a lost EQ. */
+  if (eq_outputs_state() != was) spk_link_config_changed();
+  if (err == ESP_ERR_NOT_ALLOWED) {
+    AP_LOGW(TAG, "EQ refused: the use of the outputs is not confirmed");
+    return eq_not_confirmed(req);
+  }
   if (err != ESP_OK) {
     httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
                         esp_err_to_name(err));

@@ -65,7 +65,7 @@ void app_main(void) {
   ESP_ERROR_CHECK(e);
   ESP_ERROR_CHECK(settings_init());
   amp_control_start();
-  ESP_ERROR_CHECK(audio_eq_init());
+  ESP_ERROR_CHECK(audio_eq_init(settings_any_saved()));
   (void)audio_loudness_init();
   ESP_ERROR_CHECK(log_stream_init());
   aac_decoder_report_last_run();

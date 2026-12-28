@@ -14,6 +14,7 @@
 static const char *TAG = "audio_eq";
 static const char *EQ_NS = "audio_eq";
 static const char *EQ_KEY = "config";
+static const char *WIRING_KEY = "outputs";
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -95,6 +96,26 @@ typedef struct {
 
 static audio_eq_runtime_t s_eq;
 static SemaphoreHandle_t s_eq_mutex;
+
+/* What is wired to the outputs (NVS, WIRING_KEY), with all the crossover
+ * needs to play a woofer and a tweeter without the EQ record. */
+#define WIRING_VERSION 1U
+typedef struct {
+  uint8_t version;
+  uint8_t wired; /* audio_eq_wired_t */
+  uint8_t tweeter_output;
+  uint8_t xover_slope_db;
+  uint8_t invert_mask;
+  uint8_t reserved[3];
+  float xover_hz;
+  float left_delay_ms;
+  float right_delay_ms;
+} wiring_t;
+
+/* Under s_eq_mutex, like s_eq. */
+static wiring_t s_wiring;
+static bool s_silent;
+static bool s_eq_lost;
 
 static inline void eq_lock(void) {
   if (s_eq_mutex) xSemaphoreTake(s_eq_mutex, portMAX_DELAY);
@@ -227,13 +248,23 @@ static void old_config_to_rbj(audio_eq_config_t *cfg) {
   old_bands_to_rbj(&cfg->right);
 }
 
-static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
-  if (!out) return ESP_ERR_INVALID_ARG;
+typedef enum {
+  SAVED_NONE = 0, /* never saved */
+  SAVED_OK,
+  SAVED_BAD, /* there, but not readable or not valid */
+} saved_t;
+
+/* The saved configuration, or the defaults: *saved says which. */
+static esp_err_t load_config(audio_eq_config_t *out, saved_t *saved_as) {
+  *saved_as = SAVED_BAD;
   audio_eq_default_config(out);
 
   nvs_handle_t h;
   esp_err_t err = nvs_open(EQ_NS, NVS_READONLY, &h);
-  if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;
+  if (err == ESP_ERR_NVS_NOT_FOUND) {
+    *saved_as = SAVED_NONE;
+    return ESP_OK;
+  }
   if (err != ESP_OK) return err;
 
   union {
@@ -245,7 +276,10 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   err = nvs_get_blob(h, EQ_KEY, &saved, &len);
   nvs_close(h);
 
-  if (err == ESP_ERR_NVS_NOT_FOUND) return ESP_OK;
+  if (err == ESP_ERR_NVS_NOT_FOUND) {
+    *saved_as = SAVED_NONE;
+    return ESP_OK;
+  }
   if (err == ESP_ERR_NVS_INVALID_LENGTH) {
     ESP_LOGW(TAG, "Ignoring unsupported EQ config size=%u", (unsigned)len);
     return ESP_OK;
@@ -254,6 +288,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   if (len == sizeof(saved.current) &&
       audio_eq_validate_config(&saved.current)) {
     *out = saved.current;
+    *saved_as = SAVED_OK;
   } else if (len == sizeof(saved.current) && saved.current.version == 4U) {
     /* Same layout, the bands in the earlier terms: converted in RAM on
      * every load until the next explicit Save writes version 5. */
@@ -264,6 +299,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
       audio_eq_default_config(out);
       ESP_LOGW(TAG, "Ignoring invalid version-4 EQ config");
     } else {
+      *saved_as = SAVED_OK;
       ESP_LOGI(TAG, "Version-4 EQ config loaded: bands in Cookbook terms");
     }
   } else if (len == sizeof(saved.v3) && saved.v3.version == 3U) {
@@ -281,6 +317,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
       audio_eq_default_config(out);
       ESP_LOGW(TAG, "Ignoring invalid version-3 EQ config");
     } else {
+      *saved_as = SAVED_OK;
       ESP_LOGI(TAG, "Version-3 EQ config loaded: outputs mono (full range)");
     }
   } else if (len == sizeof(saved.v2) && saved.v2.version == 2U) {
@@ -297,6 +334,7 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
       audio_eq_default_config(out);
       ESP_LOGW(TAG, "Ignoring invalid version-2 EQ config");
     } else {
+      *saved_as = SAVED_OK;
       ESP_LOGI(TAG, "Shared preamp migrated to both output channels");
     }
   } else {
@@ -305,6 +343,161 @@ static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
   }
 
   return ESP_OK;
+}
+
+static esp_err_t audio_eq_load_config(audio_eq_config_t *out) {
+  saved_t saved;
+  return load_config(out, &saved);
+}
+
+static bool wiring_valid(const wiring_t *w) {
+  if (w->version != WIRING_VERSION || w->wired >= AUDIO_EQ_WIRED_COUNT) return false;
+  if (w->wired != AUDIO_EQ_WIRED_BIAMP) return true;
+  return w->tweeter_output <= 1U &&
+         (w->xover_slope_db == 12U || w->xover_slope_db == 24U || w->xover_slope_db == 48U) &&
+         w->invert_mask <= 3U && eq_is_finite(w->xover_hz) &&
+         w->xover_hz >= AUDIO_EQ_XOVER_MIN_HZ && w->xover_hz <= AUDIO_EQ_XOVER_MAX_HZ &&
+         delay_valid(w->left_delay_ms) && delay_valid(w->right_delay_ms);
+}
+
+static saved_t load_wiring(wiring_t *w) {
+  nvs_handle_t h;
+  size_t len = sizeof(*w);
+  memset(w, 0, sizeof(*w));
+  esp_err_t err = nvs_open(EQ_NS, NVS_READONLY, &h);
+  if (err == ESP_OK) {
+    err = nvs_get_blob(h, WIRING_KEY, w, &len);
+    nvs_close(h);
+  }
+  if (err == ESP_ERR_NVS_NOT_FOUND) return SAVED_NONE;
+  if (err == ESP_OK && len == sizeof(*w) && wiring_valid(w)) return SAVED_OK;
+  ESP_LOGW(TAG, "What is wired to the outputs could not be read: %s", esp_err_to_name(err));
+  memset(w, 0, sizeof(*w));
+  return SAVED_BAD;
+}
+
+static wiring_t wiring_of(const audio_eq_config_t *c) {
+  wiring_t w = {.version = WIRING_VERSION, .wired = AUDIO_EQ_WIRED_FULL};
+  if (c->output_mode == AUDIO_EQ_OUTPUT_BIAMP) {
+    w.wired = AUDIO_EQ_WIRED_BIAMP;
+    w.tweeter_output = c->tweeter_output;
+    w.xover_slope_db = c->xover_slope_db;
+    w.invert_mask = c->invert_mask;
+    w.xover_hz = c->xover_hz;
+    w.left_delay_ms = c->left_delay_ms;
+    w.right_delay_ms = c->right_delay_ms;
+  }
+  return w;
+}
+
+/* The caller holds s_save_mutex, or nothing else runs yet. */
+static esp_err_t write_wiring(const wiring_t *w) {
+  eq_lock();
+  const bool same = memcmp(&s_wiring, w, sizeof(*w)) == 0;
+  eq_unlock();
+  if (same) return ESP_OK;
+  nvs_handle_t h;
+  esp_err_t err = nvs_open(EQ_NS, NVS_READWRITE, &h);
+  if (err != ESP_OK) return err;
+  err = nvs_set_blob(h, WIRING_KEY, w, sizeof(*w));
+  if (err == ESP_OK) err = nvs_commit(h);
+  nvs_close(h);
+  if (err != ESP_OK) return err;
+  eq_lock();
+  s_wiring = *w;
+  eq_unlock();
+  return ESP_OK;
+}
+
+/* At the start, before any sound: what may play. The EQ (or its defaults) is
+ * in s_eq.plan.config. A tweeter is taken for granted wherever something says
+ * there is one, and where nothing can be trusted both outputs stay silent. */
+static void start_outputs(saved_t eq, bool board_in_use) {
+  audio_eq_config_t *c = &s_eq.plan.config;
+  const bool biamp = eq == SAVED_OK && c->output_mode == AUDIO_EQ_OUTPUT_BIAMP;
+  wiring_t w;
+  const saved_t known = load_wiring(&w);
+  if (known == SAVED_OK) s_wiring = w;
+  const bool wired_biamp = known == SAVED_OK && w.wired == AUDIO_EQ_WIRED_BIAMP;
+  bool keep = false;
+
+  if (biamp && wired_biamp && w.tweeter_output != c->tweeter_output) {
+    s_silent = true; /* a save was cut off half way: which one is right? */
+    memset(&s_wiring, 0, sizeof(s_wiring));
+  } else if (biamp) {
+    w = wiring_of(c);
+    keep = true;
+  } else if (wired_biamp) {
+    audio_eq_default_config(c);
+    c->output_mode = AUDIO_EQ_OUTPUT_BIAMP;
+    c->tweeter_output = w.tweeter_output;
+    c->xover_slope_db = w.xover_slope_db;
+    c->invert_mask = w.invert_mask;
+    c->xover_hz = w.xover_hz;
+    c->left_delay_ms = w.left_delay_ms;
+    c->right_delay_ms = w.right_delay_ms;
+    s_eq_lost = true;
+  } else if (known == SAVED_OK && w.wired == AUDIO_EQ_WIRED_FULL) {
+    s_eq_lost = eq == SAVED_BAD;
+  } else if (known == SAVED_NONE &&
+             (eq == SAVED_OK || (eq == SAVED_NONE && board_in_use))) {
+    w = wiring_of(c); /* a speaker from before this record: as until now */
+    keep = true;
+  } else {
+    s_silent = true;
+    if (known == SAVED_NONE) {
+      /* Written now: once Wi-Fi is saved the board no longer looks new. */
+      w = (wiring_t){.version = WIRING_VERSION, .wired = AUDIO_EQ_WIRED_UNKNOWN};
+      keep = true;
+    }
+  }
+
+  if (keep) {
+    const esp_err_t err = write_wiring(&w);
+    if (err != ESP_OK)
+      ESP_LOGW(TAG, "What is wired to the outputs is not saved: %s", esp_err_to_name(err));
+  }
+  if (s_silent)
+    ESP_LOGW(TAG, "Both outputs are silent: choose what is connected on the EQ page");
+  else if (s_eq_lost)
+    ESP_LOGW(TAG, "The saved EQ could not be used: %s",
+             wired_biamp ? "playing with the saved crossover only" : "playing without EQ");
+}
+
+/* Caller holds the lock. The configuration drives the outputs as the user
+ * said they are wired; for an apply also as it plays now (it was confirmed
+ * when it was first applied). */
+static bool outputs_known(const audio_eq_config_t *config, bool save) {
+  if (s_silent) return false;
+  if (s_wiring.wired == AUDIO_EQ_WIRED_FULL) return true;
+  const bool biamp = config->output_mode == AUDIO_EQ_OUTPUT_BIAMP;
+  if (s_wiring.wired == AUDIO_EQ_WIRED_BIAMP && biamp &&
+      config->tweeter_output == s_wiring.tweeter_output)
+    return true;
+  if (save) return false;
+  const audio_eq_config_t *now = s_eq.next_pending ? &s_eq.next.config : &s_eq.plan.config;
+  return config->output_mode == now->output_mode &&
+         (!biamp || config->tweeter_output == now->tweeter_output);
+}
+
+void audio_eq_get_outputs(audio_eq_outputs_t *out) {
+  if (!out) return;
+  eq_lock();
+  out->wired = (audio_eq_wired_t)s_wiring.wired;
+  out->tweeter_output =
+      s_wiring.wired == AUDIO_EQ_WIRED_BIAMP ? (int)s_wiring.tweeter_output : -1;
+  out->biamp = (s_eq.next_pending ? s_eq.next.config : s_eq.plan.config).output_mode ==
+               AUDIO_EQ_OUTPUT_BIAMP;
+  out->silent = s_silent;
+  out->eq_lost = s_eq_lost;
+  eq_unlock();
+}
+
+bool audio_eq_silent(void) {
+  eq_lock();
+  const bool silent = s_silent;
+  eq_unlock();
+  return silent;
 }
 
 /* Output each output's saved chain must still come from (audio_eq_move_outputs),
@@ -344,19 +537,29 @@ static esp_err_t write_config(const audio_eq_config_t *config) {
   return err;
 }
 
-esp_err_t audio_eq_save_config(const audio_eq_config_t *config) {
+esp_err_t audio_eq_save_config(const audio_eq_config_t *config, bool confirmed) {
   if (!audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
   xSemaphoreTake(s_save_mutex, portMAX_DELAY);
-  const esp_err_t err = write_config(config);
+  eq_lock();
+  const bool allowed = confirmed || outputs_known(config, true);
+  eq_unlock();
+  /* The EQ first: power lost between the two leaves a pair of records that
+   * start_outputs() plays as bi-amp or keeps silent, never as full range. */
+  esp_err_t err = allowed ? write_config(config) : ESP_ERR_NOT_ALLOWED;
   if (err == ESP_OK) {
     eq_lock();
     s_moved_from[0] = 0U;
     s_moved_from[1] = 1U;
+    s_eq_lost = false;
     eq_unlock();
+    const wiring_t w = wiring_of(config);
+    err = write_wiring(&w);
   }
   xSemaphoreGive(s_save_mutex);
   return err;
 }
+
+static esp_err_t apply_config(const audio_eq_config_t *config, bool confirmed);
 
 esp_err_t audio_eq_move_outputs(int left_from, int right_from) {
   if (left_from < 0 || left_from > 1 || right_from < 0 || right_from > 1)
@@ -367,7 +570,7 @@ esp_err_t audio_eq_move_outputs(int left_from, int right_from) {
   esp_err_t err = audio_eq_get_active_config(c);
   if (err == ESP_OK) {
     move_outputs(c, left_from, right_from);
-    err = audio_eq_apply_config(c);
+    err = apply_config(c, false);
   }
   free(c);
   if (err != ESP_OK) return err;
@@ -419,12 +622,13 @@ static void take_output(audio_eq_config_t *to, int output, const audio_eq_config
 
 esp_err_t audio_eq_apply_output(int output, const audio_eq_config_t *config) {
   if (output < 0 || output > 1 || !audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  if (audio_eq_silent()) return ESP_ERR_NOT_ALLOWED;
   audio_eq_config_t *c = malloc(sizeof(*c));
   if (!c) return ESP_ERR_NO_MEM;
   esp_err_t err = audio_eq_get_active_config(c);
   if (err == ESP_OK) {
     take_output(c, output, config);
-    err = audio_eq_apply_config(c);
+    err = apply_config(c, false);
   }
   free(c);
   return err;
@@ -432,6 +636,7 @@ esp_err_t audio_eq_apply_output(int output, const audio_eq_config_t *config) {
 
 esp_err_t audio_eq_save_output(int output, const audio_eq_config_t *config) {
   if (output < 0 || output > 1 || !audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  if (audio_eq_silent()) return ESP_ERR_NOT_ALLOWED;
   audio_eq_config_t *c = malloc(sizeof(*c));
   if (!c) return ESP_ERR_NO_MEM;
   xSemaphoreTake(s_save_mutex, portMAX_DELAY);
@@ -441,6 +646,11 @@ esp_err_t audio_eq_save_output(int output, const audio_eq_config_t *config) {
   if (err == ESP_OK) {
     take_output(c, output, config);
     err = write_config(c);
+  }
+  if (err == ESP_OK) {
+    eq_lock();
+    s_eq_lost = false;
+    eq_unlock();
   }
   xSemaphoreGive(s_save_mutex);
   free(c);
@@ -778,7 +988,16 @@ int audio_eq_tweeter_output(void) {
   return out;
 }
 
-esp_err_t audio_eq_apply_config(const audio_eq_config_t *config) {
+esp_err_t audio_eq_apply_config(const audio_eq_config_t *config, bool confirmed) {
+  if (!audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
+  eq_lock();
+  const bool allowed = confirmed || outputs_known(config, false);
+  eq_unlock();
+  return allowed ? apply_config(config, confirmed) : ESP_ERR_NOT_ALLOWED;
+}
+
+/* confirmed: a silent board plays from now on. */
+static esp_err_t apply_config(const audio_eq_config_t *config, bool confirmed) {
   if (!audio_eq_validate_config(config)) return ESP_ERR_INVALID_ARG;
 
   int sample_rate = 0;
@@ -800,6 +1019,9 @@ esp_err_t audio_eq_apply_config(const audio_eq_config_t *config) {
 
   const char *how = "";
   eq_lock();
+  const bool opens = s_silent && confirmed;
+  if (opens) s_silent = false;
+  if (opens && s_eq.ov_pending) install_overlay_unlocked();
   if (!built || s_eq.plan.sample_rate != sample_rate) {
     /* A stream-rate transition raced the HTTP request, or no stream has run
      * yet. Rebuild from the new config on the next decoded PCM block. */
@@ -810,6 +1032,13 @@ esp_err_t audio_eq_apply_config(const audio_eq_config_t *config) {
     s_eq.switch_gain = 1.0f;
     reset_state_unlocked();
     how = " (coefficients deferred until audio)";
+  } else if (opens) {
+    /* Out of the silence: nothing of the layout before is ever heard. */
+    s_eq.next = *built;
+    install_next_unlocked();
+    s_eq.switch_phase = SWITCH_FADE_IN;
+    s_eq.switch_gain = 0.0f;
+    how = " (the outputs play now)";
   } else if (s_eq.next_pending ||
              (s_eq.ready && layout_differs(&s_eq.plan.config, config))) {
     /* New output layout under running audio: it waits until the old one
@@ -875,7 +1104,7 @@ esp_err_t audio_eq_apply_config(const audio_eq_config_t *config) {
   return ESP_OK;
 }
 
-esp_err_t audio_eq_init(void) {
+esp_err_t audio_eq_init(bool board_in_use) {
   if (!s_eq_mutex) {
     s_eq_mutex = xSemaphoreCreateMutex();
     if (!s_eq_mutex) return ESP_ERR_NO_MEM;
@@ -886,13 +1115,17 @@ esp_err_t audio_eq_init(void) {
   }
   memset(&s_eq, 0, sizeof(s_eq));
   s_eq.switch_gain = 1.0f;
-  esp_err_t err = audio_eq_load_config(&s_eq.plan.config);
+  memset(&s_wiring, 0, sizeof(s_wiring));
+  s_silent = false;
+  s_eq_lost = false;
+  saved_t saved;
+  esp_err_t err = load_config(&s_eq.plan.config, &saved);
   if (err != ESP_OK) {
     audio_eq_default_config(&s_eq.plan.config);
     ESP_LOGW(TAG, "EQ config load failed: %s; using defaults",
              esp_err_to_name(err));
-    return ESP_OK;
   }
+  start_outputs(saved, board_in_use);
   const audio_eq_config_t *c = &s_eq.plan.config;
   ESP_LOGI(TAG,
            "Config loaded: enabled=%u mode=%s left=%u right=%u preamp L=%.2fdB R=%.2fdB",
@@ -1086,7 +1319,13 @@ void audio_eq_process(float *pcm, size_t frames, int channels,
   if (!pcm || frames == 0 || channels != 2) return;
 
   eq_lock();
-  if (!prepare_for_rate_unlocked(sample_rate)) {
+  const bool prepared = prepare_for_rate_unlocked(sample_rate);
+  if (s_silent) {
+    memset(pcm, 0, frames * 2U * sizeof(*pcm));
+    eq_unlock();
+    return;
+  }
+  if (!prepared) {
     guard_tweeter(pcm, frames);
     eq_unlock();
     return;
@@ -1138,7 +1377,10 @@ void audio_eq_process_raw(float *pcm, size_t frames, int channels,
                           int sample_rate) {
   if (!pcm || frames == 0 || channels != 2) return;
   eq_lock();
-  if (!prepare_for_rate_unlocked(sample_rate)) {
+  const bool prepared = prepare_for_rate_unlocked(sample_rate);
+  if (s_silent) {
+    memset(pcm, 0, frames * 2U * sizeof(*pcm));
+  } else if (!prepared) {
     guard_tweeter(pcm, frames);
   } else {
     if (s_eq.plan.config.output_mode == AUDIO_EQ_OUTPUT_BIAMP)

@@ -35,11 +35,17 @@ every card and button on the pages does: [Settings](web-pages.md).
    `http://<streamer-ip>/` (the speakers page), pick a role, level and delay
    for each speaker, **Save**.
    Start with separate **Front Left** and **Front Right** boards.
-5. **Test stereo first.** Select the Streamer in AirPlay on an iPhone,
+5. **Say what is connected.** A new speaker board is silent until you do.
+   Follow **Open its EQ page** on its tile, choose **Speakers with their own
+   crossover** or **A woofer and a tweeter** with the tweeter's output, then
+   **Save and play**. For a woofer and a tweeter set the
+   [crossover](hardware.md#option-b--dac--any-amplifier) before you turn the
+   volume up.
+6. **Test stereo first.** Select the Streamer in AirPlay on an iPhone,
    iPad or Mac and play a stereo song at low volume. Look for **Stereo**
    in Now playing and **FL** and **FR** on the room map. The centre,
    surrounds and Top speakers should be silent.
-6. **Test surround from Apple TV.** Assign the rest of the speakers,
+7. **Test surround from Apple TV.** Assign the rest of the speakers,
    including Centre for dialogue. In Control Center select the **AirPlay /
    audio output** icon and tick **only the Streamer**. Play a film with
    surround audio. Now playing shows what arrived, such as **AAC · 48 kHz ·
@@ -91,7 +97,8 @@ Each output has its own **Level**, **Delay** and EQ. **Swap outputs**
 exchanges the channels along with their settings. Click **Save**.
 Calibration, Room EQ and REW treat the outputs as separate speakers.
 
-If the board uses **Bi-amp**, first switch to **Mono** on its EQ page.
+If the board uses **Bi-amp**, first connect speakers with their own
+crossover, then switch to **Mono** on its EQ page.
 For USB and NAS multichannel files the player sends only the channel for
 the left output. See [parts and wiring](hardware.md#two-speakers-on-one-board).
 

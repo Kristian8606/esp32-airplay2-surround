@@ -210,7 +210,7 @@ Full gain also draws the most current, above all at high levels. If
 
 | | Outputs | For |
 |---|---|---|
-| **BTL** | two channels, A and B | woofer and tweeter in **Bi-amp** mode, a full-range speaker or a [supported pair](setup.md#two-speakers-on-one-board) |
+| **BTL** | two channels: **A is the left output, B the right** | woofer and tweeter in **Bi-amp** mode, a full-range speaker or a [supported pair](setup.md#two-speakers-on-one-board) |
 | **PBTL** | both outputs in parallel, one channel, about twice the current | a subwoofer |
 
 PBTL is made on the board (bridges or wiring), not in software alone. Set

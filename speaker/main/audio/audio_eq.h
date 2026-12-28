@@ -94,10 +94,40 @@ typedef struct {
   float right_delay_ms;
 } audio_eq_config_t;
 
-/* Load the saved configuration and initialise the runtime DSP state. */
-esp_err_t audio_eq_init(void);
+/* What is wired to the two amplifier outputs, as the user said it. Saved apart
+ * from the EQ, so an EQ that is lost or cannot be read never sends the full
+ * range to a tweeter. */
+typedef enum {
+  AUDIO_EQ_WIRED_UNKNOWN = 0, /* a new board: nobody said yet */
+  AUDIO_EQ_WIRED_FULL,  /* speakers with a crossover of their own */
+  AUDIO_EQ_WIRED_BIAMP, /* a woofer and a tweeter, one on each output */
+  AUDIO_EQ_WIRED_COUNT
+} audio_eq_wired_t;
 
-esp_err_t audio_eq_save_config(const audio_eq_config_t *config);
+typedef struct {
+  audio_eq_wired_t wired; /* saved */
+  int tweeter_output;     /* saved: 0 = left, 1 = right, -1 without bi-amp */
+  bool biamp;   /* as set now, also while the change waits for the next audio */
+  bool silent;  /* both outputs are kept silent until the user chooses */
+  bool eq_lost; /* the saved EQ could not be used at the start */
+} audio_eq_outputs_t;
+
+/* Load the saved configuration and initialise the runtime DSP state.
+ * board_in_use: the board has other saved settings, so one without a record
+ * of its outputs is an older firmware's speaker (it plays as before), not a
+ * new board (silent). */
+esp_err_t audio_eq_init(bool board_in_use);
+void audio_eq_get_outputs(audio_eq_outputs_t *out);
+/* Both outputs must stay silent: also audio written to I2S past
+ * audio_eq_process(). */
+bool audio_eq_silent(void);
+
+/* save, apply: confirmed = the user has just said what is wired to the
+ * outputs. Without it a configuration is refused (ESP_ERR_NOT_ALLOWED) when
+ * it would leave the saved bi-amp or move its tweeter to the other output,
+ * and on a silent board. A save keeps the new wiring; an apply alone does
+ * not: a restart brings the saved one back. */
+esp_err_t audio_eq_save_config(const audio_eq_config_t *config, bool confirmed);
 /* Two speakers on one board: the filters and the level go with the speaker
  * that moves to another output. The left output takes those of output
  * left_from, the right one those of right_from (0 = left, 1 = right). Playing
@@ -111,7 +141,7 @@ esp_err_t audio_eq_save_moved(void);
  * output's stay as they are in each. */
 esp_err_t audio_eq_apply_output(int output, const audio_eq_config_t *config);
 esp_err_t audio_eq_save_output(int output, const audio_eq_config_t *config);
-esp_err_t audio_eq_apply_config(const audio_eq_config_t *config);
+esp_err_t audio_eq_apply_config(const audio_eq_config_t *config, bool confirmed);
 esp_err_t audio_eq_get_active_config(audio_eq_config_t *out);
 void audio_eq_default_config(audio_eq_config_t *out);
 bool audio_eq_validate_config(const audio_eq_config_t *config);

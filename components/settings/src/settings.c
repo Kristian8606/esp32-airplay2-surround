@@ -226,6 +226,17 @@ esp_err_t settings_set_wifi_credentials(const char *ssid,
   return err;
 }
 
+bool settings_any_saved(void) {
+  nvs_handle_t handle = 0;
+  if (open_read(&handle) != ESP_OK) {
+    return false;
+  }
+  size_t used = 0;
+  const bool any = nvs_get_used_entry_count(handle, &used) == ESP_OK && used > 0;
+  nvs_close(handle);
+  return any;
+}
+
 size_t settings_get_wifi_network_count(void) {
   lock();
   load_networks_read_only(&s_list);

@@ -284,12 +284,9 @@ static void apply_stereo_route(void) {
 /* The outputs drive a woofer and a tweeter: as set, also while the change
  * still waits for the next audio. */
 static bool biamp_set(void) {
-  audio_eq_config_t *c = malloc(sizeof(*c)); /* ~600 bytes: not on the stack */
-  if (!c) return audio_eq_tweeter_output() >= 0;
-  const bool on = audio_eq_get_active_config(c) == ESP_OK &&
-                  c->output_mode == AUDIO_EQ_OUTPUT_BIAMP;
-  free(c);
-  return on;
+  audio_eq_outputs_t o;
+  audio_eq_get_outputs(&o);
+  return o.biamp;
 }
 
 static bool two_speakers(void) { return aac_decoder_get_second() != AAC_SPEAKER_NONE; }
@@ -368,11 +365,15 @@ static void send_config(int fd) {
   };
   (void)send_msg(fd, SURROUND_MSG_CONFIG, &c, sizeof(c));
 #if defined(CONFIG_AIRPLAY_MULTICHANNEL) && CONFIG_AIRPLAY_MULTICHANNEL
+  audio_eq_outputs_t eq;
+  audio_eq_get_outputs(&eq);
   const surround_outputs_t o = {
       .second = (int8_t)aac_decoder_get_second(),
       .trim_db10 = (int16_t)s_second_trim_db10,
       .delay_us = s_second_delay_us,
-      .flags = SURROUND_OUTPUTS_EACH | (biamp_set() ? SURROUND_OUTPUTS_BIAMP : 0U),
+      .flags = SURROUND_OUTPUTS_EACH | (eq.biamp ? SURROUND_OUTPUTS_BIAMP : 0U) |
+               (eq.silent ? SURROUND_OUTPUTS_SILENT : 0U) |
+               (eq.eq_lost ? SURROUND_OUTPUTS_EQ_LOST : 0U),
   };
   (void)send_msg(fd, SURROUND_MSG_OUTPUTS, &o, sizeof(o));
 #endif

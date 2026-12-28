@@ -115,6 +115,9 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
     if (sp->outputs_valid) {
       cJSON_AddBoolToObject(o, "pairs", true);
       cJSON_AddBoolToObject(o, "biamp", (sp->outputs.flags & SURROUND_OUTPUTS_BIAMP) != 0U);
+      if (sp->outputs.flags & SURROUND_OUTPUTS_SILENT)
+        cJSON_AddBoolToObject(o, "outputs_silent", true);
+      if (sp->outputs.flags & SURROUND_OUTPUTS_EQ_LOST) cJSON_AddBoolToObject(o, "eq_lost", true);
     }
     if (pair) {
       cJSON_AddNumberToObject(o, "second", sp->outputs.second);

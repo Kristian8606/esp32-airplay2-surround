@@ -316,6 +316,11 @@ typedef struct __attribute__((packed)) {
  * SURROUND_CAL_LEFT / _RIGHT, SURROUND_MEASURE_WAY_LEFT / _RIGHT, and its EQ
  * by role (GET and POST /api/eq?role=). */
 #define SURROUND_OUTPUTS_EACH  0x02U
+/* A new board: both outputs are silent until the user chooses, on the
+ * speaker's EQ page, what is wired to them. */
+#define SURROUND_OUTPUTS_SILENT  0x04U
+/* The saved EQ could not be used: no filters (bi-amp: the crossover only). */
+#define SURROUND_OUTPUTS_EQ_LOST 0x08U
 
 /* Both surrounds, or a surround and the top of its side, in either order. */
 static inline bool surround_pair_valid(int a, int b) {

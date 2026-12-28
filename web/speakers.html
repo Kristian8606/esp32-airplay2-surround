@@ -595,7 +595,13 @@ function update(c,s,dup,common){
  drawPair(c);
  /* The subwoofer's Bass window, once it is saved in that role. */
  c.bassB.style.display=s.channel===3&&c.lpOk?'':'none';
- const notes=[];
+ const notes=[],onEq=" <a href='http://"+esc(s.ip)+"/eq' target='_blank'>Open its EQ page</a>";
+ /* What its outputs drive is not chosen yet, or its EQ was lost. */
+ let ol=c.el.querySelector('.out-line');
+ if(!ol){ol=document.createElement('div');ol.className='amp-line out-line';al.after(ol);}
+ ol.style.display=s.outputs_silent||s.eq_lost?'':'none';
+ ol.className='amp-line out-line'+(s.outputs_silent?'':' warn');
+ ol.innerHTML=(s.outputs_silent?'New board: silent until you choose what is connected.':'The saved EQ was lost: playing '+(s.biamp?'with the saved crossover only.':'without EQ.'))+onEq;
  if(have&&!s.multichannel)notes.push('This speaker was built without multichannel support: it ignores the role and plays the stereo mix.');
  if(dup)notes.push('Another speaker has the same role.');
  if(fwState==='failed')notes.push('Installing the firmware from the Streamer failed three times: update this speaker on its own page.');

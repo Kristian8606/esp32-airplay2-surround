@@ -34,6 +34,8 @@ esp_err_t settings_init(void);
 /* Wi-Fi networks, at most SETTINGS_MAX_WIFI_NETWORKS. */
 esp_err_t settings_set_wifi_credentials(const char *ssid, const char *password);
 bool settings_has_wifi_credentials(void);
+/* Any setting at all is saved: false on a new or erased board. */
+bool settings_any_saved(void);
 size_t settings_get_wifi_network_count(void);
 esp_err_t settings_get_wifi_network(size_t index,
                                     settings_wifi_network_t *network);

@@ -67,6 +67,8 @@
 | Which build does a speaker run? | Its tile shows `fw v4.5.5 7c5d1e74`: the version plus a code that changes with every build. A speaker on a different build than the others is marked; the Streamer's own is under the page title. |
 | A speaker connects and drops again | `protocol version …, Streamer speaks …` in the Streamer log: update both to the same firmware. |
 | A speaker is silent after joining | Wait for the next skip or seek (`speaker … joins at this FLUSH`). Then its role on `/speakers`, the **Mute** buttons on its EQ page, the PCM5102A **XSMT** jumper, the BCLK / LRCK / DATA wiring. |
+| A new speaker is silent, its tile says *New board* | Choose [what is connected](setup.md#first-start) on its EQ page. The same after its memory was erased. |
+| A tile says *The saved EQ was lost* | The speaker plays without filters, a bi-amp one with its saved crossover. Run [Room EQ](calibration.md#room-eq) again or set the EQ on its page, then **Apply & Save**. |
 | `no common TSF, no sender time` on a speaker | It is on another access point (or mesh node) than the Streamer. |
 | `TIMING WATCHDOG ... reason=no-sender-time` | Check Streamer `apple_clock` readiness, Announce and Delay_Req/answered counters. Audio can already be buffered while the clock is acquiring. |
 | No sound at all after a Streamer update or restart | The Apple TV dropped the session: select the Streamer again as the audio output. |
