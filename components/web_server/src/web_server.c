@@ -464,6 +464,11 @@ esp_err_t web_server_start(uint16_t port) {
   config.max_uri_handlers = 40;
 #endif
   config.lru_purge_enable = true;
+  /* Cookies another device left in the browser for this address can pass the
+   * default 1024 bytes: every page then answered only 431, "Header fields are
+   * too long". Set here, so an old sdkconfig gets it too. Memory is taken as
+   * the headers come, one request at a time; above 1 KB it is PSRAM. */
+  config.max_req_hdr_len = 4096;
 
   httpd_handle_t server = NULL;
   esp_err_t err = httpd_start(&server, &config);

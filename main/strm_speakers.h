@@ -96,14 +96,29 @@ esp_err_t strm_speakers_set_speaker(const uint8_t id[6], int8_t role,
 /* The speaker installing the Streamer's firmware right now, if any (it may be
  * one that strm_speakers_list() does not show: an older protocol). */
 typedef struct {
-  bool active;
+  uint8_t mac[6];
   char name[24];
   char ip[16];
+  char firmware[24];
+  int8_t channel;
+  const char *state; /* as fw_update in strm_speaker_info_t; NULL: no image */
+} strm_fw_other_t;
+typedef struct {
+  bool active;
+  strm_fw_other_t speaker;
   uint32_t seconds; /* since FW_UPDATE */
+  /* "starting", "sending", "restarting" (it has the whole image) or
+   * "stopped" (the transfer broke off), and how much of it went out. */
+  const char *phase;
+  uint8_t percent;
   /* Speakers that did not install the stored image in all their tries; also
    * those strm_speakers_list() does not show. */
   uint8_t failed_count;
   char failed[SURROUND_MAX_SPEAKERS][24];
+  /* Speakers strm_speakers_list() does not show, without the one above: of an
+   * older protocol (they try to connect every few seconds), or failed. */
+  uint8_t other_count;
+  strm_fw_other_t others[SURROUND_MAX_SPEAKERS];
 } strm_fw_busy_t;
 void strm_speakers_fw_busy(strm_fw_busy_t *out);
 

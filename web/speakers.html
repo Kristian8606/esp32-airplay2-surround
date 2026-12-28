@@ -274,9 +274,14 @@ select:disabled,input:disabled{opacity:.45}
 .fwc-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .fwc-t{font-size:14px;font-weight:600}
 .fwc .v{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fwc-list{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-top:10px;font-size:12px}
-.fwc-list .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fwc-list .odd{color:#f7c46c}
+.fwc-list{margin-top:10px;font-size:13px}
+.fwr{padding:8px 0;border-top:1px solid var(--line)}
+.fwr>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.fwr .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fwr .s{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.fwr.up .n{font-weight:600}.fwr.up .s{color:var(--text)}
+.fwr.wait .s{color:#f7c46c}.fwr.bad .s{color:#ff8a80}
+.fwr .cal-bar{margin:8px 0 2px}
 .fwc-fn{font-size:11px;color:var(--muted);margin-top:8px;min-height:0}
 .fwc-fn:empty{display:none}
 .fwc-fn.err{color:#ff8a80}
@@ -328,13 +333,14 @@ select:disabled,input:disabled{opacity:.45}
   <div class='fwc-sec'>
    <div class='fwc-hd'><div><div class='fwc-t'>Speakers</div><div class='v' id='fw-sp-h'>&hellip;</div></div>
     <div class='cal-btns'><input type='file' id='fw-sp-file' accept='.bin' hidden><button class='btn sec' id='fw-sp-pick'>Choose .bin</button><button class='btn' id='fw-sp-up' disabled>Update speakers</button></div></div>
-   <div class='fwc-list' id='fw-list'><span class='n'>No speaker connected</span><span></span></div>
+   <div class='fwc-list' id='fw-list'></div>
    <div class='fwc-fn' id='fw-sp-fn'></div>
    <p class='fwc-note'>The Streamer keeps this firmware, and every speaker with another build installs it by itself, one at a time; a playing speaker stops for its update and plays again from the next track, skip or seek. A single speaker can also be updated on its own page (Page on its tile).</p>
   </div>
  </div>
- <div class='cal-bar'><div id='fw-bar'></div></div>
+ <div class='cal-bar' id='fw-barbox' style='display:none'><div id='fw-bar'></div></div>
  <div class='cal-msg' id='fw-msg'></div>
+ <div class='cal-btns' id='fw-again' style='display:none;margin-top:12px'><button class='btn' id='fw-again-b'>Try again</button></div>
  </div></div></div>
 </div>
 <div class='grid' id='list'><div class='panel empty'>Loading...</div></div>
@@ -739,7 +745,6 @@ let fwUploading=false,fwWasBusy=false,fwGwRestart=false;
  * speaker runs that one, and the file chosen in each row: {f,kind,build}. */
 let fwStrm=null,fwStored=null,fwAgain=false,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
 function mb(b){return (b/1048576).toFixed(2)+' MB';}
-function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
  * project_name at +48, app_elf_sha256 at +144. The build is the id a
  * firmware reports (firmware_id.c, cut like strm_fw.c); the project name
@@ -769,42 +774,76 @@ function fwButton(){
  ['streamer','speaker'].forEach(row=>{
   const id=FWR[row].id,c=fwCheck(row),x=fwSel[row],fn=document.getElementById('fw-'+id+'-fn');
   document.getElementById('fw-'+id+'-up').disabled=fwUploading||fwGwRestart||!(c&&c.ok);
+  document.getElementById('fw-again-b').disabled=fwUploading||fwGwRestart;
   fn.textContent=x?x.f.name+' · '+c.t:'';fn.className='fwc-fn'+(c&&!c.ok&&!c.same?' err':'');
  });
 }
-/* The speakers as /api/speakers lists them, with the build each runs. */
-function fwSpeakersSet(list){
- fwSpeakers=list;fwAllCurrent=list.length>0&&list.every(s=>s.fw_update==='current');
- document.getElementById('fw-list').innerHTML=list.length?list.map(s=>{const st=s.fw_update,bad=st?st!=='current':false,c=bad?" class='n odd'":" class='n'";
-  return '<span'+c+'>'+fwEsc(s.name||s.ip||'?')+'</span><span class=\'v'+(bad?' odd':'')+'\' style=\'margin:0\'>'+fwEsc((s.firmware||'?')+(FWS[st]||(st==='current'?' ✓':'')))+'</span>';}).join('')
-  :"<span class='n'>No speaker connected</span><span></span>";
- fwButton();
+/* One row per speaker: those /api/speakers lists, and those only the update
+ * knows (/api/speakers/firmware): the one it installs on now, others of an
+ * older protocol, which cannot join before it, and failed ones. */
+let fwInfo={};
+function fwRows(){
+ const rows=new Map(),key=s=>s.mac||s.name;
+ fwSpeakers.forEach(s=>rows.set(key(s),{...s}));
+ (fwInfo.others||[]).forEach(s=>{if(!rows.has(key(s)))rows.set(key(s),{...s});});
+ const u=fwInfo.updating;if(u){const r=rows.get(key(u))||{...u};r.up=u;rows.set(key(u),r);}
+ const h=fwInfo.halted_by;if(h&&![...rows.values()].some(r=>r.name===h&&r.fw_update!=='current'))rows.set('halted',{name:h,gone:true});
+ const ch=r=>r.channel===undefined||r.channel<0?99:r.channel;
+ return [...rows.values()].sort((a,b)=>ch(a)-ch(b)||String(a.name).localeCompare(String(b.name)));
 }
+const FWP={starting:'Starting…',restarting:'Restarting…',stopped:'Download stopped'};
+function fwRowText(r){
+ if(r.up)return ['up',r.up.phase==='sending'?'Installing '+r.up.percent+'%':FWP[r.up.phase]||'Installing…'];
+ if(r.gone)return ['bad','Did not come back'];
+ const st=r.fw_update,fw=r.firmware||'?';
+ return st==='current'?['','✓ '+fw]:st==='pending'?['wait','Waiting']:st==='failed'?['bad','Not updated']:st==='halted'?['wait','Not updated yet']:st==='manual'?['bad','Update on its own page']:['',fw];
+}
+function fwDraw(){
+ const rows=fwRows(),box=document.getElementById('fw-list');
+ fwAllCurrent=rows.length>0&&rows.every(r=>r.fw_update==='current'&&!r.up);
+ if(!rows.length){box.innerHTML="<div class='fwr'><div><span class='n'>No speaker connected</span></div></div>";fwButton();return rows;}
+ /* The bar of the running install stays in place, so that it glides. */
+ while(box.children.length>rows.length||(box.firstChild&&!box.firstChild.dataset.k))box.lastChild.remove();
+ rows.forEach((r,i)=>{
+  let e=box.children[i];const k=r.mac||r.name||'?';
+  if(!e||e.dataset.k!==k){const n=document.createElement('div');n.dataset.k=k;n.innerHTML="<div><span class='n'></span><span class='s'></span></div><div class='cal-bar'><div></div></div>";if(e)e.replaceWith(n);else box.appendChild(n);e=n;}
+  const [c,t]=fwRowText(r),pc=!r.up?0:r.up.phase==='starting'?0:r.up.phase==='restarting'?100:r.up.percent||0;
+  e.className='fwr'+(c?' '+c:'');e.querySelector('.n').textContent=r.name||r.ip||'?';e.querySelector('.s').textContent=t;e.title=r.firmware?'Runs '+r.firmware:'';
+  e.children[1].style.display=r.up?'':'none';e.children[1].firstChild.style.width=pc+'%';});
+ fwButton();return rows;
+}
+function fwSpeakersSet(list){fwSpeakers=list;fwDraw();}
 function fwGwSet(b){fwStrm=b||null;document.getElementById('fw-strm').textContent=fwStrm||'?';document.getElementById('strm-fw').textContent='Streamer fw '+(fwStrm||'?');fwButton();}
 async function fwLoad(){
  if(fwUploading||fwGwRestart)return;
  let d;try{const r=await fetch('/api/speakers/firmware',{cache:'no-store'});d=await r.json();}catch(e){return;}
+ if(fwUploading||fwGwRestart)return;
  const msg=document.getElementById('fw-msg');msg.className='cal-msg';
  document.getElementById('fw-sp-h').textContent=d.stored?'the Streamer holds '+d.build+' ('+mb(d.size)+')':'the Streamer holds no speaker firmware yet ('+mb(d.capacity)+' fit)';
- fwStored=d.stored?d.build:null;
- const failed=d.failed||[];fwAgain=!!d.halted_by||failed.length>0;fwButton();
+ if((fwInfo.updating||{}).mac!==(d.updating||{}).mac)load(); /* one is done: its new build */
+ fwInfo=d;fwStored=d.stored?d.build:null;
+ const failed=d.failed||[];fwAgain=!!d.halted_by||failed.length>0;
+ const rows=fwDraw();
  let t='';
- if(d.updating)t='Installing on '+d.updating.name+' ('+d.updating.ip+') for '+d.updating.seconds+' s…';
- else if(failed.length){t='Not updated after three tries: '+failed.join(', ')+'. Update on the speaker\'s own page, or upload the firmware again.';msg.className='cal-msg err';}
- if(d.halted_by){t='Updating stopped: '+d.halted_by+' did not come back with this firmware, so no other speaker gets it. Check that speaker, then upload the firmware again to continue.';msg.className='cal-msg err';}
+ if(d.halted_by)t='Updating stopped: '+d.halted_by+' did not come back with this firmware, so no other speaker gets it. Check that speaker, then press Try again.';
+ else if(failed.length&&!d.updating)t='Not updated after three tries: '+failed.join(', ')+'. Press Try again, or update on the speaker\'s own page.';
+ if(t)msg.className='cal-msg err';
  msg.textContent=t;
- document.getElementById('fw-bar').style.width=d.updating?'100%':'0';
+ document.getElementById('fw-again').style.display=fwAgain&&!d.updating?'':'none';
+ const old=rows.filter(r=>r.fw_update&&r.fw_update!=='current'||r.up||r.gone).length;
  if(d.halted_by)chipSet('fw-chip','c-bad','Update stopped');
- else if(d.updating)chipSet('fw-chip','c-rt','Updating '+d.updating.name+'…');
+ else if(d.updating)chipSet('fw-chip','c-rt','Updating '+Math.min(rows.length,rows.filter(r=>!r.up&&(r.fw_update==='current'||r.fw_update==='failed')).length+1)+' of '+rows.length);
  else if(failed.length)chipSet('fw-chip','c-bad','Update failed: '+failed.join(', '));
  else if(!d.stored)chipSet('fw-chip','c-dim','No speaker firmware stored');
  else if(fwAllCurrent)chipSet('fw-chip','c-ok','All up to date');
- else{const n=fwSpeakers.filter(s=>s.fw_update&&s.fw_update!=='current').length;chipSet('fw-chip',n?'c-warn':'c-dim',n?n+(n>1?' speakers':' speaker')+' not on '+d.build:d.build);}
+ else chipSet('fw-chip',old?'c-warn':'c-dim',old?old+(old>1?' speakers':' speaker')+' not on '+d.build:d.build);
  const busy=!!(d.updating||d.halted_by||failed.length);accBusy('fwbox',!!d.updating,busy&&!fwWasBusy);fwWasBusy=busy;
 }
+/* Every second while a speaker updates, else every three. */
+async function fwPoll(){await fwLoad();setTimeout(fwPoll,fwInfo.updating?1000:3000);}
 /* One file to one address; the bar and the chip follow the upload. */
 function fwSend(url,f,what){return new Promise(res=>{
- const bar=document.getElementById('fw-bar'),x=new XMLHttpRequest();x.open('POST',url);
+ const bar=document.getElementById('fw-bar'),x=new XMLHttpRequest();x.open('POST',url);document.getElementById('fw-barbox').style.display='';
  x.upload.onprogress=e=>{if(e.lengthComputable){bar.style.width=(100*e.loaded/e.total)+'%';chipSet('fw-chip','c-rt','Uploading '+what+' '+Math.round(100*e.loaded/e.total)+'%');}};
  x.onload=()=>res({status:x.status,text:x.responseText});
  x.onerror=()=>res({status:0,text:''});
@@ -821,7 +860,7 @@ function fwWaitStreamer(){
 ['streamer','speaker'].forEach(row=>{const id=FWR[row].id,inp=document.getElementById('fw-'+id+'-file');
  document.getElementById('fw-'+id+'-pick').onclick=()=>inp.click();
  inp.onchange=async()=>{const f=inp.files[0];if(!f){fwSel[row]=null;fwButton();return;}const i=await fwInfoOf(f);fwSel[row]={f,kind:i.kind,build:i.build};fwButton();};});
-function fwDone(){fwUploading=false;accBusy('fwbox',false,false);document.getElementById('fw-bar').style.width='0';fwButton();}
+function fwDone(){fwUploading=false;accBusy('fwbox',false,false);document.getElementById('fw-barbox').style.display='none';document.getElementById('fw-bar').style.width='0';fwButton();}
 document.getElementById('fw-sp-up').onclick=async()=>{
  const c=fwCheck('speaker');if(!c||!c.ok)return;const x=fwSel.speaker,msg=document.getElementById('fw-msg');
  fwUploading=true;fwButton();accBusy('fwbox',true,false);msg.className='cal-msg';msg.textContent='Uploading the speaker firmware '+x.f.name+'…';
@@ -830,6 +869,15 @@ document.getElementById('fw-sp-up').onclick=async()=>{
  if(!d.success){msg.className='cal-msg err';msg.textContent=d.error||('Upload failed (HTTP '+r.status+')');chipSet('fw-chip','c-bad','Upload failed');return;}
  msg.textContent='Stored '+d.build+'. Speakers with another build update one by one now.';
  fwSel.speaker=null;document.getElementById('fw-sp-file').value='';fwButton();setTimeout(fwLoad,1500);load();
+};
+/* The stored firmware again, for the speakers that do not run it yet. */
+document.getElementById('fw-again-b').onclick=async()=>{
+ const msg=document.getElementById('fw-msg');fwUploading=true;fwButton();
+ let d={};try{const r=await fetch('/api/speakers/firmware/retry',{method:'POST'});d=await r.json();}catch(e){}
+ fwUploading=false;fwButton();
+ if(!d.success){msg.className='cal-msg err';msg.textContent=d.error||'The Streamer did not answer: try once more.';return;}
+ document.getElementById('fw-again').style.display='none';msg.className='cal-msg';msg.textContent='Trying again with the speakers that do not run it yet.';
+ setTimeout(fwLoad,1500);load();
 };
 document.getElementById('fw-strm-up').onclick=async()=>{
  const c=fwCheck('streamer');if(!c||!c.ok)return;const x=fwSel.streamer,msg=document.getElementById('fw-msg');
@@ -870,5 +918,5 @@ async function rqLoad(){
  try{const r=await fetch('/api/roomeq/store',{cache:'no-store'});rqStore=r.ok?await r.json():null;}catch(e){}
  rqShow();}
 fetch('/api/system/info').then(r=>r.json()).then(d=>{const i=d.info||{};fwGwSet(i.firmware_build||i.firmware_version);}).catch(()=>{});
-buildRoom();load();setInterval(load,3000);rqLoad();setInterval(rqLoad,10000);fwLoad();setInterval(fwLoad,3000);
+buildRoom();load();setInterval(load,3000);rqLoad();setInterval(rqLoad,10000);fwPoll();
 </script><script src='/radio.js'></script><script src='/player.js'></script><script src='/rew.js'></script></body></html>

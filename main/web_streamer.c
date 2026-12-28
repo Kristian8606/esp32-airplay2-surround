@@ -1061,11 +1061,29 @@ bool web_role_source_idle(void) { return rtsp_server_is_idle(); }
 esp_err_t web_role_source_start(void) { return rtsp_server_start(); }
 
 /* ---- Speaker firmware the Streamer hands out (strm_fw.c) ---- */
+static void fw_other_json(cJSON *o, const strm_fw_other_t *sp) {
+  char mac[18];
+  snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", sp->mac[0], sp->mac[1],
+           sp->mac[2], sp->mac[3], sp->mac[4], sp->mac[5]);
+  cJSON_AddStringToObject(o, "mac", mac);
+  cJSON_AddStringToObject(o, "name", sp->name);
+  cJSON_AddStringToObject(o, "ip", sp->ip);
+  cJSON_AddStringToObject(o, "firmware", sp->firmware);
+  cJSON_AddNumberToObject(o, "channel", sp->channel);
+  if (sp->state) cJSON_AddStringToObject(o, "fw_update", sp->state);
+}
+/* In PSRAM for the moment: internal RAM is scarce on an ESP32-S3 Streamer. */
+static strm_fw_busy_t *fw_busy_get(void) {
+  strm_fw_busy_t *b = heap_caps_malloc_prefer(sizeof(*b), 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
+                                              MALLOC_CAP_8BIT);
+  if (b) strm_speakers_fw_busy(b);
+  return b;
+}
 static esp_err_t speaker_fw_get_handler(httpd_req_t *req) {
   strm_fw_image_t img;
   strm_fw_get(&img);
-  strm_fw_busy_t busy;
-  strm_speakers_fw_busy(&busy);
+  strm_fw_busy_t *busy = fw_busy_get();
+  if (!busy) return httpd_resp_send_500(req);
   cJSON *r = cJSON_CreateObject();
   cJSON_AddBoolToObject(r, "success", true);
   cJSON_AddBoolToObject(r, "stored", img.valid);
@@ -1075,17 +1093,27 @@ static esp_err_t speaker_fw_get_handler(httpd_req_t *req) {
     cJSON_AddNumberToObject(r, "size", img.size);
   }
   if (img.valid && img.halted) cJSON_AddStringToObject(r, "halted_by", img.halted_by);
-  if (busy.active) {
+  if (busy->active) {
     cJSON *b = cJSON_AddObjectToObject(r, "updating");
-    cJSON_AddStringToObject(b, "name", busy.name);
-    cJSON_AddStringToObject(b, "ip", busy.ip);
-    cJSON_AddNumberToObject(b, "seconds", busy.seconds);
+    fw_other_json(b, &busy->speaker);
+    cJSON_AddNumberToObject(b, "seconds", busy->seconds);
+    cJSON_AddStringToObject(b, "phase", busy->phase);
+    cJSON_AddNumberToObject(b, "percent", busy->percent);
   }
-  if (busy.failed_count) {
+  if (busy->other_count) {
+    cJSON *a = cJSON_AddArrayToObject(r, "others");
+    for (int i = 0; i < busy->other_count; ++i) {
+      cJSON *o = cJSON_CreateObject();
+      fw_other_json(o, &busy->others[i]);
+      cJSON_AddItemToArray(a, o);
+    }
+  }
+  if (busy->failed_count) {
     cJSON *f = cJSON_AddArrayToObject(r, "failed");
-    for (int i = 0; i < busy.failed_count; ++i)
-      cJSON_AddItemToArray(f, cJSON_CreateString(busy.failed[i]));
+    for (int i = 0; i < busy->failed_count; ++i)
+      cJSON_AddItemToArray(f, cJSON_CreateString(busy->failed[i]));
   }
+  free(busy);
   web_send_json(req, r);
   return ESP_OK;
 }
@@ -1099,6 +1127,21 @@ static esp_err_t speaker_fw_post_handler(httpd_req_t *req) {
   strm_fw_image_t img;
   strm_fw_get(&img);
   if (img.valid) cJSON_AddStringToObject(r, "build", img.id);
+  web_send_json(req, r);
+  return ESP_OK;
+}
+/* Try again: the stored image, without another upload. */
+static esp_err_t speaker_fw_retry_handler(httpd_req_t *req) {
+  if (!web_admin_ok(req)) return ESP_OK;
+  strm_fw_busy_t *busy = fw_busy_get();
+  if (!busy) return httpd_resp_send_500(req);
+  const bool updating = busy->active;
+  free(busy);
+  const char *why = updating ? "A speaker is updating now"
+                    : strm_fw_retry() != ESP_OK ? "The Streamer holds no speaker firmware" : NULL;
+  cJSON *r = cJSON_CreateObject();
+  cJSON_AddBoolToObject(r, "success", why == NULL);
+  if (why) cJSON_AddStringToObject(r, "error", why);
   web_send_json(req, r);
   return ESP_OK;
 }
@@ -1181,6 +1224,7 @@ void web_role_register(httpd_handle_t server) {
   REG("/api/speakers/eq", HTTP_POST, speaker_eq_handler);
   REG("/api/speakers/firmware", HTTP_GET, speaker_fw_get_handler);
   REG("/api/speakers/firmware", HTTP_POST, speaker_fw_post_handler);
+  REG("/api/speakers/firmware/retry", HTTP_POST, speaker_fw_retry_handler);
   REG(SURROUND_FW_PATH, HTTP_GET, speaker_fw_bin_handler);
 #ifdef CONFIG_ESP_HOSTED_HOST
   REG("/api/c6", HTTP_GET, c6_get_handler);

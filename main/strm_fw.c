@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 
 #include "airplay_log.h"
 #include "esp_app_desc.h"
@@ -13,6 +14,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "sodium.h"
 
@@ -27,6 +29,12 @@ static const char *TAG = "strm_fw";
 #define STRM_FW_ERASE_BLOCK (64U * 1024U)
 #define STRM_FW_IDLE_US     (15LL * 1000000LL)
 #define STRM_FW_SEND_STALLS 50 /* send timeouts in a row before giving up */
+/* The sending task reads flash, so its stack is internal RAM. That is scarce on
+ * an ESP32-S3 Streamer: with less than this left, the web server sends. */
+#define STRM_FW_SEND_STACK    4096U
+#define STRM_FW_SEND_PRIORITY 2
+#define STRM_FW_SEND_RESERVE  (24U * 1024U)
+#define STRM_FW_STOP_MS       7000 /* longer than one send timeout (5 s) */
 /* Only a speaker image is stored: its project name starts with this. */
 #define STRM_FW_PROJECT     "airplay-speaker"
 
@@ -41,6 +49,8 @@ static const esp_partition_t *s_part;
 static size_t s_cap; /* how much of s_part an image may use */
 static SemaphoreHandle_t s_lock;
 static strm_fw_image_t s_img;
+static strm_fw_progress_t s_tx; /* under s_lock */
+static volatile bool s_tx_stop;
 
 static void save_record(const strm_fw_image_t *img) {
   nvs_handle_t h;
@@ -76,8 +86,26 @@ void strm_fw_halt(const char *speaker_name) {
   xSemaphoreGive(s_lock);
   save_halt(name);
   ESP_LOGE(TAG, "speaker firmware %s held back: %s did not come back with it; "
-                "upload the firmware again to continue",
+                "press Try again on the speakers page to continue",
            s_img.id, name);
+}
+
+esp_err_t strm_fw_retry(void) {
+  if (!s_lock) return ESP_ERR_NOT_FOUND;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  const bool valid = s_img.valid;
+  const bool halted = s_img.halted;
+  if (valid) {
+    s_img.generation++;
+    s_img.halted = false;
+    s_img.halted_by[0] = '\0';
+  }
+  xSemaphoreGive(s_lock);
+  if (!valid) return ESP_ERR_NOT_FOUND;
+  if (halted) save_halt(NULL);
+  AP_LOGI(TAG, "speaker firmware: starting over with the speakers that run "
+               "another build");
+  return ESP_OK;
 }
 
 esp_err_t strm_fw_init(void) {
@@ -133,6 +161,36 @@ void strm_fw_get(strm_fw_image_t *out) {
 }
 
 size_t strm_fw_capacity(void) { return s_part ? s_cap : 0U; }
+
+void strm_fw_progress(strm_fw_progress_t *out) {
+  memset(out, 0, sizeof(*out));
+  if (!s_lock) return;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  *out = s_tx;
+  xSemaphoreGive(s_lock);
+}
+
+void strm_fw_progress_clear(void) {
+  if (!s_lock) return;
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_tx.ip = 0; /* one still running goes on, for nobody */
+  xSemaphoreGive(s_lock);
+}
+
+/* End a running transfer, before the image changes or another speaker takes
+ * it. False when it does not end in time. */
+static bool stop_sending(void) {
+  strm_fw_progress_t p;
+  strm_fw_progress(&p);
+  if (!p.active) return true;
+  s_tx_stop = true;
+  for (int ms = 0; ms < STRM_FW_STOP_MS; ms += 50) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    strm_fw_progress(&p);
+    if (!p.active) return true;
+  }
+  return false;
+}
 
 /* Receive up to `want` bytes; false on an error or a stalled sender. */
 static bool recv_some(httpd_req_t *req, uint8_t *buf, size_t want, size_t *got) {
@@ -211,6 +269,13 @@ esp_err_t strm_fw_receive(httpd_req_t *req, const char **why) {
     return ESP_ERR_INVALID_STATE;
   }
 
+  /* A speaker must not get a mix of the two. */
+  if (!stop_sending()) {
+    heap_caps_free(buf);
+    *why = "The Streamer is still sending the old firmware to a speaker: try again in a minute";
+    return ESP_ERR_INVALID_STATE;
+  }
+
   /* From here the stored image is gone until this one is complete. */
   xSemaphoreTake(s_lock, portMAX_DELAY);
   s_img.valid = false;
@@ -276,6 +341,7 @@ static esp_err_t send_raw(httpd_req_t *req, const void *data, size_t len) {
   const char *p = data;
   int stalls = 0;
   while (len > 0) {
+    if (s_tx_stop) return ESP_ERR_INVALID_STATE;
     const int n = httpd_send(req, p, len);
     if (n == HTTPD_SOCK_ERR_TIMEOUT && ++stalls < STRM_FW_SEND_STALLS) continue;
     if (n <= 0) return ESP_FAIL;
@@ -289,33 +355,115 @@ static esp_err_t send_raw(httpd_req_t *req, const void *data, size_t len) {
 /* A plain response with Content-Length, not chunked: the speaker reads it
  * with a few lines of socket code instead of a full HTTP client (about 100
  * KiB of firmware, which the storage partition cannot spare). */
+static esp_err_t send_image(httpd_req_t *req, const strm_fw_image_t *img) {
+  esp_err_t err = ESP_ERR_NO_MEM;
+  uint8_t *buf = heap_caps_malloc(STRM_FW_BUF, MALLOC_CAP_8BIT);
+  if (buf) {
+    char hdr[160];
+    const int hl = snprintf(hdr, sizeof(hdr),
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
+                            "Content-Length: %u\r\nConnection: close\r\n\r\n",
+                            (unsigned)img->size);
+    err = send_raw(req, hdr, (size_t)hl);
+    for (size_t off = 0; err == ESP_OK && off < img->size;) {
+      const size_t n = img->size - off < STRM_FW_BUF ? img->size - off : STRM_FW_BUF;
+      err = esp_partition_read(s_part, off, buf, n);
+      if (err == ESP_OK) err = send_raw(req, buf, n);
+      if (err != ESP_OK) break;
+      off += n;
+      xSemaphoreTake(s_lock, portMAX_DELAY);
+      s_tx.sent = (uint32_t)off;
+      xSemaphoreGive(s_lock);
+    }
+    heap_caps_free(buf);
+  }
+  if (err != ESP_OK) ESP_LOGW(TAG, "sending speaker firmware stopped: %s", esp_err_to_name(err));
+  return err;
+}
+
+static void sending_ended(void) {
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_tx.active = false;
+  s_tx.ended_us = esp_timer_get_time();
+  xSemaphoreGive(s_lock);
+}
+
+typedef struct {
+  httpd_req_t *req;
+  strm_fw_image_t img;
+} send_job_t;
+
+static void send_task(void *arg) {
+  send_job_t *job = arg;
+  const esp_err_t err = send_image(job->req, &job->img);
+  AP_LOGI(TAG, "transfer ended: %u bytes of its stack unused, %u KiB internal RAM free",
+          (unsigned)uxTaskGetStackHighWaterMark(NULL),
+          (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024U));
+  /* Connection: close, as announced. The web server closes the socket once it
+   * reads the end of it. */
+  (void)shutdown(httpd_req_to_sockfd(job->req), err == ESP_OK ? SHUT_WR : SHUT_RDWR);
+  httpd_req_async_handler_complete(job->req);
+  free(job);
+  sending_ended();
+  vTaskDelete(NULL);
+}
+
+/* The transfer in its own task; false: no memory for it. */
+static bool send_in_task(httpd_req_t *req, const strm_fw_image_t *img) {
+  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) <
+      STRM_FW_SEND_STACK + STRM_FW_SEND_RESERVE) {
+    return false;
+  }
+  send_job_t *job = malloc(sizeof(*job));
+  if (!job) return false;
+  job->img = *img;
+  if (httpd_req_async_handler_begin(req, &job->req) != ESP_OK) {
+    free(job);
+    return false;
+  }
+  if (xTaskCreate(send_task, "strm_fw_send", STRM_FW_SEND_STACK, job,
+                  STRM_FW_SEND_PRIORITY, NULL) == pdPASS) {
+    return true;
+  }
+  httpd_req_async_handler_complete(job->req);
+  free(job);
+  return false;
+}
+
+static uint32_t peer_ip(int fd) {
+  struct sockaddr_storage a;
+  socklen_t len = sizeof(a);
+  if (getpeername(fd, (struct sockaddr *)&a, &len) != 0) return 0;
+  if (a.ss_family == AF_INET) return ((struct sockaddr_in *)&a)->sin_addr.s_addr;
+#if CONFIG_LWIP_IPV6
+  if (a.ss_family == AF_INET6) /* the web server listens on both: ::ffff:a.b.c.d */
+    return ((struct sockaddr_in6 *)&a)->sin6_addr.un.u32_addr[3];
+#endif
+  return 0;
+}
+
 esp_err_t strm_fw_serve(httpd_req_t *req) {
+  if (!s_part || !stop_sending()) {
+    httpd_resp_set_status(req, "503 Service Unavailable");
+    httpd_resp_sendstr(req, "Busy with another speaker");
+    return ESP_FAIL;
+  }
   strm_fw_image_t img;
   strm_fw_get(&img);
-  if (!img.valid || !s_part) {
+  if (!img.valid) {
     httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "No speaker firmware stored");
     return ESP_FAIL;
   }
-  uint8_t *buf = heap_caps_malloc(STRM_FW_BUF, MALLOC_CAP_8BIT);
-  if (!buf) {
-    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
-    return ESP_ERR_NO_MEM;
-  }
+  const uint32_t ip = peer_ip(httpd_req_to_sockfd(req));
+  xSemaphoreTake(s_lock, portMAX_DELAY);
+  s_tx = (strm_fw_progress_t){.ip = ip, .size = img.size, .active = true};
+  xSemaphoreGive(s_lock);
+  s_tx_stop = false;
   AP_LOGI(TAG, "sending speaker firmware %s", img.id);
-  char hdr[160];
-  const int hl = snprintf(hdr, sizeof(hdr),
-                          "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n"
-                          "Content-Length: %u\r\nConnection: close\r\n\r\n",
-                          (unsigned)img.size);
-  esp_err_t err = send_raw(req, hdr, (size_t)hl);
-  for (size_t off = 0; err == ESP_OK && off < img.size; off += STRM_FW_BUF) {
-    const size_t n = img.size - off < STRM_FW_BUF ? img.size - off : STRM_FW_BUF;
-    err = esp_partition_read(s_part, off, buf, n);
-    if (err == ESP_OK) err = send_raw(req, buf, n);
-  }
-  heap_caps_free(buf);
-  if (err != ESP_OK) ESP_LOGW(TAG, "sending speaker firmware stopped: %s", esp_err_to_name(err));
-  /* Connection: close, as announced. */
+  if (send_in_task(req, &img)) return ESP_OK;
+  AP_LOGI(TAG, "little internal RAM: the pages wait until the speaker has it");
+  const esp_err_t err = send_image(req, &img);
+  sending_ended();
   (void)httpd_sess_trigger_close(req->handle, httpd_req_to_sockfd(req));
   return err;
 }

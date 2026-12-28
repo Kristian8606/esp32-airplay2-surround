@@ -277,14 +277,16 @@ Both are in the **Firmware** panel of the Streamer's speakers page
   checks size and SHA-256 and restarts into the new firmware at once; in a
   buffered stream (music, films) it plays again from the next track, skip or
   seek, in a realtime stream at once. Nothing waits for the playback to end;
-  only a running room calibration holds the update back. Each tile shows
-  `will update`, `updating…` or `update failed` (after three tries). A speaker
+  only a running room calibration holds the update back. The Firmware panel
+  has a row for every speaker: *Waiting*, *Installing 62%* with a progress bar,
+  *Restarting…*, ✓ with its new build, or *Not updated* (after three tries). A speaker
   that is back with its old firmware does not hold up the others: they go
   first, then it is tried again. If a speaker restarts and does not come back
   at all within 3 minutes, the update **stops** there (`update stopped`)
-  instead of going on to the next speaker; check that speaker, then upload the
-  same firmware again to continue. The Firmware panel names the speaker in
-  both cases, also one that has no tile because its old firmware cannot join.
+  instead of going on to the next speaker. In both cases the Firmware panel
+  names the speaker, also one that has no tile because its old firmware cannot
+  join, and shows **Try again**: the Streamer starts over with the firmware it
+  holds, only for the speakers that do not run it yet.
   A new speaker firmware that cannot reach the Streamer (crashes at boot, no
   link) goes back to the previous one at its next restart (app rollback). The
   rollback needs the bootloader of v4.5.11 or later: flash every speaker once

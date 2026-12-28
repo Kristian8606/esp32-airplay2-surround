@@ -64,6 +64,8 @@
 | A speaker does not appear on `/speakers` | Same Wi-Fi as the Streamer; its log says `connected to Streamer …`. If mDNS is filtered, set **Surround Build Role → Streamer IPv4 address** on the speaker. |
 | A speaker still shows up as an AirPlay speaker on an iPhone | It runs an old firmware from before the Streamer design: update it. |
 | Which build does a speaker run? | Its tile shows `fw v4.5.5 7c5d1e74`: the version plus a code that changes with every build. A speaker on a different build than the others is marked; the Streamer's own is under the page title. |
+| *Update stopped* or *Update failed* in the Firmware panel | Switch the speaker it names off and on, then press **Try again**. The speaker fetches the firmware itself, its web page is not needed. |
+| A page answers only *Header fields are too long* | The browser sends more than the board accepts, mostly cookies another device left for the same address: open it in a private window or delete the cookies of that address. From v4.5.170 on a board accepts four times more. |
 | A speaker connects and drops again | `protocol version …, Streamer speaks …` in the Streamer log: update both to the same firmware. |
 | A speaker is silent after joining | Wait for the next skip or seek (`speaker … joins at this FLUSH`). Then its role on `/speakers`, the **Mute** buttons on its EQ page, the PCM5102A **XSMT** jumper, the BCLK / LRCK / DATA wiring. |
 | A new speaker is silent, its tile says *New board* | Choose [what is connected](setup.md#first-start) on its EQ page. The same after its memory was erased. |
