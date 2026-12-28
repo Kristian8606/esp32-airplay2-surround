@@ -100,6 +100,10 @@ typedef struct {
   char name[24];
   char ip[16];
   uint32_t seconds; /* since FW_UPDATE */
+  /* Speakers that did not install the stored image in all their tries; also
+   * those strm_speakers_list() does not show. */
+  uint8_t failed_count;
+  char failed[SURROUND_MAX_SPEAKERS][24];
 } strm_fw_busy_t;
 void strm_speakers_fw_busy(strm_fw_busy_t *out);
 

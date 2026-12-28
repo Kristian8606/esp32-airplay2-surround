@@ -278,14 +278,17 @@ Both are in the **Firmware** panel of the Streamer's speakers page
   buffered stream (music, films) it plays again from the next track, skip or
   seek, in a realtime stream at once. Nothing waits for the playback to end;
   only a running room calibration holds the update back. Each tile shows
-  `will update`, `updating…` or `update failed` (after three tries). If a
-  speaker restarts and does not come back with the new build within
-  3 minutes, the update **stops** there (`update stopped`)
+  `will update`, `updating…` or `update failed` (after three tries). A speaker
+  that is back with its old firmware does not hold up the others: they go
+  first, then it is tried again. If a speaker restarts and does not come back
+  at all within 3 minutes, the update **stops** there (`update stopped`)
   instead of going on to the next speaker; check that speaker, then upload the
-  firmware again to continue. A new speaker firmware that cannot reach the
-  Streamer (crashes at boot, no link) goes back to the previous one at its next
-  restart (app rollback). The rollback needs the bootloader of v4.5.11 or
-  later: flash every speaker once over USB (`idf.py flash` in `speaker/`).
+  same firmware again to continue. The Firmware panel names the speaker in
+  both cases, also one that has no tile because its old firmware cannot join.
+  A new speaker firmware that cannot reach the Streamer (crashes at boot, no
+  link) goes back to the previous one at its next restart (app rollback). The
+  rollback needs the bootloader of v4.5.11 or later: flash every speaker once
+  over USB (`idf.py flash` in `speaker/`).
 - **One speaker by hand:** its own page (`http://<speaker-ip>/`, or **Page**
   on its tile), **Firmware Update** → choose the `.bin` → **Upload Firmware**.
 

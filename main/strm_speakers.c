@@ -56,11 +56,17 @@ static const char *TAG = "strm_speakers";
  * install may take (counted only while nothing plays: the speaker restarts
  * only between streams), and how long nothing must have played (a track
  * change is a STOP and a new SETUP 50 ms apart). A speaker that went away
- * and is not back with the image by then may not start with it: the rollout
- * stops there (strm_fw_halt) instead of taking the next speaker. The speaker
- * fetches the image from the web server (main.c). */
+ * and is not back at all by then may not start with the image: the rollout
+ * stops there (strm_fw_halt) instead of taking the next speaker. One that is
+ * back with its old build only failed: the others go on, and it is tried
+ * again once no untried speaker has come for STRM_FW_RETRY_US (one of another
+ * protocol version connects every few seconds and is refused meanwhile, so it
+ * counts as back for STRM_FW_SEEN_US). The speaker fetches the image from the
+ * web server (main.c). */
 #define STRM_FW_ATTEMPTS        3
 #define STRM_FW_TIMEOUT_US      (180LL * 1000000LL)
+#define STRM_FW_RETRY_US        (20LL * 1000000LL)
+#define STRM_FW_SEEN_US         (30LL * 1000000LL)
 #define STRM_FW_HTTP_PORT       80
 
 typedef enum {
@@ -153,6 +159,7 @@ typedef struct {
   uint8_t mac[6];
   uint32_t generation;
   uint8_t attempts;
+  char name[24];
 } fw_try_t;
 static fw_try_t s_fw_tries[2 * SURROUND_MAX_SPEAKERS];
 static uint32_t s_fw_tries_next;
@@ -163,7 +170,9 @@ static struct {
   char ip[16];
   int64_t since_us; /* FW_UPDATE sent; STRM_FW_TIMEOUT_US from here */
   bool left; /* its connection closed since FW_UPDATE (it restarted) */
+  int64_t seen_us; /* last HELLO with another build since then, 0 = none */
 } s_fw_busy;
+static int64_t s_fw_ended_us; /* when the last install ended */
 #if defined(SURROUND_PROTO_MEASURE)
 /* REW mode (strm_speakers_set_measure), under s_lock. */
 static surround_measure_t s_measure;
@@ -346,15 +355,44 @@ static uint8_t fw_attempts(const uint8_t mac[6], uint32_t generation) {
   return 0U;
 }
 
+/* A speaker that runs the image has not failed at it (updated by hand). */
+static void fw_installed(const surround_hello_t *h) {
+  strm_fw_image_t img;
+  strm_fw_get(&img);
+  if (!img.valid || strcmp(h->firmware, img.id) != 0) return;
+  for (size_t i = 0; i < sizeof(s_fw_tries) / sizeof(s_fw_tries[0]); ++i) {
+    if (memcmp(s_fw_tries[i].mac, h->mac, 6) == 0) s_fw_tries[i].attempts = 0;
+  }
+}
+
 /* A speaker may update now: at once, even during a stream (that speaker
  * stops playing for it), only not during a room calibration. */
 static bool fw_allowed(void) { return !strm_calib_running(); }
 
-/* The speaker can take the image and runs another build. */
-static bool fw_wanted(const surround_hello_t *h, const strm_fw_image_t *img) {
-  return img->valid && !img->halted && h->version >= SURROUND_PROTO_FW_UPDATE &&
-         strcmp(h->firmware, img->id) != 0 &&
-         fw_tries(h->mac, img->generation)->attempts < STRM_FW_ATTEMPTS;
+/* The speaker can take the image and runs another build. One that failed
+ * before lets the untried speakers go first. */
+static bool fw_wanted(const surround_hello_t *h, const strm_fw_image_t *img,
+                      int64_t now_us) {
+  if (!img->valid || img->halted || h->version < SURROUND_PROTO_FW_UPDATE ||
+      strcmp(h->firmware, img->id) == 0) {
+    return false;
+  }
+  const uint8_t tries = fw_attempts(h->mac, img->generation);
+  return tries == 0U ||
+         (tries < STRM_FW_ATTEMPTS && now_us - s_fw_ended_us > STRM_FW_RETRY_US);
+}
+
+/* The speaker of the install that ran out of time went away: it is back, on
+ * its old build. */
+static bool fw_busy_back(int64_t now_us) {
+  for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    const strm_speaker_t *sp = &s_spk[i];
+    if (sp->fd >= 0 && !sp->dead &&
+        memcmp(sp->hello.mac, s_fw_busy.mac, sizeof(s_fw_busy.mac)) == 0) {
+      return true;
+    }
+  }
+  return s_fw_busy.seen_us != 0 && now_us - s_fw_busy.seen_us < STRM_FW_SEEN_US;
 }
 
 static void fw_send(strm_speaker_t *sp, const surround_hello_t *h,
@@ -362,13 +400,16 @@ static void fw_send(strm_speaker_t *sp, const surround_hello_t *h,
   surround_fw_update_t m = {.size = img->size, .http_port = STRM_FW_HTTP_PORT};
   memcpy(m.sha256, img->sha256, sizeof(m.sha256));
   send_frame(sp, SURROUND_MSG_FW_UPDATE, &m, sizeof(m));
-  fw_tries(h->mac, img->generation)->attempts++;
+  fw_try_t *t = fw_tries(h->mac, img->generation);
+  t->attempts++;
+  strlcpy(t->name, h->name, sizeof(t->name));
   s_fw_busy.active = true;
   memcpy(s_fw_busy.mac, h->mac, sizeof(s_fw_busy.mac));
   strlcpy(s_fw_busy.name, h->name, sizeof(s_fw_busy.name));
   strlcpy(s_fw_busy.ip, sp->ip, sizeof(s_fw_busy.ip));
   s_fw_busy.since_us = now_us;
   s_fw_busy.left = false;
+  s_fw_busy.seen_us = 0;
   AP_LOGI(TAG, "speaker %s (%s) runs %s: installing %s from the Streamer", h->name,
           sp->ip, h->firmware, img->id);
 }
@@ -377,16 +418,17 @@ static void fw_send(strm_speaker_t *sp, const surround_hello_t *h,
 static void fw_tick(int64_t now_us) {
   if (s_fw_busy.active && now_us - s_fw_busy.since_us > STRM_FW_TIMEOUT_US) {
     s_fw_busy.active = false;
-    if (s_fw_busy.left) {
-      /* It restarted and is not back with the image: it may not start with
-       * it (or went back to its old one). No other speaker gets it. */
+    s_fw_ended_us = now_us;
+    if (s_fw_busy.left && !fw_busy_back(now_us)) {
+      /* It restarted and is not back at all: it may not start with the
+       * image. No other speaker gets it. */
       ESP_LOGE(TAG, "speaker %s did not come back with the new firmware: the "
                    "update of the other speakers is stopped",
               s_fw_busy.name);
       strm_fw_halt(s_fw_busy.name);
     } else {
-      /* Still on its first connection: the download or install failed and
-       * it runs its old firmware. */
+      /* Still connected, or back: the download or install failed (or the
+       * image did not start) and it runs its old firmware. */
       AP_LOGW(TAG, "speaker %s did not install the new firmware: it keeps its old one",
               s_fw_busy.name);
       /* One of another protocol version is tried again only at its HELLO:
@@ -404,13 +446,19 @@ static void fw_tick(int64_t now_us) {
   strm_fw_image_t img;
   strm_fw_get(&img);
   if (!img.valid || img.halted) return;
+  strm_speaker_t *next = NULL;
+  uint8_t least = STRM_FW_ATTEMPTS;
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
     strm_speaker_t *sp = &s_spk[i];
     if (sp->fd < 0 || sp->dead || sp->state == SPK_CONNECTED) continue;
-    if (!fw_wanted(&sp->hello, &img)) continue;
-    fw_send(sp, &sp->hello, &img, now_us);
-    return;
+    if (!fw_wanted(&sp->hello, &img, now_us)) continue;
+    const uint8_t tries = fw_attempts(sp->hello.mac, img.generation);
+    if (tries < least) {
+      least = tries;
+      next = sp;
+    }
   }
+  if (next) fw_send(next, &next->hello, &img, now_us);
 }
 
 /* Caller holds s_lock. Bring one speaker to the state the others have. */
@@ -541,6 +589,14 @@ static void handle_hello(strm_speaker_t *sp, const uint8_t *p, size_t len) {
   h.name[sizeof(h.name) - 1] = '\0';
   h.firmware[sizeof(h.firmware) - 1] = '\0';
   const bool version_supported = h.version == SURROUND_PROTO_VERSION;
+  if (h.magic == SURROUND_HELLO_MAGIC && s_fw_busy.active &&
+      memcmp(s_fw_busy.mac, h.mac, sizeof(h.mac)) == 0) {
+    /* One that has the image but speaks a newer protocol than this Streamer
+     * is not back: the rollout stops there. */
+    strm_fw_image_t img;
+    strm_fw_get(&img);
+    if (strcmp(h.firmware, img.id) != 0) s_fw_busy.seen_us = esp_timer_get_time();
+  }
   if (h.magic != SURROUND_HELLO_MAGIC || !version_supported) {
     AP_LOGW(TAG, "%s: protocol version %u, Streamer speaks %u", sp->ip,
             (unsigned)h.version, (unsigned)SURROUND_PROTO_VERSION);
@@ -549,7 +605,7 @@ static void handle_hello(strm_speaker_t *sp, const uint8_t *p, size_t len) {
     strm_fw_image_t img;
     strm_fw_get(&img);
     if (h.magic == SURROUND_HELLO_MAGIC && !s_fw_busy.active && fw_allowed() &&
-        fw_wanted(&h, &img)) {
+        fw_wanted(&h, &img, now_us)) {
       sp->fw_only = true;
       sp->hello = h; /* its MAC: close_speaker() notes when it restarts */
       fw_send(sp, &h, &img, now_us);
@@ -567,12 +623,14 @@ static void handle_hello(strm_speaker_t *sp, const uint8_t *p, size_t len) {
     }
   }
   sp->hello = h;
+  fw_installed(&h);
   if (s_fw_busy.active && memcmp(s_fw_busy.mac, h.mac, sizeof(h.mac)) == 0) {
     strm_fw_image_t img;
     strm_fw_get(&img);
     if (strcmp(h.firmware, img.id) == 0) {
       AP_LOGI(TAG, "speaker %s updated to %s", h.name, h.firmware);
       s_fw_busy.active = false;
+      s_fw_ended_us = esp_timer_get_time();
     }
   }
   const bool join_now = session_active() && realtime_session();
@@ -1257,7 +1315,16 @@ esp_err_t strm_speakers_set_speaker(const uint8_t id[6], int8_t role,
 void strm_speakers_fw_busy(strm_fw_busy_t *out) {
   memset(out, 0, sizeof(*out));
   if (!s_lock) return;
+  strm_fw_image_t img;
+  strm_fw_get(&img);
   xSemaphoreTake(s_lock, portMAX_DELAY);
+  for (size_t i = 0; img.valid && i < sizeof(s_fw_tries) / sizeof(s_fw_tries[0]); ++i) {
+    const fw_try_t *t = &s_fw_tries[i];
+    if (t->attempts < STRM_FW_ATTEMPTS || t->generation != img.generation) continue;
+    if (s_fw_busy.active && memcmp(s_fw_busy.mac, t->mac, sizeof(t->mac)) == 0) continue;
+    if (out->failed_count < SURROUND_MAX_SPEAKERS)
+      strlcpy(out->failed[out->failed_count++], t->name, sizeof(out->failed[0]));
+  }
   if (s_fw_busy.active) {
     out->active = true;
     strlcpy(out->name, s_fw_busy.name, sizeof(out->name));

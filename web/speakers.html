@@ -607,7 +607,7 @@ function update(c,s,dup,common){
  if(have&&!s.multichannel)notes.push('This speaker was built without multichannel support: it ignores the role and plays the stereo mix.');
  if(dup)notes.push('Another speaker has the same role.');
  if(fwState==='failed')notes.push('Installing the firmware from the Streamer failed three times: update this speaker on its own page.');
- else if(fwState==='halted')notes.push('The firmware update stopped at another speaker that did not come back with it (see Speaker firmware below).');
+ else if(fwState==='halted')notes.push('The firmware update stopped at another speaker that did not come back (see the Firmware panel).');
  else if(fwState==='manual')notes.push('This firmware is too old to update from the Streamer: install the new one once on its own page.');
  else if(!fwState&&odd)notes.push('Different firmware build from the other speakers ('+common+'): upload the speaker firmware below.');
  c.note.style.display=notes.length?'block':'none';c.note.textContent=notes.join(' ');
@@ -737,7 +737,7 @@ const FWS={pending:' · will update',updating:' · updating…',failed:' · upda
 let fwUploading=false,fwWasBusy=false,fwGwRestart=false;
 /* The Streamer's running build, the speaker build it stores, whether every
  * speaker runs that one, and the file chosen in each row: {f,kind,build}. */
-let fwStrm=null,fwStored=null,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
+let fwStrm=null,fwStored=null,fwAgain=false,fwAllCurrent=false,fwSpeakers=[],fwSel={streamer:null,speaker:null};
 function mb(b){return (b/1048576).toFixed(2)+' MB';}
 function fwEsc(t){return String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');}
 /* esp_app_desc_t at 32 (image + segment header): version at +16,
@@ -754,13 +754,15 @@ async function fwInfoOf(f){
   return {kind,build:(v+' '+h).slice(0,23)};}catch(e){return {kind:null,build:null};}
 }
 const FWR={streamer:{id:'strm',other:'speaker firmware: choose it in the Speakers row'},speaker:{id:'sp',other:'Streamer firmware: choose it in the Streamer row'}};
-/* The chosen file of a row: whether it can go, and the line under the row. */
+/* The chosen file of a row: whether it can go, and the line under the row.
+ * fwAgain: the update stopped or failed on a speaker, which may be one the
+ * list does not show (an older protocol): the same file may go again. */
 function fwCheck(row){
  const x=fwSel[row];if(!x)return null;
  if(!x.kind)return {ok:false,t:'Not a firmware of this project.'};
  if(x.kind!==row)return {ok:false,t:'This is the '+FWR[row].other+'.'};
  if(row==='streamer'&&fwStrm&&x.build===fwStrm.slice(0,23))return {ok:false,same:true,t:x.build+' · this Streamer already runs it.'};
- if(row==='speaker'&&fwAllCurrent&&fwStored!==null&&x.build===fwStored)return {ok:false,same:true,t:x.build+' · every speaker already runs it.'};
+ if(row==='speaker'&&fwAllCurrent&&!fwAgain&&fwStored!==null&&x.build===fwStored)return {ok:false,same:true,t:x.build+' · every speaker already runs it.'};
  return {ok:true,t:x.build+(row==='streamer'?' · the Streamer restarts, the music stops for a moment.':' · the speakers install it one by one.')};
 }
 function fwButton(){
@@ -784,18 +786,21 @@ async function fwLoad(){
  let d;try{const r=await fetch('/api/speakers/firmware',{cache:'no-store'});d=await r.json();}catch(e){return;}
  const msg=document.getElementById('fw-msg');msg.className='cal-msg';
  document.getElementById('fw-sp-h').textContent=d.stored?'the Streamer holds '+d.build+' ('+mb(d.size)+')':'the Streamer holds no speaker firmware yet ('+mb(d.capacity)+' fit)';
- fwStored=d.stored?d.build:null;fwButton();
+ fwStored=d.stored?d.build:null;
+ const failed=d.failed||[];fwAgain=!!d.halted_by||failed.length>0;fwButton();
  let t='';
  if(d.updating)t='Installing on '+d.updating.name+' ('+d.updating.ip+') for '+d.updating.seconds+' s…';
+ else if(failed.length){t='Not updated after three tries: '+failed.join(', ')+'. Update on the speaker\'s own page, or upload the firmware again.';msg.className='cal-msg err';}
  if(d.halted_by){t='Updating stopped: '+d.halted_by+' did not come back with this firmware, so no other speaker gets it. Check that speaker, then upload the firmware again to continue.';msg.className='cal-msg err';}
  msg.textContent=t;
  document.getElementById('fw-bar').style.width=d.updating?'100%':'0';
  if(d.halted_by)chipSet('fw-chip','c-bad','Update stopped');
  else if(d.updating)chipSet('fw-chip','c-rt','Updating '+d.updating.name+'…');
+ else if(failed.length)chipSet('fw-chip','c-bad','Update failed: '+failed.join(', '));
  else if(!d.stored)chipSet('fw-chip','c-dim','No speaker firmware stored');
  else if(fwAllCurrent)chipSet('fw-chip','c-ok','All up to date');
  else{const n=fwSpeakers.filter(s=>s.fw_update&&s.fw_update!=='current').length;chipSet('fw-chip',n?'c-warn':'c-dim',n?n+(n>1?' speakers':' speaker')+' not on '+d.build:d.build);}
- const busy=!!(d.updating||d.halted_by);accBusy('fwbox',!!d.updating,busy&&!fwWasBusy);fwWasBusy=busy;
+ const busy=!!(d.updating||d.halted_by||failed.length);accBusy('fwbox',!!d.updating,busy&&!fwWasBusy);fwWasBusy=busy;
 }
 /* One file to one address; the bar and the chip follow the upload. */
 function fwSend(url,f,what){return new Promise(res=>{

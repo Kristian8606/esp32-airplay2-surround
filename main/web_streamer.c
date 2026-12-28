@@ -1081,6 +1081,11 @@ static esp_err_t speaker_fw_get_handler(httpd_req_t *req) {
     cJSON_AddStringToObject(b, "ip", busy.ip);
     cJSON_AddNumberToObject(b, "seconds", busy.seconds);
   }
+  if (busy.failed_count) {
+    cJSON *f = cJSON_AddArrayToObject(r, "failed");
+    for (int i = 0; i < busy.failed_count; ++i)
+      cJSON_AddItemToArray(f, cJSON_CreateString(busy.failed[i]));
+  }
   web_send_json(req, r);
   return ESP_OK;
 }
