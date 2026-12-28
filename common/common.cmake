@@ -63,6 +63,10 @@ function(airplay_embed_web_pages)
     target_add_binary_data(${COMPONENT_LIB}
         "${AIRPLAY_COMMON_DIR}/../web/theme.css" BINARY
         RENAME_TO "web_theme_css")
+    # A speaker's heading on its pages (/board.js).
+    target_add_binary_data(${COMPONENT_LIB}
+        "${AIRPLAY_COMMON_DIR}/../web/board.js" BINARY
+        RENAME_TO "web_board_js")
 endfunction()
 
 # The web_server component calls the role pages (web_role_*), firmware_id(),

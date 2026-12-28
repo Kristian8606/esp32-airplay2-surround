@@ -1,8 +1,8 @@
 #pragma once
 
-/* USB player: a light mono ALAC encoder, measured against
- * esp_alac_enc by strm_bench.c (CONFIG_STREAMER_PLAYER_BENCH, off by default).
- * Not used by any feature. */
+/* The player's light ALAC encoder, one channel or two (strm_player.c),
+ * measured against esp_alac_enc by strm_bench.c
+ * (CONFIG_STREAMER_PLAYER_BENCH, off by default). */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -22,3 +22,9 @@ void alac_lite_init(alac_lite_t *e, int bits, int order);
  * the frame went out uncompressed. */
 size_t alac_lite_encode(alac_lite_t *e, const int32_t *pcm, uint32_t n, uint8_t *out,
                         size_t cap, bool *escaped);
+
+/* The same for two channels, each with its own state (e[0], e[1], both with
+ * the same bits and order): one CPE element, left and right as they are. out
+ * needs n * 2 * bits / 8 + 64 bytes. */
+size_t alac_lite_encode_pair(alac_lite_t e[2], const int32_t *l, const int32_t *r, uint32_t n,
+                             uint8_t *out, size_t cap, bool *escaped);

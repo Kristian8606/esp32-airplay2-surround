@@ -13,15 +13,12 @@
 USB Drive and NAS buttons. Both sources use the same file player.*
 
 **Plug in a USB stick, open USB Drive and press play.** The Streamer
-decodes the file and sends one channel per board using ALAC. For 44.1 or
-48 kHz lossless files, the selected channel can reach the speaker **bit for
-bit** before EQ and volume. Resampling and computed mixes change samples.
+decodes the file and sends each board only its own channel, or both to a
+board with [two speakers](hardware.md#two-speakers-on-one-board), using
+ALAC. For 44.1 or 48 kHz lossless files, the selected channel can reach the
+speaker **bit for bit** before EQ and volume. Resampling and computed mixes
+change samples.
 A stereo album plays on the front pair and, if present, the subwoofer.
-
-> [!IMPORTANT]
-> For a complete 5.1 or 7.1 mix from USB or NAS, use one board per position.
-> A [shared board](hardware.md#two-speakers-on-one-board) plays only the
-> left output's channel for multichannel files.
 
 **What you get**
 

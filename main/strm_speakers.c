@@ -491,13 +491,21 @@ void strm_speakers_send(surround_msg_type_t type, const void *payload,
   xSemaphoreGive(s_lock);
 }
 
+/* The role on the right output of a board with two speakers, else
+ * SURROUND_ROLE_NONE. Caller holds s_lock. */
+static int8_t second_role(const strm_speaker_t *sp) {
+  return sp->config_valid && sp->outputs_valid &&
+                 surround_pair_valid(sp->config.channel, sp->outputs.second)
+             ? sp->outputs.second
+             : SURROUND_ROLE_NONE;
+}
+
 /* Whether id is on this board: 0 its only speaker (both outputs), 1 or 2 the
  * one of two on the left or right output, -1 not here. Caller holds s_lock. */
 static int id_output(const strm_speaker_t *sp, const uint8_t id[6]) {
   if (!strm_same_board(sp->hello.mac, id)) return -1;
   const bool second = (id[0] & STRM_ID_SECOND) != 0U;
-  if (!sp->config_valid || !sp->outputs_valid || !(sp->outputs.flags & SURROUND_OUTPUTS_EACH) ||
-      !surround_pair_valid(sp->config.channel, sp->outputs.second))
+  if (!(sp->outputs.flags & SURROUND_OUTPUTS_EACH) || second_role(sp) == SURROUND_ROLE_NONE)
     return second ? -1 : 0;
   const bool left_second = sp->config.channel > sp->outputs.second;
   return second == left_second ? 1 : 2;
@@ -644,12 +652,15 @@ static void handle_message(strm_speaker_t *sp, uint8_t type, const uint8_t *p,
     }
     case SURROUND_MSG_OUTPUTS: {
       if (len != sizeof(sp->outputs)) break;
+      const int8_t old_second = second_role(sp);
       memcpy(&sp->outputs, p, sizeof(sp->outputs));
       sp->outputs_valid = true;
       if (sp->config_waits) {
         sp->config_waits = false;
         take_config(sp, &sp->config_next);
       }
+      /* One speaker or two is another lane, also with the same left role. */
+      if (second_role(sp) != old_second) audio_changed();
       if (sp->outputs.second != SURROUND_ROLE_NONE)
         AP_LOGI(TAG, "speaker %s: right output channel %d, trim %.1f dB, delay %" PRId32 " us",
                 spk_label(sp), (int)sp->outputs.second, sp->outputs.trim_db10 / 10.0,
@@ -1288,6 +1299,8 @@ esp_err_t strm_speakers_set_outputs(const uint8_t mac[6],
       err = ESP_ERR_NOT_SUPPORTED;
     } else if (sp->outputs.flags & SURROUND_OUTPUTS_BIAMP) {
       err = ESP_ERR_NOT_ALLOWED;
+    } else if (sp->outputs.flags & SURROUND_OUTPUTS_PBTL) {
+      err = ESP_ERR_INVALID_STATE;
     } else {
       send_frame(sp, SURROUND_MSG_SET_OUTPUTS, cfg, sizeof(*cfg));
       err = sp->dead ? ESP_FAIL : ESP_OK;
@@ -1367,7 +1380,8 @@ void strm_speakers_audio_targets(strm_audio_target_t out[SURROUND_MAX_SPEAKERS])
     t->pending_since_us = sp->audio_pending_since_us;
     strlcpy(t->name, spk_label(sp), sizeof(t->name));
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-    t->channel = sp->config_valid ? sp->config.channel : sp->hello.channel;
+    t->lane = surround_lane(sp->config_valid ? sp->config.channel : sp->hello.channel,
+                            second_role(sp));
 #endif
   }
   xSemaphoreGive(s_lock);

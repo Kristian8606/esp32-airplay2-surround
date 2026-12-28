@@ -46,6 +46,8 @@ extern const uint8_t speedtest_html_start[] asm(
 extern const uint8_t speedtest_html_end[] asm("_binary_web_speedtest_html_end");
 extern const uint8_t theme_css_start[] asm("_binary_web_theme_css_start");
 extern const uint8_t theme_css_end[] asm("_binary_web_theme_css_end");
+extern const uint8_t board_js_start[] asm("_binary_web_board_js_start");
+extern const uint8_t board_js_end[] asm("_binary_web_board_js_end");
 
 #define WIFI_CONFIG_BODY_CAP 512
 #define DEVICE_NAME_BODY_CAP 256
@@ -89,6 +91,26 @@ static esp_err_t theme_css_get(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
   return httpd_resp_send(req, (const char *)theme_css_start,
                          (ssize_t)(theme_css_end - theme_css_start));
+}
+
+/* A speaker's heading on every page (web/board.js) and what it says. */
+static esp_err_t board_js_get(httpd_req_t *req) {
+  httpd_resp_set_type(req, "text/javascript; charset=utf-8");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  return httpd_resp_send(req, (const char *)board_js_start,
+                         (ssize_t)(board_js_end - board_js_start));
+}
+
+static esp_err_t board_get(httpd_req_t *req) {
+  char ip[16] = "", name[DEVICE_NAME_CAP] = "";
+  if (wifi_get_ip_str(ip, sizeof(ip)) != ESP_OK) ip[0] = '\0';
+  if (settings_get_device_name(name, sizeof(name)) != ESP_OK) name[0] = '\0';
+  cJSON *r = cJSON_CreateObject();
+  cJSON_AddStringToObject(r, "name", name);
+  cJSON_AddStringToObject(r, "ip", ip);
+  web_role_board(r);
+  web_send_json(req, r);
+  return ESP_OK;
 }
 
 static esp_err_t favicon_get(httpd_req_t *req) {
@@ -397,6 +419,8 @@ static const httpd_uri_t SHARED_HANDLERS[] = {
     {.uri = "/logs", .method = HTTP_GET, .handler = logs_get},
     {.uri = "/speedtest", .method = HTTP_GET, .handler = speedtest_page_get},
     {.uri = "/theme.css", .method = HTTP_GET, .handler = theme_css_get},
+    {.uri = "/board.js", .method = HTTP_GET, .handler = board_js_get},
+    {.uri = "/api/board", .method = HTTP_GET, .handler = board_get},
     {.uri = "/favicon.ico", .method = HTTP_GET, .handler = favicon_get},
     {.uri = "/api/system/info", .method = HTTP_GET, .handler = system_info_get},
     {.uri = "/api/wifi/scan", .method = HTTP_GET, .handler = wifi_scan_get},

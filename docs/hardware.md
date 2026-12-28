@@ -42,7 +42,7 @@ Streamer a heavy 7.1 WAV from the USB stick plays without a stop.
 
 ### Speaker hardware
 
-Start with one board per position. For AirPlay surround you can also
+Start with one board per position, or
 [share a board between two speakers](#two-speakers-on-one-board).
 
 | Part | Notes |
@@ -61,12 +61,12 @@ Start with one board per position. For AirPlay surround you can also
 
 Each system has **one Streamer**. The totals below include it.
 
-| System | Positions | Standard total | Minimum total for AirPlay |
+| System | Positions | One board per speaker | With shared boards |
 |---|---|---:|---:|
-| Stereo | Front L and Front R | 3 | 3 |
-| 2.1 | Front L, Front R and Subwoofer | 4 | 4 |
-| 5.1 | 2.1 plus Centre and Surround L/R | 7 | 6 |
-| 5.1.2 | 5.1 plus Top L/R | 9 | 7 |
+| Stereo | Front L and Front R | 3 | 2 |
+| 2.1 | Front L, Front R and Subwoofer | 4 | 3 |
+| 5.1 | 2.1 plus Centre and Surround L/R | 7 | 5 |
+| 5.1.2 | 5.1 plus Top L/R | 9 | 6 |
 
 A channel without a speaker is simply not played. The **centre carries most
 of the dialogue**, so build it early. Test a front pair with stereo music.
@@ -80,20 +80,20 @@ on that board's tile on the Streamer, then select a pair and **Save**.
 
 | Left amplifier output | Right amplifier output | Typical use |
 |---|---|---|
+| Front Left | Front Right | One board for stereo, or for the fronts of a surround system |
 | Surround Left | Surround Right | One board for both surrounds in 5.1 |
 | Surround Left | Top Left | One board on the left side in 5.1.2 |
 | Surround Right | Top Right | One board on the right side in 5.1.2 |
 
 Use **Swap outputs** and **Save** if the wires run the other way round.
-Each position has independent level, delay, EQ and calibration. Front Left
-and Front Right require separate boards. For 5.1.2 with the fewest boards,
-use both same-side pairs and four boards for the fronts, centre and subwoofer.
+Each position has independent level, delay, EQ and calibration. For 5.1.2
+with the fewest boards, use the front pair, both same-side pairs and one
+board each for the centre and the subwoofer.
 
 **Bi-amp** uses both outputs for the drivers of a single speaker. Connect
-speakers with their own crossover and switch to **Mono** on the EQ page
-before assigning a pair. With multichannel
-**USB or NAS files**, a shared board receives only the left output's channel.
-Use one board per position for full file playback.
+speakers with their own crossover and switch to **One speaker** on the EQ
+page before assigning a pair. A TAS5805M in PBTL has one channel, so it
+cannot drive a pair.
 
 [See the two-output controls](setup.md#two-speakers-on-one-board)
 
@@ -195,7 +195,7 @@ are silent until you choose on its EQ page what is connected.
 |---|---|---|
 | **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | nothing; a subwoofer's low-pass is its **Crossover** on the Streamer's speakers page |
 | **Two channels, one full-range speaker** | L OUT → amp, use one channel | nothing |
-| **Two channels, two speakers** | L OUT → CH1 → first speaker, R OUT → CH2 → second speaker | Mono, then [assign a pair on the Streamer](#two-speakers-on-one-board) |
+| **Two channels, two speakers** | L OUT → CH1 → first speaker, R OUT → CH2 → second speaker | One speaker, then [assign a pair on the Streamer](#two-speakers-on-one-board) |
 | **Two channels, active 2-way (woofer + tweeter)** | L OUT → CH1 → **woofer**, R OUT → CH2 → **tweeter** | **Bi-amp** mode, with its crossover |
 | **Powered speaker / active subwoofer** | L/R OUT → its line input | nothing |
 

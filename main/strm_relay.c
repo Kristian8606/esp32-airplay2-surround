@@ -275,7 +275,7 @@ static uint64_t frame_end(uint64_t i) {
  * same seq and RTP time. The lane is in the RTP header's CC bits (byte 0,
  * low nibble): the speakers read only the 23-bit sequence number from that
  * word and the cipher authenticates bytes 4..11 only, so the frame goes to
- * the speaker unchanged. Lane = role + 2 (mono mix 1, L 2 ... Rrs 9); 0 =
+ * the speaker unchanged. Lanes: surround_lane() (surround_route.h); 0 =
  * every speaker. FLUSH, pacing, hold, joining and stall handling are the
  * shared stream's, as for Apple; a speaker just skips the other lanes. */
 #define STRM_RELAY_LANE_IOV 16
@@ -286,7 +286,7 @@ static uint8_t frame_lane(uint64_t i) {
 
 static bool lane_frame_for(const relay_target_t *t, uint64_t i) {
   const uint8_t lane = frame_lane(i);
-  return lane == 0U || lane == (uint8_t)(t->want.channel + 2);
+  return lane == 0U || lane == t->want.lane;
 }
 
 /* At a frame boundary, past the released frames of other lanes: a speaker

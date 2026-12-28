@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #include "sdkconfig.h"
+#include "surround_route.h"
 
 #define SURROUND_PROTO_VERSION_SWEEPS 12
 
@@ -38,8 +39,10 @@
  * the Streamer sends it no TIME and no PING, and the speaker counts its link
  * timeout from the end of the play. Before, 20 s of sweeps (a bi-amp
  * speaker's alignment) filled the speaker's receive queue with TIME, TCP
- * backed off, and the speaker dropped the link 6 s after the play. */
-#define SURROUND_PROTO_VERSION   17
+ * backed off, and the speaker dropped the link 6 s after the play.
+ * 18: Front Left and Front Right on one board, and the player's lanes with
+ * the two channels of a pair (surround_player_formats.h). */
+#define SURROUND_PROTO_VERSION   18
 #define SURROUND_PROTO_ROOMEQ    1
 #define SURROUND_PROTO_MEASURE   1
 #else
@@ -310,7 +313,6 @@ typedef struct __attribute__((packed)) {
 /* Two speakers on one board: CONFIG's channel, trim and delay are the left
  * amplifier output's, these the right one's. A role set with SET_CONFIG
  * alone goes back to one speaker on both outputs. */
-#define SURROUND_ROLE_NONE (-2) /* second: no second speaker */
 #define SURROUND_OUTPUTS_BIAMP 0x01U /* woofer and tweeter: no second speaker */
 /* Each output's speaker is measured and set by itself: SURROUND_SET_RIGHT,
  * SURROUND_CAL_LEFT / _RIGHT, SURROUND_MEASURE_WAY_LEFT / _RIGHT, and its EQ
@@ -321,12 +323,12 @@ typedef struct __attribute__((packed)) {
 #define SURROUND_OUTPUTS_SILENT  0x04U
 /* The saved EQ could not be used: no filters (bi-amp: the crossover only). */
 #define SURROUND_OUTPUTS_EQ_LOST 0x08U
+/* The amplifier's outputs are joined (PBTL): it plays the left channel only,
+ * so neither bi-amp nor a second speaker. */
+#define SURROUND_OUTPUTS_PBTL    0x10U
 
-/* Both surrounds, or a surround and the top of its side, in either order. */
-static inline bool surround_pair_valid(int a, int b) {
-  const int lo = a < b ? a : b, hi = a < b ? b : a;
-  return (lo == 4 && (hi == 5 || hi == 6)) || (lo == 5 && hi == 7);
-}
+/* Two speakers a board can play, in either order (surround_route.h). */
+static inline bool surround_pair_valid(int a, int b) { return surround_pair_index(a, b) >= 0; }
 
 typedef struct __attribute__((packed)) {
   int8_t second; /* aac_speaker_t, or SURROUND_ROLE_NONE */
@@ -336,9 +338,9 @@ typedef struct __attribute__((packed)) {
 } surround_outputs_t;
 
 /* The whole setting at once, so no half of it is ever heard. The speaker
- * takes it only for a pair it can play (both surrounds, or a surround and the
- * top of its side, in either order) and without bi-amp; it answers CONFIG and
- * OUTPUTS in every case. */
+ * takes it only for a pair it can play (surround_route.h), without bi-amp and
+ * with an amplifier that has two channels; it answers CONFIG and OUTPUTS in
+ * every case. */
 typedef struct __attribute__((packed)) {
   int8_t channel;
   int8_t second;

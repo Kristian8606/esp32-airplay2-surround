@@ -59,6 +59,13 @@ typedef struct {
   int fault_pin;      /* level of the FAULT GPIO, -1 not wired */
 } amp_tas_info_t;
 
+/* The TAS runs in PBTL since the start: one channel, the left one. It cannot
+ * drive a woofer and a tweeter, nor two speakers. False with another
+ * amplifier. */
+bool amp_tas5805m_pbtl(void);
+/* PBTL is saved for the TAS, also while another amplifier is chosen. */
+bool amp_tas5805m_saved_pbtl(void);
+
 /* The latest state; asks the amp task to read the TAS again, so the next
  * call is fresher. */
 void amp_tas5805m_info(amp_tas_info_t *out);

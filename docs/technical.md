@@ -38,8 +38,8 @@ and shares it with the speakers:
 You choose each speaker's role (Front Left, Centre, Subwoofer, …) on the
 Streamer's page, even while music is playing. This diagram shows the
 AirPlay path with one channel per board. The [file player](usb-player.md)
-instead decodes USB and NAS files on the Streamer and sends one ALAC
-channel to each board.
+instead decodes USB and NAS files on the Streamer and sends each board only
+its own channel as ALAC, or both to a board with two speakers.
 
 ```
                        ┌─────────────────────────────┐
@@ -149,7 +149,8 @@ plays 5.1 content on the other six.
 
 With a stereo AirPlay stream every speaker decodes both channels and takes what its
 role needs: **Front L / R** play left / right, **Subwoofer** and **Mono mix**
-play (L + R) / 2, **Centre, Surround and Top** stay silent. 5.1 and 5.1.2 streams
+play (L + R) / 2, **Centre, Surround and Top** stay silent. A board with both
+fronts plays left on one output and right on the other. 5.1 and 5.1.2 streams
 are never touched by this.
 
 ## Decoding and signal path (on each speaker)

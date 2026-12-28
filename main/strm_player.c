@@ -96,11 +96,13 @@ static const char *TAG = "strm_player";
 #define PL_TAG_LEN        16U
 #define PL_NONCE_TAIL     8U
 #define PL_ENC_ORDER      4
-#define PL_LANES          SURROUND_ROLES /* one per role, index role + 1 */
+/* One per role and one per pair on one board: index = surround_lane() - 1. */
+#define PL_LANES          (SURROUND_ROLES + SURROUND_PAIRS)
 /* Sub-frames go to the relay in batches: one send() per ~600-byte
  * sub-frame kept the relay's loop busy waking for each small segment, and
  * 60 % of the player's time went into send() (2026-11-18). */
 #define PL_WBUF           16384U
+#define PL_OUT            (PL_FRAME * 2U * 3U + 64U) /* the largest ALAC frame: a pair, 24 bit */
 #define PL_WBUF_FLUSH     8192U
 
 typedef enum { P_IDLE = 0, P_STARTING, P_PLAYING, P_BUFFERING, P_FINISHING,
@@ -148,6 +150,7 @@ typedef struct {
   int lead_ms;
   uint32_t lane_bytes[PL_LANES]; /* sent per lane, for the status kbit/s */
   uint8_t lane_bits[PL_LANES];   /* 0 = no lane */
+  uint8_t lane_has[PL_LANES];    /* bit 0, 1: the file has the slot's channel */
   double position_s, duration_s;
   /* the last status window (PL_STATUS_LOG_MS): where the time went */
   uint32_t pcm_crc10;  /* CRC-32 of the first 10 s of decoded PCM (0 = not yet) */
@@ -314,13 +317,14 @@ static bool airplay_listen(void) {
 
 /* ---- lanes ---- */
 
+/* One channel for a role, or the two of a pair on one board. */
 typedef struct {
   bool on;
-  int role;
-  surround_sig_t sig;
+  int channels;
+  surround_sig_t sig[2];
   int bits;
   uint32_t ssrc;
-  alac_lite_t enc;
+  alac_lite_t enc[2];
   uint32_t bytes;
 } lane_t;
 
@@ -402,10 +406,10 @@ typedef struct {
   /* lanes */
   lane_t lane[PL_LANES];
   uint32_t speakers_gen;
-  /* the roles last seen, by speaker name: a speaker that changes its role
-   * holds the old lane for the lead, so the player seeks to where it is */
+  /* the lanes last seen, by speaker name: a speaker that changes its lane
+   * holds the old one for the lead, so the player seeks to where it is */
   char spk_name[SURROUND_MAX_SPEAKERS][24];
-  int8_t spk_role[SURROUND_MAX_SPEAKERS];
+  uint8_t spk_lane[SURROUND_MAX_SPEAKERS];
   uint8_t *out;
   uint8_t *pkt;
   uint8_t *wbuf;
@@ -510,6 +514,17 @@ static void anchor_now(player_t *p) {
   }
 }
 
+/* "L", or "L + R" for a pair's lane. */
+static const char *lane_name(int k, char out[12]) {
+  if (k < SURROUND_ROLES) {
+    strlcpy(out, surround_role_name(k - 1), 12);
+  } else {
+    const int8_t *r = surround_pair_roles[k - SURROUND_ROLES];
+    snprintf(out, 12, "%s + %s", surround_role_name(r[0]), surround_role_name(r[1]));
+  }
+  return out;
+}
+
 /* The roles of the speakers connected now: their lanes. */
 static void lanes_refresh(player_t *p) {
   const uint32_t gen = strm_speakers_audio_generation();
@@ -518,54 +533,74 @@ static void lanes_refresh(player_t *p) {
   strm_audio_target_t t[SURROUND_MAX_SPEAKERS];
   strm_speakers_audio_targets(t);
   bool want[PL_LANES] = {false};
+  char was[12], is[12];
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
-    if (!t[i].name[0]) continue;
-    const int role = t[i].channel;
-    if (role >= -1 && role < 8) want[role + 1] = true;
+    if (!t[i].name[0] || t[i].lane < 1U || t[i].lane > PL_LANES) continue;
+    want[t[i].lane - 1U] = true;
     for (size_t j = 0; j < SURROUND_MAX_SPEAKERS; ++j) {
-      if (strcmp(p->spk_name[j], t[i].name) != 0 || p->spk_role[j] == role) continue;
-      ESP_LOGI(TAG, "speaker %s: role %s -> %s", t[i].name, surround_role_name(p->spk_role[j]),
-               surround_role_name(role));
+      if (strcmp(p->spk_name[j], t[i].name) != 0 || p->spk_lane[j] == t[i].lane) continue;
+      ESP_LOGI(TAG, "speaker %s: role %s -> %s", t[i].name, lane_name(p->spk_lane[j] - 1, was),
+               lane_name(t[i].lane - 1, is));
       if (p->playing) p->reseek_at_us = esp_timer_get_time() + PL_RESEEK_DELAY_US;
     }
   }
+  memset(p->spk_name, 0, sizeof(p->spk_name));
   for (size_t i = 0; i < SURROUND_MAX_SPEAKERS; ++i) {
+    if (t[i].lane < 1U || t[i].lane > PL_LANES) continue;
     strlcpy(p->spk_name[i], t[i].name, sizeof(p->spk_name[i]));
-    p->spk_role[i] = t[i].channel;
+    p->spk_lane[i] = t[i].lane;
   }
   const bool mc = p->wav.layout >= 6;
   int kbps = 0;
   for (int k = 0; k < PL_LANES; ++k) {
     lane_t *l = &p->lane[k];
-    const int role = k - 1;
-    const surround_sig_t sig = surround_role_signal(role, p->wav.layout, p->wav.present);
-    const bool on = want[k] && sig.kind != SURROUND_SIG_NONE;
+    const int pair = k - SURROUND_ROLES; /* >= 0: the two channels of a pair */
+    const surround_sig_t sig[2] = {
+        surround_role_signal(pair >= 0 ? surround_pair_roles[pair][0] : k - 1, p->wav.layout,
+                             p->wav.present),
+        surround_role_signal(pair >= 0 ? surround_pair_roles[pair][1] : SURROUND_ROLE_NONE,
+                             p->wav.layout, p->wav.present)};
+    /* a pair of which the file has one (5.1 has no Top): the other is silent */
+    const bool on = want[k] && (sig[0].kind != SURROUND_SIG_NONE ||
+                                sig[1].kind != SURROUND_SIG_NONE);
     if (on && !l->on) {
       memset(l, 0, sizeof(*l));
-      l->role = role;
-      l->sig = sig;
-      l->bits = sig.kind == SURROUND_SIG_CHANNEL ? p->pcm_bits : 24;
-      const airplay_audio_format_t *f = surround_player_lane_format(p->rate, l->bits, mc);
+      l->channels = pair >= 0 ? 2 : 1;
+      l->sig[0] = sig[0];
+      l->sig[1] = sig[1];
+      l->bits = pair >= 0 || sig[0].kind == SURROUND_SIG_CHANNEL ? p->pcm_bits : 24;
+      const airplay_audio_format_t *f =
+          surround_player_format_of(l->channels, p->rate, l->bits, mc);
       if (!f) continue;
       l->ssrc = f->ssrc;
-      alac_lite_init(&l->enc, l->bits, PL_ENC_ORDER);
+      if (pair >= 0) l->ssrc |= (uint32_t)pair << SURROUND_PLAYER_SSRC_PAIR_SHIFT;
+      alac_lite_init(&l->enc[0], l->bits, PL_ENC_ORDER);
+      alac_lite_init(&l->enc[1], l->bits, PL_ENC_ORDER);
       l->on = true;
       /* it would be heard only after the lead: start again from where the
        * speakers are, once the speakers settle */
       if (p->playing) p->reseek_at_us = esp_timer_get_time() + PL_RESEEK_DELAY_US;
-      ESP_LOGI(TAG, "lane %s (%s): %s", surround_role_name(role),
-               sig.kind == SURROUND_SIG_CHANNEL ? "its channel"
-               : sig.kind == SURROUND_SIG_HALF_LR ? "0.5 (L + R)" : "mean without LFE",
+      ESP_LOGI(TAG, "lane %s (%s): %s", lane_name(k, is),
+               pair >= 0 ? (sig[1].kind == SURROUND_SIG_NONE   ? "the first one's channel"
+                            : sig[0].kind == SURROUND_SIG_NONE ? "the second one's channel"
+                                                               : "its channels")
+               : sig[0].kind == SURROUND_SIG_CHANNEL ? "its channel"
+               : sig[0].kind == SURROUND_SIG_HALF_LR ? "0.5 (L + R)" : "mean without LFE",
                f->name);
     } else if (!on && l->on) {
       l->on = false;
-      ESP_LOGI(TAG, "lane %s: no speaker with this role now", surround_role_name(role));
+      ESP_LOGI(TAG, "lane %s: no speaker with this role now", lane_name(k, is));
     }
-    if (l->on) kbps += (int)((int64_t)p->rate * l->bits * 3 / 4 / 1000);
+    if (l->on) kbps += (int)((int64_t)p->rate * l->channels * l->bits * 3 / 4 / 1000);
   }
   p->max_lead_ns = kbps > PL_BUSY_KBPS ? PL_MAX_LEAD_BUSY_NS : PL_MAX_LEAD_NS;
   taskENTER_CRITICAL(&s_mux);
-  for (int k = 0; k < PL_LANES; ++k) s_st.lane_bits[k] = p->lane[k].on ? (uint8_t)p->lane[k].bits : 0;
+  for (int k = 0; k < PL_LANES; ++k) {
+    const lane_t *l = &p->lane[k];
+    s_st.lane_bits[k] = l->on ? (uint8_t)l->bits : 0;
+    s_st.lane_has[k] = (l->sig[0].kind != SURROUND_SIG_NONE ? 1U : 0U) |
+                       (l->sig[1].kind != SURROUND_SIG_NONE ? 2U : 0U);
+  }
   taskEXIT_CRITICAL(&s_mux);
 }
 
@@ -604,11 +639,11 @@ static bool flush_wbuf(player_t *p) {
   return ok;
 }
 
-/* The lane's samples of the frame in p->pcm, sign-extended to its bits. */
-static void lane_samples(const player_t *p, const lane_t *l, int32_t *x) {
-  switch (l->sig.kind) {
+/* A lane's samples of the frame in p->pcm, sign-extended to its bits. */
+static void lane_samples(const player_t *p, const surround_sig_t *sig, int32_t *x) {
+  switch (sig->kind) {
     case SURROUND_SIG_CHANNEL:
-      memcpy(x, p->pcm[l->sig.channel], sizeof(int32_t) * PL_FRAME);
+      memcpy(x, p->pcm[sig->channel], sizeof(int32_t) * PL_FRAME);
       break;
     case SURROUND_SIG_HALF_LR: {
       const int32_t *a = p->pcm[0], *b = p->pcm[1];
@@ -638,6 +673,16 @@ static void lane_samples(const player_t *p, const lane_t *l, int32_t *x) {
   }
 }
 
+/* A pair's lane: always the file's own channels, or silence for one it does
+ * not have. */
+static size_t lane_encode_pair(player_t *p, lane_t *l) {
+  static const int32_t silence[PL_FRAME];
+  const int32_t *x[2];
+  for (int c = 0; c < 2; ++c)
+    x[c] = l->sig[c].kind == SURROUND_SIG_CHANNEL ? p->pcm[l->sig[c].channel] : silence;
+  return alac_lite_encode_pair(l->enc, x[0], x[1], PL_FRAME, p->out, PL_OUT, NULL);
+}
+
 /* One RTP frame: a sub-frame per lane, same seq and RTP time. */
 static bool send_frame(player_t *p) {
   lanes_refresh(p);
@@ -647,8 +692,13 @@ static bool send_frame(player_t *p) {
     lane_t *l = &p->lane[k];
     if (!l->on) continue;
     const int64_t t0 = esp_timer_get_time();
-    lane_samples(p, l, x);
-    const size_t n = alac_lite_encode(&l->enc, x, PL_FRAME, p->out, PL_FRAME * 3U + 64U, NULL);
+    size_t n;
+    if (l->channels == 2) {
+      n = lane_encode_pair(p, l);
+    } else {
+      lane_samples(p, &l->sig[0], x);
+      n = alac_lite_encode(&l->enc[0], x, PL_FRAME, p->out, PL_OUT, NULL);
+    }
     p->t_enc_us += esp_timer_get_time() - t0;
     if (!n) continue;
     const size_t wire = 2U + 12U + n + PL_TAG_LEN + PL_NONCE_TAIL;
@@ -657,7 +707,7 @@ static bool send_frame(player_t *p) {
     b[0] = (uint8_t)(wire >> 8);
     b[1] = (uint8_t)wire;
     uint8_t *h = b + 2;
-    put_be32(h, 0x80000000U | ((uint32_t)(l->role + 2) << 24) | (p->seq & PL_SEQ_MASK));
+    put_be32(h, 0x80000000U | ((uint32_t)(k + 1) << 24) | (p->seq & PL_SEQ_MASK));
     put_be32(h + 4, p->rtp);
     put_be32(h + 8, l->ssrc);
     uint8_t nonce[12] = {0};
@@ -2971,7 +3021,7 @@ static void player_run(int start) {
   p->sock = -1;
   p->buf = heap_caps_malloc(PL_HEADER_MAX + 16U, MALLOC_CAP_SPIRAM);
   p->buf_cap = PL_HEADER_MAX;
-  p->out = heap_caps_malloc(PL_FRAME * 3U + 64U, MALLOC_CAP_SPIRAM);
+  p->out = heap_caps_malloc(PL_OUT, MALLOC_CAP_SPIRAM);
   p->pkt = NULL;
   p->wbuf = heap_caps_malloc(PL_WBUF, MALLOC_CAP_SPIRAM);
   if (!p->buf || !p->out || !p->wbuf) {
@@ -3502,22 +3552,32 @@ bool strm_player_button(uint8_t command) {
   }
 }
 
-bool strm_player_lane_status(int role, int *channels, int *output_channel, char *label,
-                           size_t label_len) {
+bool strm_player_lane_status(int role, int second, int *channels, int *output_channel,
+                             char *label, size_t label_len) {
   /* the speaker's names (aac_speaker_name), so the page reads both alike */
   static const char *const names[] = {
       "Mono mix",           "Front Left (L)",      "Front Right (R)",
       "Centre (C)",         "Subwoofer (LFE)",     "Surround Left (Ls)",
       "Surround Right (Rs)", "Top Left (Ltm)",     "Top Right (Rtm)"};
-  if (role < -1 || role + 1 >= PL_LANES || role + 1 >= (int)(sizeof(names) / sizeof(names[0])) ||
+  if (role < -1 || role + 1 >= (int)(sizeof(names) / sizeof(names[0])) ||
       !atomic_load(&s_owns))
     return false;
+  const bool pair = surround_pair_index(role, second) >= 0;
+  const int k = surround_lane(role, second) - 1;
   taskENTER_CRITICAL(&s_mux);
   const int ch = s_st.channels;
-  const bool lane = s_st.lane_bits[role + 1] != 0;
+  const bool lane = s_st.lane_bits[k] != 0;
+  const unsigned has = s_st.lane_has[k];
   taskEXIT_CRITICAL(&s_mux);
   if (ch <= 2) return false; /* stereo and mono: the page's own stereo table is right */
   *channels = ch;
+  if (pair) { /* slot 0 is the lower role's; the label says the output, as the decoder's does */
+    const bool left = lane && (has & (role < second ? 1U : 2U)) != 0U;
+    const bool right = lane && (has & (role < second ? 2U : 1U)) != 0U;
+    *output_channel = left ? role : right ? second : -1;
+    strlcpy(label, left && right ? "pair" : left ? "left" : right ? "right" : "silent", label_len);
+    return true;
+  }
   *output_channel = lane ? role : -1;
   strlcpy(label, lane ? names[role + 1] : "silent", label_len);
   return true;
@@ -3703,7 +3763,14 @@ static esp_err_t status_handler(httpd_req_t *req) {
   for (int k = 0; lanes && k < PL_LANES; ++k) {
     if (!st.lane_bits[k]) continue;
     cJSON *l = cJSON_CreateObject();
-    cJSON_AddStringToObject(l, "role", surround_role_name(k - 1));
+    if (k < SURROUND_ROLES) {
+      cJSON_AddStringToObject(l, "role", surround_role_name(k - 1));
+    } else {
+      cJSON_AddStringToObject(l, "role",
+                              surround_role_name(surround_pair_roles[k - SURROUND_ROLES][0]));
+      cJSON_AddStringToObject(l, "second",
+                              surround_role_name(surround_pair_roles[k - SURROUND_ROLES][1]));
+    }
     cJSON_AddNumberToObject(l, "bits", st.lane_bits[k]);
     cJSON_AddNumberToObject(l, "sent_kib", st.lane_bytes[k] / 1024U);
     cJSON_AddItemToArray(lanes, l);

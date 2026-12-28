@@ -15,6 +15,9 @@
 #include "alac_decoder.h"
 #include "airplay_log.h"
 #include "amp_control.h"
+#if CONFIG_SPK_AMP_TAS5805M
+#include "amp_tas5805m.h"
+#endif
 #include "audio_eq.h"
 #include "audio_loudness.h"
 #include "sound_engine.h"
@@ -226,9 +229,10 @@ static uint32_t front_highpass_hz(void) {
 /* Which part of a stereo source this speaker plays, as an AV receiver does
  * it: the front pair plays left and right, the subwoofer the mix of both
  * (its own crossover keeps the bass), centre and surrounds are silent. A
- * "mono mix" speaker plays the mix. */
+ * "mono mix" speaker plays the mix. A board with both front speakers plays
+ * each side on its own output. */
 static void apply_stereo_route(void) {
-  const int role = aac_decoder_get_speaker();
+  const int role = aac_decoder_get_speaker(), second = aac_decoder_get_second();
   sound_stereo_route_t route;
   switch (role) {
     case AAC_SPEAKER_L:
@@ -249,6 +253,8 @@ static void apply_stereo_route(void) {
       route = SOUND_STEREO_ROUTE_MONO;
       break;
   }
+  if (role == AAC_SPEAKER_L && second == AAC_SPEAKER_R) route = SOUND_STEREO_ROUTE_STEREO;
+  if (role == AAC_SPEAKER_R && second == AAC_SPEAKER_L) route = SOUND_STEREO_ROUTE_SWAPPED;
   /* REW mode: every speaker takes the sum, so choosing the one that plays
    * (an output mute after the FIFO) is heard at once. */
   const bool measure = measure_active();
@@ -264,8 +270,9 @@ static void apply_stereo_route(void) {
       role == AAC_SPEAKER_LFE && !measure ? (uint32_t)s_lfe_gain_db : 0U;
   sound_engine_set_lfe_gain_db(lfe_gain);
   sound_engine_set_front_highpass_hz(front_highpass_hz());
-  static const char *const names[] = {"stereo", "left", "right", "mono mix",
-                                      "silent", "L+R (REW mode)"};
+  static const char *const names[] = {
+      "left and right", "left", "right", "mono mix", "silent", "L+R (REW mode)",
+      "right on the left output, left on the right"};
   if (role == AAC_SPEAKER_LFE) {
     char hz[16];
     AP_LOGI(TAG, "stereo sources: %s (role %s), crossover %s, LFE gain +%" PRIu32
@@ -290,6 +297,15 @@ static bool biamp_set(void) {
 }
 
 static bool two_speakers(void) { return aac_decoder_get_second() != AAC_SPEAKER_NONE; }
+
+/* The amplifier has one channel (TAS5805M in PBTL): no second speaker. */
+static bool one_channel_amp(void) {
+#if CONFIG_SPK_AMP_TAS5805M
+  return amp_tas5805m_pbtl();
+#else
+  return false;
+#endif
+}
 
 static void apply_volume(void) {
   const int32_t second = two_speakers() ? s_second_trim_db10 : s_trim_db10;
@@ -373,7 +389,8 @@ static void send_config(int fd) {
       .delay_us = s_second_delay_us,
       .flags = SURROUND_OUTPUTS_EACH | (eq.biamp ? SURROUND_OUTPUTS_BIAMP : 0U) |
                (eq.silent ? SURROUND_OUTPUTS_SILENT : 0U) |
-               (eq.eq_lost ? SURROUND_OUTPUTS_EQ_LOST : 0U),
+               (eq.eq_lost ? SURROUND_OUTPUTS_EQ_LOST : 0U) |
+               (one_channel_amp() ? SURROUND_OUTPUTS_PBTL : 0U),
   };
   (void)send_msg(fd, SURROUND_MSG_OUTPUTS, &o, sizeof(o));
 #endif
@@ -646,6 +663,8 @@ static void set_outputs(int fd, const surround_set_outputs_t *m) {
             range ? ", not a pair" : ", level or delay out of range");
   } else if (biamp_set()) {
     AP_LOGW(TAG, "CMD set_outputs refused: the outputs are bi-amp (woofer and tweeter)");
+  } else if (one_channel_amp()) {
+    AP_LOGW(TAG, "CMD set_outputs refused: the amplifier is in PBTL (one channel)");
   } else {
     const int was = aac_decoder_get_speaker(), was_second = aac_decoder_get_second();
     aac_decoder_set_speakers(m->channel, m->second);
@@ -1237,6 +1256,8 @@ esp_err_t spk_link_start(void) {
   if (second != AAC_SPEAKER_NONE) {
     if (biamp_set())
       ESP_LOGW(TAG, "two speakers are set, but the outputs are bi-amp: one speaker");
+    else if (one_channel_amp())
+      ESP_LOGW(TAG, "two speakers are set, but the amplifier is in PBTL: only the left one plays");
     else
       aac_decoder_set_speakers(aac_decoder_get_speaker(), (int)second);
   }

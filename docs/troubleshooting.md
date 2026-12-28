@@ -21,9 +21,8 @@
 - **Test limits.** The results here cover up to seven speakers. They do
   not establish performance with all eight positions playing together,
   stereo routing with a subwoofer, oscilloscope timing or weak Wi-Fi.
-- **Two speakers on one board.** Only the [three surround and Top
-  combinations](hardware.md#two-speakers-on-one-board) work. Multichannel
-  USB and NAS files play only the left output's channel on a shared board.
+- **Two speakers on one board.** Only the [four listed
+  pairs](hardware.md#two-speakers-on-one-board) work.
 - **Late joins:** a speaker that connects during a film waits for the next
   skip or seek; until then it stays silent.
 - **One access point.** All boards must be associated with the same access
@@ -75,7 +74,7 @@
 | Apple TV sends stereo only | Check **Now playing**. The app or track may offer only stereo over AirPlay, even with an Atmos label. |
 | Dialogue is missing on the front pair | For a 5.1 or 5.1.2 film, assign a Centre speaker. Front Left and Front Right play only their own channels. Test a new pair with stereo music first. |
 | Top speakers are silent | Check the format. Stereo and 5.1 have no Top channels. For 5.1.2, choose **Settings → AirPlay Formats → All (up to 5.1.2)** and reconnect. |
-| Only one speaker of a pair plays | Check the [board's two roles](setup.md#two-speakers-on-one-board), the incoming format and the source. A 5.1 stream has no heights. The file player sends one channel per board. |
+| Only one speaker of a pair plays | Check the [board's two roles](setup.md#two-speakers-on-one-board), the incoming format and the source. A 5.1 stream has no heights. |
 | Subwoofer silent with surround music | Normal: most music has no LFE. Try a film. |
 | Dropouts | Wi-Fi signal at that speaker and at the Streamer (`/speedtest`, RSSI under **System** in the settings). |
 | One speaker early or late | Its **Delay** on `/speakers`; its **Output Latency** (DSP, external processors). |

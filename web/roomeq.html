@@ -2331,7 +2331,7 @@ async function calculate(cd,silent){
  if(whole){if(!both.length){say('Measure both drivers together first (beside Measure: Both together, or All three).','err');return;}
   ways.push({role:'full',ms:both,out:-1});}
  else if(biamp&&!tw.length&&!wf.length){say('This speaker is bi-amped: measure each driver (beside Measure: Each driver, or All three).','err');return;}
- if(low&&biamp){say('The subwoofer is set to Bi-amp on its EQ page: set it to Mono first.','err');return;}
+ if(low&&biamp){say('The subwoofer is set to Bi-amp on its EQ page: set it to One speaker first.','err');return;}
  if(!biamp&&(tw.length||wf.length)){say('These measurements are per driver, but the speaker is not bi-amped now.','err');return;}
  const outOf=w=>w.outputs==='left'?0:w.outputs==='right'?1:-1;
  if(whole){}

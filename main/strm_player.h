@@ -95,9 +95,12 @@ bool strm_player_button(uint8_t command);
  * cannot say which channel it plays (an Apple 5.1 stream it decodes itself).
  * While the player holds the speakers with more than 2 channels: true, with
  * the file's channels, the role's channel (-1 for the mono mix) and a label
- * like the speaker's own ("Centre (C)", or "silent" with no lane). */
-bool strm_player_lane_status(int role, int *channels, int *output_channel, char *label,
-                           size_t label_len);
+ * like the speaker's own ("Centre (C)", or "silent" with no lane). second:
+ * the role on the right output of a board with two speakers
+ * (SURROUND_ROLE_NONE: one); the label then says which of them the file has:
+ * "pair", "left", "right" or "silent". */
+bool strm_player_lane_status(int role, int second, int *channels, int *output_channel,
+                             char *label, size_t label_len);
 
 /* The queue has a usb: file (the drive is pulled out). */
 bool strm_player_plays_usb(void);

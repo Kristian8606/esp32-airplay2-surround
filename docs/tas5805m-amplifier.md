@@ -141,7 +141,7 @@ admin password, when one is set.
 | **Mode** | **Normal** (default): 100 % is the loudest output the supply gives without clipping. **Full gain**: 100 % is the amplifier's full output, 0 dB, 29.5 V peak, whatever the supply; what goes above the supply is cut off ([Full gain](#full-gain)). Switching to Full gain asks first. Either way the level moves so the speaker plays as loud as before. |
 | **Level** | the level setting in % ([Choosing the level](#choosing-the-level)). Beside it the gain in dB, the peak voltage at the outputs and the power into the impedance below (in Full gain no power: the supply decides what is left of the peaks). Applied at once, also while playing, with a soft mute around the step so it does not click. Above 70 % it asks first. |
 | **Speaker impedance (Ω)** | only for the power shown; it changes nothing. Kept by the browser. Hidden in Full gain. |
-| **Outputs** | **BTL**: two channels (woofer + tweeter). **PBTL**: one channel, outputs in parallel (subwoofer). It must match how the board is wired ([BTL and PBTL](#btl-and-pbtl)). A change asks and restarts. |
+| **Outputs** | **BTL**: two channels (woofer + tweeter). **PBTL**: one channel, outputs in parallel (subwoofer). It must match how the board is wired ([BTL and PBTL](#btl-and-pbtl)). PBTL is refused while the board drives two speakers or is set to Bi-amp. A change asks and restarts. |
 | **Since boot** | how often each fault came up since the speaker started (or the last Clear) |
 | **Try again** | only when the card is red: three more attempts to find the TAS, without a restart. Useful after fixing a wire. |
 | **Clear faults** | clears the faults the TAS keeps and the counters. Some faults keep the outputs off until cleared, on purpose: fix the cause first. |

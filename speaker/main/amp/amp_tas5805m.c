@@ -262,6 +262,8 @@ typedef struct {
 } tas_cfg_t;
 static portMUX_TYPE s_cfg_mux = portMUX_INITIALIZER_UNLOCKED;
 static tas_cfg_t s_cfg = {.pct = TAS_LEVEL_DEFAULT};
+/* The TAS is used, in PBTL: set once, by amp_tas5805m_load_settings(). */
+static bool s_one_channel;
 
 static void tas_load_settings(void) {
   portENTER_CRITICAL(&s_cfg_mux);
@@ -891,6 +893,15 @@ void amp_tas5805m_load_settings(void) {
   portENTER_CRITICAL(&s_cfg_mux);
   s_cfg = c;
   portEXIT_CRITICAL(&s_cfg_mux);
+  s_one_channel = kind != TAS_KIND_GPIO && c.pbtl;
+}
+
+bool amp_tas5805m_pbtl(void) { return s_one_channel; }
+
+bool amp_tas5805m_saved_pbtl(void) {
+  int32_t kind = TAS_KIND_TAS, pbtl = 0, pct = TAS_LEVEL_DEFAULT, mod = 0;
+  (void)settings_get_amp(&kind, &pbtl, &pct, &mod);
+  return pbtl != 0;
 }
 
 bool amp_tas5805m_selected(void) {

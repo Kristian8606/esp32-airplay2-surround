@@ -107,7 +107,9 @@ void strm_speakers_fw_busy(strm_fw_busy_t *out);
  * next strm_speakers_list() shows. ESP_ERR_NOT_FOUND when not connected. */
 esp_err_t strm_speakers_set_config(const uint8_t mac[6],
                                  const surround_set_config_t *cfg);
-/* Two speakers on one board. ESP_ERR_NOT_SUPPORTED: its firmware cannot. */
+/* Two speakers on one board. ESP_ERR_NOT_SUPPORTED: its firmware cannot;
+ * _NOT_ALLOWED: its outputs are bi-amp; _INVALID_STATE: its amplifier is in
+ * PBTL (one channel). */
 esp_err_t strm_speakers_set_outputs(const uint8_t mac[6],
                                   const surround_set_outputs_t *cfg);
 
@@ -154,9 +156,9 @@ typedef struct {
   int64_t pending_since_us;
   char name[24];
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
-  /* Its role (aac_speaker_t, -1 = mono mix): the player's lane it takes
-   * (strm_relay.c lane mode). */
-  int8_t channel;
+  /* The player's lane for its role, or for the two of a pair
+   * (surround_route.h surround_lane(); strm_relay.c lane mode). */
+  uint8_t lane;
 #endif
 } strm_audio_target_t;
 

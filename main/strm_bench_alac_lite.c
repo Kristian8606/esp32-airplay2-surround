@@ -1,4 +1,4 @@
-/* USB player: a light mono ALAC encoder. See strm_bench_alac_lite.h.
+/* The player's light ALAC encoder. See strm_bench_alac_lite.h.
  *
  * The bitstream is standard ALAC as Apple's reference decoder reads it
  * (alac, Apache License 2.0: ALACDecoder.cpp, dp_dec.c unpc_block,
@@ -11,6 +11,11 @@
  *   at 24 bit the shifted-off low bytes (8 bits per sample), then the
  *   residuals in adaptive Golomb code with the cookie's mb/pb/kb 10/40/14;
  *   escape: the samples raw; then ID_END (3) and byte alignment.
+ *
+ * Two channels are one CPE element (tag 1): one header, mixRes 0 (no
+ * mid/side), then both channels' predictors, the low bytes of both in turn,
+ * the left residuals, the right ones. The decoder works with one bit more
+ * per channel there, also without mid/side.
  *
  * What makes it light against the reference encoder: one predictor order,
  * no search for the best order or shift, one pass over the frame. The
@@ -44,6 +49,7 @@
 #define AG_N_MAX_MEAN_CLAMP 0xffffU
 #define AG_N_MEAN_CLAMP_VAL 0xffffU
 #define ALAC_ID_SCE 0U
+#define ALAC_ID_CPE 1U
 #define ALAC_ID_END 7U
 
 /* ---- bit writer, most significant bit first ---- */
@@ -52,23 +58,23 @@ typedef struct {
   uint8_t *p;
   size_t cap, pos;
   uint64_t acc;
-  int n; /* bits in acc not yet written, < 8 between calls */
+  unsigned n; /* bits in acc not yet written, < 8 between calls */
   bool full;
 } bw_t;
 
 static inline void bw_put(bw_t *w, uint32_t v, unsigned nbits) {
   if (nbits < 32U) v &= (1U << nbits) - 1U;
   w->acc = (w->acc << nbits) | v;
-  w->n += (int)nbits;
-  while (w->n >= 8) {
-    w->n -= 8;
+  w->n += nbits;
+  while (w->n >= 8U) {
+    w->n -= 8U;
     if (w->pos < w->cap) w->p[w->pos++] = (uint8_t)(w->acc >> w->n);
     else w->full = true;
   }
 }
 
 static void bw_align(bw_t *w) {
-  if (w->n) bw_put(w, 0, (unsigned)(8 - w->n));
+  if (w->n) bw_put(w, 0, 8U - w->n);
 }
 
 /* ---- adaptive Golomb (ag_enc.c dyn_comp) ---- */
@@ -181,6 +187,9 @@ static void predict(const int32_t *x, int32_t *r, uint32_t num, int16_t *c, int 
   }
 }
 
+/* The frame and its residuals: internal RAM, one caller at a time. */
+static int32_t s_x[LITE_MAX_N], s_res[2][LITE_MAX_N];
+
 void alac_lite_init(alac_lite_t *e, int bits, int order) {
   memset(e, 0, sizeof(*e));
   e->bits = bits;
@@ -188,14 +197,18 @@ void alac_lite_init(alac_lite_t *e, int bits, int order) {
   e->coefs[0] = 1 << LITE_DENSHIFT; /* start as "the previous sample" */
 }
 
-static size_t escape_frame(const alac_lite_t *e, const int32_t *pcm, uint32_t n, uint8_t *out,
-                           size_t cap) {
+/* The samples raw; r is NULL for one channel. */
+static size_t escape_frame(int bits, const int32_t *l, const int32_t *r, uint32_t n,
+                           uint8_t *out, size_t cap) {
   bw_t w = {.p = out, .cap = cap};
-  bw_put(&w, ALAC_ID_SCE, 3);
+  bw_put(&w, r ? ALAC_ID_CPE : ALAC_ID_SCE, 3);
   bw_put(&w, 0, 4);
   bw_put(&w, 0, 12);
   bw_put(&w, 1, 4); /* partial 0, shift 0, escape 1 */
-  for (uint32_t i = 0; i < n; ++i) bw_put(&w, (uint32_t)pcm[i], (unsigned)e->bits);
+  for (uint32_t i = 0; i < n; ++i) {
+    bw_put(&w, (uint32_t)l[i], (unsigned)bits);
+    if (r) bw_put(&w, (uint32_t)r[i], (unsigned)bits);
+  }
   bw_put(&w, ALAC_ID_END, 3);
   bw_align(&w);
   return w.full ? 0 : w.pos;
@@ -203,7 +216,7 @@ static size_t escape_frame(const alac_lite_t *e, const int32_t *pcm, uint32_t n,
 
 size_t alac_lite_encode(alac_lite_t *e, const int32_t *pcm, uint32_t n, uint8_t *out,
                         size_t cap, bool *escaped) {
-  static int32_t x[LITE_MAX_N], r[LITE_MAX_N]; /* internal RAM; one caller at a time */
+  int32_t *x = s_x, *r = s_res[0];
   if (escaped) *escaped = false;
   if (n == 0 || n > LITE_MAX_N) return 0;
   const uint32_t shift = e->bits == 24 ? 1U : 0U;
@@ -232,7 +245,52 @@ size_t alac_lite_encode(alac_lite_t *e, const int32_t *pcm, uint32_t n, uint8_t 
   const size_t raw = ((size_t)n * (size_t)e->bits + 23U + 3U + 7U) / 8U;
   if (w.full || w.pos >= raw) {
     if (escaped) *escaped = true;
-    return escape_frame(e, pcm, n, out, cap);
+    return escape_frame(e->bits, pcm, NULL, n, out, cap);
+  }
+  return w.pos;
+}
+
+size_t alac_lite_encode_pair(alac_lite_t e[2], const int32_t *l, const int32_t *r, uint32_t n,
+                             uint8_t *out, size_t cap, bool *escaped) {
+  int32_t *x = s_x;
+  const int32_t *pcm[2] = {l, r};
+  if (escaped) *escaped = false;
+  if (n == 0 || n > LITE_MAX_N || e[0].bits != e[1].bits || e[0].order != e[1].order) return 0;
+  const uint32_t shift = e[0].bits == 24 ? 1U : 0U;
+  const uint32_t chanbits = (uint32_t)e[0].bits - shift * 8U + 1U; /* a CPE's one bit more */
+  int16_t c0[2][8];
+  for (int c = 0; c < 2; ++c) {
+    for (uint32_t i = 0; i < n; ++i) x[i] = shift ? pcm[c][i] >> 8 : pcm[c][i];
+    memcpy(c0[c], e[c].coefs, sizeof(c0[c]));
+    predict(x, s_res[c], n, e[c].coefs, e[c].order, chanbits);
+  }
+
+  bw_t w = {.p = out, .cap = cap};
+  bw_put(&w, ALAC_ID_CPE, 3);
+  bw_put(&w, 0, 4);
+  bw_put(&w, 0, 12);
+  bw_put(&w, shift << 1, 4); /* partial 0, bytesShifted, escape 0 */
+  bw_put(&w, 0, 8);          /* mixBits */
+  bw_put(&w, 0, 8);          /* mixRes: no mid/side */
+  for (int c = 0; c < 2; ++c) {
+    bw_put(&w, (0U << 4) | LITE_DENSHIFT, 8);
+    bw_put(&w, (LITE_PB_FACTOR << 5) | (uint32_t)e[c].order, 8);
+    for (int k = 0; k < e[c].order; ++k) bw_put(&w, (uint16_t)c0[c][k], 16);
+  }
+  if (shift)
+    for (uint32_t i = 0; i < n; ++i) {
+      bw_put(&w, (uint32_t)l[i] & 0xffU, 8);
+      bw_put(&w, (uint32_t)r[i] & 0xffU, 8);
+    }
+  ag_encode(&w, s_res[0], n, chanbits);
+  ag_encode(&w, s_res[1], n, chanbits);
+  bw_put(&w, ALAC_ID_END, 3);
+  bw_align(&w);
+
+  const size_t raw = ((size_t)n * 2U * (size_t)e[0].bits + 23U + 3U + 7U) / 8U;
+  if (w.full || w.pos >= raw) {
+    if (escaped) *escaped = true;
+    return escape_frame(e[0].bits, l, r, n, out, cap);
   }
   return w.pos;
 }

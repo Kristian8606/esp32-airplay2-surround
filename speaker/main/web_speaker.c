@@ -21,6 +21,7 @@
 #include "spk_link.h"
 #if CONFIG_SPK_AMP_TAS5805M
 #include "amp_backend.h"
+#include "amp_tas5805m.h"
 #include "web_amp.h"
 #endif
 
@@ -591,6 +592,14 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
                         "Set one speaker on the Streamer's page before Bi-amp");
     return ESP_ERR_INVALID_ARG;
   }
+#if CONFIG_SPK_AMP_TAS5805M
+  if (cfg.output_mode == AUDIO_EQ_OUTPUT_BIAMP && amp_tas5805m_pbtl()) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST,
+                        "The amplifier is set to PBTL (one channel). "
+                        "Set it to BTL on the speaker's page before Bi-amp");
+    return ESP_ERR_INVALID_ARG;
+  }
+#endif
 
   const int output = eq_role_output(req);
   if (output == -2) return eq_role_gone(req);
@@ -634,6 +643,50 @@ static esp_err_t eq_post_handler(httpd_req_t *req) {
 }
 
 const char *web_role_name(void) { return "speaker"; }
+
+/* "Front Left", without the channel's short name after it. */
+static void role_title(int role, char out[24]) {
+  strlcpy(out, aac_speaker_name(role), 24);
+  char *p = strstr(out, " (");
+  if (p) *p = '\0';
+}
+
+void web_role_board(cJSON *root) {
+  const int second = aac_decoder_get_second();
+  char left[24], right[24], role[56], detail[96];
+  const char *l = "Left output", *r = "Right output", *outputs;
+#if CONFIG_SPK_AMP_TAS5805M
+  if (amp_tas5805m_selected()) l = "L (A)", r = "R (B)"; /* as on its terminals */
+#endif
+  role_title(aac_decoder_get_speaker(), left);
+  strlcpy(role, left, sizeof(role));
+  audio_eq_outputs_t o;
+  audio_eq_get_outputs(&o);
+  if (o.silent) {
+    outputs = "Outputs not chosen yet";
+    strlcpy(detail, "Both are silent", sizeof(detail));
+  } else if (o.biamp) {
+    audio_eq_config_t cfg;
+    const bool swapped = audio_eq_get_active_config(&cfg) == ESP_OK && cfg.tweeter_output != 0U;
+    outputs = "Bi-amp";
+    snprintf(detail, sizeof(detail), "%s %s · %s %s", l, swapped ? "woofer" : "tweeter", r,
+             swapped ? "tweeter" : "woofer");
+  } else if (second != AAC_SPEAKER_NONE) {
+    role_title(second, right);
+    snprintf(role, sizeof(role), "%s + %s", left, right);
+    outputs = "Two speakers";
+    snprintf(detail, sizeof(detail), "%s %s · %s %s", l, left, r, right);
+  } else {
+    outputs = "One speaker";
+    snprintf(detail, sizeof(detail), "The same sound on %s and %s", l, r);
+#if CONFIG_SPK_AMP_TAS5805M
+    if (amp_tas5805m_pbtl()) strlcpy(detail, "PBTL: one channel", sizeof(detail));
+#endif
+  }
+  cJSON_AddStringToObject(root, "role", role);
+  cJSON_AddStringToObject(root, "outputs", outputs);
+  cJSON_AddStringToObject(root, "detail", detail);
+}
 
 /* A speaker only looks for the Streamer on mDNS: no name of its own. */
 bool web_role_local_name(char *out, size_t len) {

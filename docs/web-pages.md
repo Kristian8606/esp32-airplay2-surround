@@ -77,7 +77,8 @@ shows both outputs on the same tile.
 | Field | What it does |
 |---|---|
 | **Role** | which channel it plays: Front Left … Top Right, or Mono mix |
-| **Role, two speakers** | Choose both surrounds or one surround with the Top speaker on the same side. Each output has independent level, delay and EQ. **Swap outputs** exchanges the two assignments and their settings. This requires Mono mode. Multichannel files from USB or NAS play on the left output only. |
+| **Role, two speakers** | Choose the front pair, both surrounds, or one surround with the Top speaker on the same side. Each output has independent level, delay and EQ. **Swap outputs** exchanges the two assignments and their settings. Not with Bi-amp, nor with a TAS5805M in PBTL. |
+| **Outputs** | what the board's two outputs drive: one speaker, a woofer and a tweeter (**Bi-amp**) or two speakers |
 | **Level (dB)** | trim from −30 to 0 dB; turn the louder speakers down, the quietest stays at 0 dB |
 | **Delay (ms)** | 0–50 ms; about **2.9 ms per metre** a speaker is closer to the listener than the farthest one |
 | **Bass** | subwoofer only: a button beside **Page** and **EQ** that opens the window with the four settings below, a note under each and its own **Save** ([Subwoofer and bass](setup.md#subwoofer-and-bass)) |
@@ -160,6 +161,11 @@ Streamer, so every browser shows them; otherwise in the browser.
 | **Firmware Update / System** | OTA update of this speaker alone, board status, restart |
 | **Audio EQ / System Logs / WiFi Speedtest** | links to the pages below |
 
+Every page of a speaker has the same line at the top, also while you scroll:
+what it plays, its name and address, and what is on its left and right
+outputs (**L (A)** and **R (B)** with a TAS5805M). The browser tab starts
+with the role too.
+
 ## Speaker: Audio EQ page (`/eq`)
 
 | Card | What it does |
@@ -167,7 +173,7 @@ Streamer, so every browser shows them; otherwise in the browser.
 | **Surround speaker (5.1 / 5.1.2)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |
 | **Loudness** | ISO 226 loudness compensation: restores bass and treble at low volume. It follows the sender's volume; the speaker's **Level** on the Streamer's page does not count, so every speaker gets the same correction |
 | **What is connected to this board?** | only on a new or erased board, which stays silent until you choose: **Speakers with their own crossover**, or **A woofer and a tweeter** and the output the tweeter is wired to |
-| **Output mode** | **Mono**: both outputs play the speaker's channel full range. **Bi-amp**: one output the tweeter, the other the woofer, through an LR2 / LR4 / LR8 crossover at 800–8000 Hz, with a delay (up to 2 ms) and polarity per output (see [Option B](hardware.md#option-b--dac--any-amplifier)). A subwoofer is Mono only. Another mode, or the tweeter on the other output, asks you to confirm the wiring. If the saved EQ is lost, a bi-amp speaker plays with its saved crossover and no filters, and says so here and on its tile. |
+| **Amplifier outputs** | **One speaker**: both outputs play the speaker's channel full range. **Bi-amp**: one output the tweeter, the other the woofer, through an LR2 / LR4 / LR8 crossover at 800–8000 Hz, with a delay (up to 2 ms) and polarity per output (see [Option B](hardware.md#option-b--dac--any-amplifier)). A subwoofer has no Bi-amp. Another mode, or the tweeter on the other output, asks you to confirm the wiring. Leaving Bi-amp removes the woofer's and tweeter's filters. If the saved EQ is lost, a bi-amp speaker plays with its saved crossover and no filters, and says so here and on its tile. |
 | **Output filters** | per output a chain of up to **24 biquad filters**: peak, low-pass, high-pass, band-pass, notch, low shelf, high shelf, computed as REW's Generic equaliser does (RBJ Audio EQ Cookbook: the same frequency, gain and Q give the same curve; a shelf's frequency is its centre, Q 0.71 = 12 dB/octave); a curve and sliders with Hz / Q, a headroom check, a **preamp** and a **mute** button |
 | **Apply & Save** | applies live and stores in flash |
 

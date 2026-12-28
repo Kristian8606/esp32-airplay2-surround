@@ -48,6 +48,9 @@ const char *web_role_name(void);
 /* The name it answers to on mDNS ("name.local"), for the page; false when
  * it has none (a speaker only looks for the Streamer on mDNS). */
 bool web_role_local_name(char *out, size_t len);
+/* For the heading of its pages (web/board.js, GET /api/board): role, outputs,
+ * detail. The Streamer adds nothing and has no heading. */
+void web_role_board(cJSON *root);
 /* Its own pages and APIs. */
 void web_role_register(httpd_handle_t server);
 /* The page at "/" while the device is on Wi-Fi (before that, "/" is the

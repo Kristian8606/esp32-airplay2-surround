@@ -118,6 +118,7 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
       if (sp->outputs.flags & SURROUND_OUTPUTS_SILENT)
         cJSON_AddBoolToObject(o, "outputs_silent", true);
       if (sp->outputs.flags & SURROUND_OUTPUTS_EQ_LOST) cJSON_AddBoolToObject(o, "eq_lost", true);
+      if (sp->outputs.flags & SURROUND_OUTPUTS_PBTL) cJSON_AddBoolToObject(o, "pbtl", true);
     }
     if (pair) {
       cJSON_AddNumberToObject(o, "second", sp->outputs.second);
@@ -170,15 +171,16 @@ static esp_err_t speakers_get_handler(httpd_req_t *req) {
         cJSON_AddStringToObject(pb, "label", st->label);
       }
 #if CONFIG_STREAMER_USB_PLAYER
-      /* the Streamer's player: the channel of a 5.1/7.1 file the speaker's lane carries */
+      /* the Streamer's player: the channels of a 5.1/7.1 file the board's lane carries */
       else if (sp->config_valid && (st->flags & SURROUND_STATUS_ACTIVE)) {
         int ch = 0, oc = -1;
         char lb[24];
-        if (strm_player_lane_status(sp->config.channel, &ch, &oc, lb, sizeof(lb))) {
+        if (strm_player_lane_status(sp->config.channel,
+                                    pair ? sp->outputs.second : SURROUND_ROLE_NONE, &ch, &oc, lb,
+                                    sizeof(lb))) {
           cJSON_ReplaceItemInObject(pb, "channels", cJSON_CreateNumber(ch));
           cJSON_AddNumberToObject(pb, "output_channel", oc);
-          /* a lane has one channel: the left output's speaker plays it */
-          cJSON_AddStringToObject(pb, "label", pair && oc >= 0 ? "left lane" : lb);
+          cJSON_AddStringToObject(pb, "label", lb);
         }
       }
 #endif
@@ -243,12 +245,14 @@ static const char *set_outputs(const cJSON *j, const uint8_t mac[6], esp_err_t *
       .second_delay_us = delay2,
   };
   if (!surround_pair_valid(m.channel, m.second))
-    return "two speakers: both surrounds, or a surround and the top of its side";
+    return "two speakers: both fronts, both surrounds, or a surround and the top of its side";
   *e = strm_speakers_set_outputs(mac, &m);
   return *e == ESP_OK                  ? NULL
          : *e == ESP_ERR_NOT_FOUND     ? "speaker not connected"
          : *e == ESP_ERR_NOT_SUPPORTED ? "This speaker's firmware is too old for two speakers"
          : *e == ESP_ERR_NOT_ALLOWED   ? "This speaker is set to Bi-amp"
+         : *e == ESP_ERR_INVALID_STATE
+             ? "This speaker's amplifier is set to PBTL (one channel): set it to BTL first"
                                        : esp_err_to_name(*e);
 }
 static esp_err_t speakers_post_handler(httpd_req_t *req) {
@@ -1037,6 +1041,8 @@ static esp_err_t speaker_eq_handler(httpd_req_t *req) {
 }
 
 const char *web_role_name(void) { return "streamer"; }
+
+void web_role_board(cJSON *root) { (void)root; } /* a speaker's heading only */
 
 /* The host name mDNS answers to now (set from the name at start). */
 bool web_role_local_name(char *out, size_t len) {

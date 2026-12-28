@@ -181,6 +181,9 @@ static const char *STATUS_TAG = "audio_status";
 static void apply_stereo_route(float *block, uint32_t frames,
                                bool multichannel);
 static void mc_mark(uint32_t rtp, bool multichannel);
+#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
+static void apply_player_route(float *block, uint32_t frames, int pair, bool multichannel);
+#endif
 
 /* The payload format of a buffered block by its SSRC: Apple's table first,
  * then (CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) the Streamer player's lane
@@ -2420,15 +2423,15 @@ static void ap2_buffered_processor_task(void *arg) {
     bool multichannel_block = is_aac && aac_decoder_get_mc_status(NULL, NULL, NULL, 0);
 #if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
     /* A player lane of a 5.1/7.1 file says so in its SSRC (per block). */
-    if (!is_aac && surround_player_format_is(payload_format))
+    if (!is_aac && surround_player_format_is(payload_format)) {
       multichannel_block = surround_player_format_multichannel(payload_format);
+      apply_player_route(s.pcm_f32, (uint32_t)frames,
+                         surround_player_ssrc_pair(current_ssrc), multichannel_block);
+    } else
 #endif
-    apply_stereo_route(s.pcm_f32, (uint32_t)frames, multichannel_block);
-    /* A player lane has one channel, the left output's speaker: the other
-     * speaker must not play it. */
-    if (!is_aac && multichannel_block &&
-        __atomic_load_n(&s_two_speakers, __ATOMIC_ACQUIRE))
-      for (int f = 0; f < frames; ++f) s.pcm_f32[2 * f + 1] = 0.0f;
+    {
+      apply_stereo_route(s.pcm_f32, (uint32_t)frames, multichannel_block);
+    }
     mc_mark(pcm_rtp, multichannel_block);
     const pcm_store_result_t stored = pcm_store_with_backpressure(
         pcm_rtp, s.pcm_f32, (size_t)frames, channels,
@@ -3023,6 +3026,15 @@ static void apply_stereo_route(float *block, uint32_t frames,
   const sound_stereo_route_t route = (sound_stereo_route_t)__atomic_load_n(
       &s_stereo_route, __ATOMIC_ACQUIRE);
   if (route == SOUND_STEREO_ROUTE_STEREO || multichannel) return;
+  if (route == SOUND_STEREO_ROUTE_SWAPPED) {
+    for (uint32_t i = 0; i < frames; ++i) {
+      float *f = block + (size_t)i * 2U;
+      const float left = f[0];
+      f[0] = f[1];
+      f[1] = left;
+    }
+    return;
+  }
   for (uint32_t i = 0; i < frames; ++i) {
     float *f = block + (size_t)i * 2U;
     const float v = route == SOUND_STEREO_ROUTE_LEFT    ? f[0]
@@ -3034,6 +3046,33 @@ static void apply_stereo_route(float *block, uint32_t frames,
     f[1] = v;
   }
 }
+
+#if defined(CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS) && CONFIG_AIRPLAY_SURROUND_PLAYER_STREAMS
+/* A block of the Streamer's player: already this board's own channels, one
+ * (in both slots) or a pair's two (pair: surround_route.h, -1 for one). Each
+ * output takes the slot with its own speaker's channel. Around a change of
+ * role a block may still be the old role's: an output whose channel it does
+ * not have is silent, it never plays another speaker's. */
+static void apply_player_route(float *block, uint32_t frames, int pair, bool multichannel) {
+  const int role = aac_decoder_get_speaker(), second = aac_decoder_get_second();
+  if (pair < 0) {
+    if (second != AAC_SPEAKER_NONE)
+      memset(block, 0, (size_t)frames * 2U * sizeof(float));
+    else
+      apply_stereo_route(block, frames, multichannel);
+    return;
+  }
+  const int8_t *has = surround_pair_roles[pair];
+  const int want[2] = {role, second != AAC_SPEAKER_NONE ? second : role};
+  if (want[0] == has[0] && want[1] == has[1]) return;
+  for (uint32_t i = 0; i < frames; ++i) {
+    float *f = block + (size_t)i * 2U;
+    const float a = f[0], b = f[1];
+    f[0] = want[0] == has[0] ? a : want[0] == has[1] ? b : 0.0f;
+    f[1] = want[1] == has[0] ? a : want[1] == has[1] ? b : 0.0f;
+  }
+}
+#endif
 
 /* REW mode: samples the float -> int32 step will clip. Playout task only. */
 static void measure_count_clips(const float *block, uint32_t frames) {

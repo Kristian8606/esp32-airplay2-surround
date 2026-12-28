@@ -865,7 +865,8 @@ menu "USB Player (experimental)"
             Streamer player's lane formats (common/surround/
             surround_player_formats.h): ALAC 44.1/48 kHz, 16/24 bit, one
             channel, written to both output slots, so the stereo route, EQ
-            and bi-amp see what a LEFT/RIGHT route gives today. Apple and
+            and bi-amp see what a LEFT/RIGHT route gives today; two
+            channels for a board with two speakers. Apple and
             radio streams are untouched. Off: those SSRCs are skipped as
             unknown, as today.
 

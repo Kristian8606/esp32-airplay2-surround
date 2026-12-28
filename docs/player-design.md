@@ -25,8 +25,12 @@ bit for bit where the file allows, instead of the whole stream.
   is the order of `aac_speaker_t` (`-1` mono mix, `0` L … `7` Rrs).
 - Two speakers with one role (two subwoofers) get the same lane. The Wi-Fi
   carries the sum of the lanes, not N copies of the stream.
+- A board with two speakers has a lane of its own with both channels, one
+  per pair of roles (`surround_pair_roles`): the front pair, both surrounds,
+  a surround and the Top of its side.
 - A channel without a speaker is not sent; a speaker whose role has no
-  channel is not started.
+  channel is not started. In a pair's lane a missing channel is silence, and
+  the lane is not sent when both are missing.
 
 ### What each role plays
 
@@ -56,13 +60,20 @@ bit for bit where the file allows, instead of the whole stream.
 
 The speaker picks the format of every packet by its SSRC. The player's
 formats are a table of their own (`common/surround/surround_player_formats.h`),
-never announced to Apple: ALAC 44.1/16, 44.1/24, 48/16 and 48/24, one
-channel, 352 samples a frame. SSRC `0x50ssrrbb`: `0x50` ('P'), the source
-(`01` a stereo or mono file, `81` a 5.1/7.1 file), the rate in kHz, the
-bits. The speaker looks in it only when the SSRC is not Apple's, and decodes
-the one channel into both outputs.
+never announced to Apple: ALAC 44.1/16, 44.1/24, 48/16 and 48/24, one or
+two channels, 352 samples a frame. SSRC `0x50ssrrbb`: `0x50` ('P'), the
+source (`01` a stereo or mono file, `81` a 5.1/7.1 file; `02` and `82` with
+two channels), the rate in kHz, the bits. The speaker looks in it only when
+the SSRC is not Apple's, and decodes one channel into both outputs.
 
-A lane of a 5.1/7.1 file (`0x81`) is handled like a 5.1/7.1 AAC block: no
+With two channels bits 4-5 of the source byte are the pair (`02`, `12`,
+`22`, `32`; `82` ... `b2`). Slot 0 is always the pair's lower role, also when
+the outputs are swapped: the speaker takes each output's slot by its role
+(`apply_player_route`). A block of another pair, sent before a change of
+role, therefore gives silence and never another speaker's channel; the same
+for a one-channel block on a board that now has two speakers.
+
+A lane of a 5.1/7.1 file (`0x81`, `0x82`) is handled like a 5.1/7.1 AAC block: no
 stereo route by role (C and the surrounds play) and the LFE gain on the
 subwoofer. It is decided per block, so a file change cannot play one block
 with the other file's flag.
@@ -83,8 +94,9 @@ gets the Streamer's firmware through FW_UPDATE.
   lane for every RTP frame, all with the same seq and rtp. FLUSH, pacing,
   hold, joining midway and the stall drop are the relay's usual ones.
 - **The lane is in the RTP header**: the CC field (byte 0, low 4 bits) =
-  role + 2 (mono mix 1, L 2, R 3, C 4, LFE 5, Ls 6, Rs 7, Lrs 8, Rrs 9;
-  0 = to all). The speaker reads only the 23-bit seq of that word and the
+  role + 2 (mono mix 1, L 2, R 3, C 4, LFE 5, Ls 6, Rs 7, Lrs 8, Rrs 9),
+  or a pair's: L + R 10, Ls + Rs 11, Ls + Lrs 12, Rs + Rrs 13; 0 = to all
+  (`surround_lane`). The speaker reads only the 23-bit seq of that word and the
   cipher authenticates bytes 4..11, so the frame reaches the speaker
   unchanged, with no copy and no new format.
 - **Lane mode is only for the Streamer's own sender** (`strm_relay_set_lanes`,
@@ -95,11 +107,11 @@ gets the Streamer's firmware through FW_UPDATE.
   the buffer's tail nor counts as late.
 - **Nonce:** one key and one 8-byte counter across all lanes, so every
   sub-frame has a unique nonce.
-- The speaker's role comes from `strm_audio_target_t.channel`; a role change
-  moves the relay to the new lane at once. The speaker would still play the
-  old lane up to the lead (up to 20 s), so the player waits 1 s for more
-  speakers and then seeks to where the speakers play
-  (`PL_RESEEK_DELAY_US`).
+- The speaker's lane comes from `strm_audio_target_t.lane`; a role change, or
+  a change between one and two speakers, moves the relay to the new lane at
+  once. The speaker would still play the old lane up to the lead (up to
+  20 s), so the player waits 1 s for more speakers and then seeks to where
+  the speakers play (`PL_RESEEK_DELAY_US`).
 
 ### Senders
 
@@ -263,12 +275,14 @@ and `volume`; `GET /api/player/files?path=…` lists a folder (up to 400
 entries, folders first, hidden and `._` files left out);
 `GET /api/player/cover?id=N` gives the cover. With a 5.1/7.1 file
 `/api/speakers` adds each speaker's channel and label
-(`strm_player_lane_status`), since a lane's format says only "one channel".
+(`strm_player_lane_status`), since a lane's format does not say which channel
+it is. For a pair the label says which of the two the file has.
 
 ## Measuring
 
 - `CONFIG_STREAMER_PLAYER_BENCH` (`main/strm_bench.c`, off by default): about
-  20 s after boot one task times the ALAC encoders and prints `BENCH` lines.
+  20 s after boot one task times the ALAC encoders, one and two channels, and
+  prints `BENCH` lines.
 - The player logs a CRC-32 of the first 10 s of decoded PCM, and of 10 s
   after every seek (`pcm_crc10` in `/api/player`). The same CRC from Apple's
   decoder on a Mac proves a file plays bit for bit: WAV, FLAC, ALAC, from

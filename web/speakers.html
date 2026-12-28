@@ -362,7 +362,7 @@ const LOWPASS=[0,80,100,120,150];
 const LFEGAIN=[0,5,10];
 const TITLE={'-1':'Mono mix',0:'Front Left',1:'Front Right',2:'Centre',3:'Subwoofer',4:'Surround Left',5:'Surround Right',6:'Top Left',7:'Top Right'};
 /* Two speakers on one board, one per output, the left output's first. */
-const PAIRS=[[4,5],[4,6],[5,7]];
+const PAIRS=[[0,1],[4,5],[4,6],[5,7]];
 /* A pair keeps its name when the outputs are swapped. */
 function pairSort(a,b){return b===undefined||a<b?[a,b]:[b,a];}
 function title(ch,fallback,second){if(ch===undefined||!TITLE[ch])return fallback;const [a,b]=pairSort(ch,second);return TITLE[a]+(b!==undefined?' + '+TITLE[b]:'');}
@@ -386,9 +386,9 @@ function makeCard(s){
  const k=key(s.mac),d=document.createElement('div');d.className='tile';d.id='c'+k;
  d.innerHTML="<div class='t-head'><div class='rb'></div><span class='t-right'><span class='wifi' style='display:none'><i></i><i></i><i></i><i></i></span><span class='badge'></span></span></div><div class='t-name'><h2></h2><div class='meta'></div></div>"+
   "<div class='play'><div class='pl-what'></div><div class='pl-fmt'></div></div>"+
-  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd><dt class='bass-t' style='display:none'>Bass</dt><dd class='s-bass' style='display:none'></dd></dl>"+
+  "<dl class='stats'><dt>Sync</dt><dd class='s-sync'></dd><dt>I&sup2;S</dt><dd class='s-i2s'></dd><dt>Buffer</dt><dd class='s-buf'></dd><dt>TSF</dt><dd class='s-tsf'></dd><dt>Wi-Fi</dt><dd class='s-wifi'></dd><dt>Outputs</dt><dd class='s-out'></dd><dt class='bass-t' style='display:none'>Bass</dt><dd class='s-bass' style='display:none'></dd></dl>"+
   "<div class='t-dev'><div class='t-dev-h'>Device details</div><div class='ctl'><div class='fg full'><label>Role</label><select><optgroup label='One speaker'>"+ROLES.map(r=>"<option value='"+r[0]+"'>"+r[1]+"</option>").join('')+"</optgroup></select></div>"+
-  "<div class='bi-warn' hidden>This speaker is set to Bi-amp: its two outputs drive the woofer and the tweeter. To connect two speakers, set it to Mono on its Audio EQ page first.</div><div class='oh oh1' hidden></div>"+
+  "<div class='bi-warn' hidden></div><div class='oh oh1' hidden></div>"+
   "<div class='fg'><label>Level (dB)</label><input type='number' class='trim' min='-30' max='0' step='0.5'></div>"+
   "<div class='fg'><label>Delay (ms)</label><input type='number' class='delay' min='0' max='50' step='0.1'></div>"+
   "<div class='oh oh2' hidden></div><div class='fg p2' hidden><label>Level (dB)</label><input type='number' class='trim2' min='-30' max='0' step='0.5'></div>"+
@@ -419,8 +419,9 @@ function drawPair(c){
  q('.oh1').hidden=q('.oh2').hidden=c.swapB.hidden=!on;
  c.el.querySelectorAll('.p2').forEach(x=>x.hidden=!on);
  if(on){q('.oh1').textContent=TITLE[c.order[0]]+' · left output';q('.oh2').textContent=TITLE[c.order[1]]+' · right output';}
- q('.bi-warn').hidden=!(on&&c.s.biamp);
- c.btn.disabled=c.saving||c.s.channel===undefined||!!(on&&c.s.biamp);
+ const no=!on?'':c.s.biamp?'This speaker is set to Bi-amp: its two outputs drive the woofer and the tweeter. To connect two speakers, put their own crossovers back and set it to One speaker on its EQ page first.':c.s.pbtl?'This speaker\'s amplifier is set to PBTL: one channel. To connect two speakers, set the amplifier to BTL on its settings page first.':'';
+ q('.bi-warn').hidden=!no;q('.bi-warn').textContent=no;
+ c.btn.disabled=c.saving||c.s.channel===undefined||!!no;
 }
 /* Subwoofer crossover (spk_link.c): only the subwoofer role uses it. */
 function lpName(v){return v?v+' Hz':'Off';}
@@ -526,10 +527,10 @@ function playInfo(p,role,second){
  if(!p.active){r.what='Idle';return r;}
  if(p.label==='silent')r.what='Silent: no '+(second!==undefined?TITLE[role]+' or '+TITLE[second]:TITLE[role]||'such')+' channel in this stream';
  else if(second!==undefined&&p.label==='pair')r.what='Plays '+title(role,'',second);
- else if(second!==undefined&&p.label==='left lane')r.what='Plays '+TITLE[role]+' only: a multichannel file plays on the left output';
  else if(second!==undefined&&(p.label==='left'||p.label==='right'))r.what='Plays '+TITLE[p.label==='left'?role:second]+': no '+TITLE[p.label==='left'?second:role]+' channel in this stream';
  else if(p.label!==undefined)r.what=p.output_channel<0?'Plays the mono mix':'Plays '+p.label;
  else if(p.channels>2)r.what='Plays the mix';
+ else if(second!==undefined&&role<2&&second<2)r.what='Plays left and right';
  else{const s=stereoRoute(role);r.what=s==='silent'?'Silent in stereo':'Plays '+s;}
  const f=[p.codec||'?',p.sample_rate?rate(p.sample_rate):''];
  if(p.bits)f.push(p.bits+'-bit');
@@ -575,6 +576,7 @@ function update(c,s,dup,common){
  q('.s-wifi').textContent=wi.t;q('.s-wifi').className='s-wifi '+wi.c;
  wb.style.display=wi.n?'':'none';wb.className='wifi '+wi.c;wb.title=wi.n?'Wi-Fi '+wi.t:'';
  wb.querySelectorAll('i').forEach((b,i)=>b.classList.toggle('on',i<wi.n));
+ q('.s-out').textContent=!s.pairs?'—':s.outputs_silent?'Not chosen yet':s.second!==undefined?'Two speakers':s.biamp?'Bi-amp':'One speaker';
  const bi=bassInfo(s);q('.bass-t').style.display=q('.s-bass').style.display=bi?'':'none';q('.s-bass').textContent=bi||'';
  c.el.classList.toggle('live',live);
  c.el.classList.toggle('two',s.second!==undefined);
@@ -618,7 +620,7 @@ function updateRoom(list){
   if(s.channel===-1){mix.push(s.name||s.ip);return;}
   [s.channel,s.second].forEach((ch,i)=>{const n=nodes[ch];if(!n)return;
    n.keys.push(key(s.mac));n.names.push(s.name||s.ip);
-   const l=(s.playback||{}).label,off=s.second!==undefined&&(i?l==='left'||l==='left lane':l==='right');
+   const l=(s.playback||{}).label,off=s.second!==undefined&&(i?l==='left':l==='right');
    if(!off&&audible(s.playback,ch))n.live=true;});
  });
  for(const ch in nodes){const n=nodes[ch],cnt=n.keys.length;

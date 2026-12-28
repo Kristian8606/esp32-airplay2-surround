@@ -49,12 +49,11 @@ Start with one Streamer and one ESP32-S3 per speaker position.
 | 5.1 | 2.1 plus Centre and Surround Left/Right | 1 + 6 = **7** |
 | 5.1.2 | 5.1 plus Top Left/Right above the listener | 1 + 8 = **9** |
 
-**Fewer boards for AirPlay.** With a two-channel amplifier, one board
-can drive both surrounds or a surround and the Top speaker on the same
-side. This brings 5.1 down to **6 boards** and 5.1.2 to **7**. The front
-pair always needs two boards. For multichannel USB or NAS files, use the
-standard counts above. A [shared board](docs/hardware.md#two-speakers-on-one-board)
-plays only its left output for those files.
+**Fewer boards.** With a two-channel amplifier, one board can drive the
+front pair, both surrounds, or a surround and the Top speaker on the same
+side ([two speakers on one board](docs/hardware.md#two-speakers-on-one-board)).
+Stereo then takes **2 boards**, 2.1 takes **3**, 5.1 takes **5** and 5.1.2
+takes **6**.
 
 **5.1.2 or 7.1?** Apple TV renders compatible Dolby Atmos content before
 sending it. AirPlay calls the eight-channel AAC format **7.1**. The system

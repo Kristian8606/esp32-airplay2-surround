@@ -18,8 +18,10 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "aac_decoder.h"
 #include "amp_backend.h"
 #include "amp_tas5805m.h"
+#include "audio_eq.h"
 #include "cJSON.h"
 #include "esp_log.h"
 #include "esp_system.h"
@@ -130,6 +132,18 @@ static esp_err_t amp_get_handler(httpd_req_t *req) {
   return ESP_OK;
 }
 
+/* PBTL plays one channel: not with two channels in use. NULL: it may. */
+static const char *pbtl_refused(void) {
+  audio_eq_outputs_t o;
+  audio_eq_get_outputs(&o);
+  if (o.biamp)
+    return "The outputs drive a woofer and a tweeter (Bi-amp), and PBTL plays one channel";
+  if (aac_decoder_get_second() != AAC_SPEAKER_NONE)
+    return "The board drives two speakers, and PBTL plays one channel. "
+           "Set one speaker on the Streamer's page first";
+  return NULL;
+}
+
 static esp_err_t amp_post_handler(httpd_req_t *req) {
   if (!web_admin_ok(req)) return ESP_OK;
   char b[128];
@@ -140,20 +154,25 @@ static esp_err_t amp_post_handler(httpd_req_t *req) {
   cJSON *j = cJSON_Parse(b);
   esp_err_t e = ESP_ERR_INVALID_ARG;
   bool restart = false;
-  const char *what = "";
+  const char *what = "", *refused = NULL;
   cJSON *v;
   long n;
   if (j && (v = cJSON_GetObjectItem(j, "amplifier")) && cJSON_IsString(v)) {
     const bool tas = strcmp(v->valuestring, "tas") == 0;
-    if (tas || strcmp(v->valuestring, "dac") == 0) {
+    /* the TAS comes back as it was saved, which may be PBTL */
+    if (tas && amp_tas5805m_saved_pbtl()) refused = pbtl_refused();
+    if (!refused && (tas || strcmp(v->valuestring, "dac") == 0)) {
       e = amp_tas5805m_save_setup(tas, -1, -1);
       restart = true;
       what = tas ? "amplifier: TAS5805M" : "amplifier: I2S DAC + amplifier";
     }
   } else if (j && (v = cJSON_GetObjectItem(j, "pbtl")) && cJSON_IsBool(v)) {
-    e = amp_tas5805m_save_setup(true, cJSON_IsTrue(v) ? 1 : 0, -1);
-    restart = true;
-    what = cJSON_IsTrue(v) ? "PBTL" : "BTL";
+    if (cJSON_IsTrue(v)) refused = pbtl_refused();
+    if (!refused) {
+      e = amp_tas5805m_save_setup(true, cJSON_IsTrue(v) ? 1 : 0, -1);
+      restart = true;
+      what = cJSON_IsTrue(v) ? "PBTL" : "BTL";
+    }
   } else if (j && (v = cJSON_GetObjectItem(j, "modulation")) && cJSON_IsString(v)) {
     const bool spw = strcmp(v->valuestring, "1SPW") == 0;
     if (spw || strcmp(v->valuestring, "BD") == 0) {
@@ -184,7 +203,8 @@ static esp_err_t amp_post_handler(httpd_req_t *req) {
   cJSON *r = amp_json();
   cJSON_ReplaceItemInObject(r, "success", cJSON_CreateBool(e == ESP_OK));
   if (e != ESP_OK) {
-    cJSON_AddStringToObject(r, "error", e == ESP_ERR_INVALID_ARG
+    cJSON_AddStringToObject(r, "error", refused ? refused
+                                        : e == ESP_ERR_INVALID_ARG
                                             ? "invalid value"
                                             : esp_err_to_name(e));
   }

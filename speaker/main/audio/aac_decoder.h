@@ -79,7 +79,7 @@ int aac_decoder_get_speaker(void);
  * does. aac_decoder_get_second() is AAC_SPEAKER_NONE without a pair. */
 void aac_decoder_set_speakers(int speaker, int second);
 int aac_decoder_get_second(void);
-/* Both surrounds, or a surround and the top of its side, in either order. */
+/* Two speakers a board can play, in either order (surround_route.h). */
 bool aac_speaker_pair_valid(int speaker, int second);
 /* "Front Left (L)" etc.; "Mono mix" for AAC_SPEAKER_MIX. */
 const char *aac_speaker_name(int speaker);

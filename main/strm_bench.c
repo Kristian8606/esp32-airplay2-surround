@@ -15,7 +15,9 @@
  *     and once with the cookie the speakers build today (40/10/14), checked
  *     sample by sample against the input;
  *   - eight mono encoders at 48/24 in turn, as the player would run them
- *     for a 7.1 file.
+ *     for a 7.1 file;
+ *   - the light encoder with two channels (a board with two speakers), with
+ *     the same check against esp_alac_dec.
  * The synthetic music compresses better than real music; the noise run is
  * the upper bound of size and time. */
 
@@ -139,13 +141,13 @@ static void log_cookie(const char *what, const uint8_t *info, uint32_t len) {
   }
 }
 
-/* The speakers' cookie today (alac_decoder.c make_cookie), for 1 channel. */
-static void speaker_cookie(uint8_t c[24], int rate, int bits) {
+/* The speakers' cookie today (alac_decoder.c make_cookie). */
+static void speaker_cookie(uint8_t c[24], int rate, int bits, int channels) {
   memset(c, 0, 24);
   c[0] = 0; c[1] = 0; c[2] = (uint8_t)(BENCH_FRAME >> 8); c[3] = (uint8_t)BENCH_FRAME;
   c[5] = (uint8_t)bits;
   c[6] = 40; c[7] = 10; c[8] = 14;
-  c[9] = 1;
+  c[9] = (uint8_t)channels;
   c[10] = 0; c[11] = 255;
   c[20] = (uint8_t)(rate >> 24); c[21] = (uint8_t)(rate >> 16);
   c[22] = (uint8_t)(rate >> 8); c[23] = (uint8_t)rate;
@@ -230,7 +232,7 @@ static void run_one(int rate, int bits, bool fast, sig_t s) {
   dec_check_t own, spk;
   const bool own_ok = ei.codec_spec_info && dec_open(&own, ei.codec_spec_info, ei.spec_info_len);
   uint8_t sc[24];
-  speaker_cookie(sc, rate, bits);
+  speaker_cookie(sc, rate, bits, 1);
   const bool spk_ok = dec_open(&spk, sc, sizeof(sc));
 
   gen_t g = {.rng = 12345U};
@@ -369,7 +371,7 @@ static void run_lite(int rate, int bits, int order, sig_t s) {
   alac_lite_init(&e, bits, order);
   dec_check_t spk = {0};
   uint8_t sc[24];
-  speaker_cookie(sc, rate, bits);
+  speaker_cookie(sc, rate, bits, 1);
   const bool spk_ok = pcm && out && scratch && dec_open(&spk, sc, sizeof(sc));
   if (!spk_ok) {
     ESP_LOGE(TAG, "lite: out of memory or decoder not opened");
@@ -414,6 +416,57 @@ static void run_lite(int rate, int bits, int order, sig_t s) {
              ((double)bytes + (double)ok * BENCH_WIRE_EXTRA) * 8.0 / secs / 1e6, escapes,
              enc_err, spk.errors, spk.mismatches, spk.frames);
   }
+done:
+  dec_close(&spk);
+  free(pcm);
+  free(out);
+  free(scratch);
+}
+
+/* Two channels in one frame (a pair on one board), two different signals. */
+static void run_pair(int rate, int bits, sig_t s) {
+  const uint32_t pcm_len = BENCH_FRAME * (uint32_t)(bits / 8);
+  const size_t out_cap = 2U * pcm_len + 64U;
+  uint8_t *pcm = heap_caps_malloc(4U * pcm_len, MALLOC_CAP_SPIRAM); /* left, right, both */
+  uint8_t *out = heap_caps_malloc(out_cap, MALLOC_CAP_SPIRAM);
+  uint8_t *scratch = heap_caps_malloc(2U * pcm_len, MALLOC_CAP_SPIRAM);
+  static int32_t x[2][BENCH_FRAME];
+  alac_lite_t e[2];
+  gen_t g[2] = {{.rng = 12345U}, {.rng = 777U, .phase = 0.7f}};
+  dec_check_t spk = {0};
+  uint8_t sc[24];
+  speaker_cookie(sc, rate, bits, 2);
+  if (!pcm || !out || !scratch || !dec_open(&spk, sc, sizeof(sc))) {
+    ESP_LOGE(TAG, "pair: out of memory or decoder not opened");
+    goto done;
+  }
+  const uint32_t frames = BENCH_SECONDS * (uint32_t)rate / BENCH_FRAME;
+  const uint32_t w = (uint32_t)(bits / 8);
+  int64_t sum_us = 0, max_us = 0;
+  uint32_t enc_err = 0;
+  for (int c = 0; c < 2; ++c) alac_lite_init(&e[c], bits, 4);
+  for (uint32_t f = 0; f < frames; ++f) {
+    uint8_t *both = pcm + 2U * pcm_len;
+    for (uint32_t c = 0; c < 2U; ++c) {
+      uint8_t *one = pcm + c * pcm_len;
+      fill_frame(&g[c], s, rate, bits, one);
+      unpack(one, bits, x[c]);
+      for (uint32_t i = 0; i < BENCH_FRAME; ++i) memcpy(both + (2U * i + c) * w, one + i * w, w);
+    }
+    const int64_t t0 = esp_timer_get_time();
+    const size_t n = alac_lite_encode_pair(e, x[0], x[1], BENCH_FRAME, out, out_cap, NULL);
+    const int64_t dt = esp_timer_get_time() - t0;
+    sum_us += dt;
+    if (dt > max_us) max_us = dt;
+    if (n) dec_check(&spk, out, (uint32_t)n, both, 2U * pcm_len, scratch, 2U * pcm_len);
+    else enc_err++;
+    if ((f & 63U) == 63U) vTaskDelay(1);
+  }
+  ESP_LOGI(TAG,
+           "LITE %d/%d two channels %s: %.0f us avg, %lld us max per frame of %.0f us | enc errors "
+           "%" PRIu32 " | speakers' decoder: %" PRIu32 " errors, %" PRIu32 " not bit-exact of %" PRIu32,
+           rate, bits, sig_name(s), (double)sum_us / frames, (long long)max_us,
+           1e6 * BENCH_FRAME / rate, enc_err, spk.errors, spk.mismatches, spk.frames);
 done:
   dec_close(&spk);
   free(pcm);
@@ -479,6 +532,8 @@ static void bench_task(void *arg) {
       run_lite(fmts[i].rate, fmts[i].bits, order, SIG_MUSIC);
       run_lite(fmts[i].rate, fmts[i].bits, order, SIG_NOISE);
     }
+    run_pair(fmts[i].rate, fmts[i].bits, SIG_MUSIC);
+    run_pair(fmts[i].rate, fmts[i].bits, SIG_NOISE);
   }
   run_lite(48000, 24, 8, SIG_MUSIC16);
   run_lanes(48000, 24, true);

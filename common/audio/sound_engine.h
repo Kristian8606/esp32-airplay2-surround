@@ -169,6 +169,7 @@ typedef enum {
   SOUND_STEREO_ROUTE_MONO,       /* (L+R)/2 on both outputs */
   SOUND_STEREO_ROUTE_MUTE,
   SOUND_STEREO_ROUTE_SUM,        /* L+R, not halved, on both (REW mode) */
+  SOUND_STEREO_ROUTE_SWAPPED,    /* right on the left output, left on the right */
 } sound_stereo_route_t;
 void sound_engine_set_stereo_route(sound_stereo_route_t route);
 /* Surround speaker, REW measuring mode (spk_link.c;

@@ -1291,10 +1291,12 @@ vol.oninput = () => { dragging = true; updatePlaybackRange(vol); volT.textConten
 vol.onchange = () => { clearTimeout(volTimer); sendVol(false); setTimeout(() => { dragging = false; }, 600); };
 
 /* ---- what the Streamer says ---- */
+/* A lane is a role's, or a board's with two speakers (l.second). */
+const laneKey = l => l.second ? l.role + '+' + l.second : l.role;
 function laneRates(d) {
   const t = Date.now() / 1000;
   (d.lanes || []).forEach(l => {
-    const k = l.role, prev = lastKib[k];
+    const k = laneKey(l), prev = lastKib[k];
     if (prev !== undefined && t > lastT && l.sent_kib >= prev) {
       const r = (l.sent_kib - prev) * 8.192 / (t - lastT); /* KiB to kbit */
       kbps[k] = kbps[k] === undefined ? r : kbps[k] * 0.6 + r * 0.4;
@@ -1306,11 +1308,12 @@ function laneRates(d) {
 function drawGets(d) {
   gets.textContent = '';
   (d.lanes || []).forEach(l => {
-    const ix = ROLE_IX[l.role];
-    const who = speakers.filter(s => s.channel === ix).map(s => s.name || s.ip);
+    const ix = ROLE_IX[l.role], iy = ROLE_IX[l.second], name = r => ROLE_NAME[r] || r;
+    const who = speakers.filter(s => l.second ? (s.channel === ix && s.second === iy) || (s.channel === iy && s.second === ix)
+      : s.channel === ix && s.second === undefined).map(s => s.name || s.ip);
     const g = el('span', 'p-get');
-    g.append(el('b', '', ROLE_NAME[l.role] || l.role), document.createTextNode(who.join(', ') || '—'));
-    const r = d.state === 'playing' ? kbps[l.role] : undefined; /* paused: nothing goes */
+    g.append(el('b', '', name(l.role) + (l.second ? ' + ' + name(l.second) : '')), document.createTextNode(who.join(', ') || '—'));
+    const r = d.state === 'playing' ? kbps[laneKey(l)] : undefined; /* paused: nothing goes */
     g.append(el('small', '', 'ALAC ' + l.bits + (r !== undefined && r > 1 ? ' · ' + (r >= 1000 ? (r / 1000).toFixed(2) + ' Mbit/s' : Math.round(r) + ' kbit/s') : '')));
     gets.appendChild(g);
   });

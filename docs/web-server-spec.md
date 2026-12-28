@@ -79,6 +79,8 @@ component; this component ships no `Kconfig`.
 | GET `/` | — | page `index` |
 | GET `/logs` | — | page `logs` |
 | GET `/speedtest` | — | page `speedtest` |
+| GET `/board.js` | — | the heading of a speaker's pages (`web/board.js`) |
+| GET `/api/board` | — | `name`, `ip`; from a speaker also `role`, `outputs`, `detail` for that heading |
 | GET `/favicon.ico` | — | `204 No Content`, no body |
 | GET `/api/system/info` | — | JSON, below |
 | GET `/api/wifi/scan` | — | JSON, below |

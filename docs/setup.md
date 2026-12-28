@@ -34,7 +34,7 @@ every card and button on the pages does: [Settings](web-pages.md).
 4. **Give every speaker its role.** Open the Streamer's page
    `http://<streamer-ip>/` (the speakers page), pick a role, level and delay
    for each speaker, **Save**.
-   Start with separate **Front Left** and **Front Right** boards.
+   One board can also play [two speakers](#two-speakers-on-one-board).
 5. **Say what is connected.** A new speaker board is silent until you do.
    Follow **Open its EQ page** on its tile, choose **Speakers with their own
    crossover** or **A woofer and a tweeter** with the tweeter's output, then
@@ -85,8 +85,9 @@ ends the current AirPlay session, so select the Streamer again on Apple TV.
 <a href="../images/two-speakers.png"><img src="../images/two-speakers.png" width="270" align="right" alt="Example tile with separate level and delay controls for Surround Left and Top Left"></a>
 
 The **Role** menu on a speaker tile includes a **Two speakers** group.
-Choose **Surround Left + Surround Right**, **Surround Left + Top Left**
-or **Surround Right + Top Right**. These are the only supported pairs.
+Choose **Front Left + Front Right**, **Surround Left + Surround Right**,
+**Surround Left + Top Left** or **Surround Right + Top Right**. These are
+the only supported pairs.
 Use a two-channel amplifier with one speaker connected to each output.
 
 The example tile shows a board on the left wall with sample data. Its
@@ -97,10 +98,10 @@ Each output has its own **Level**, **Delay** and EQ. **Swap outputs**
 exchanges the channels along with their settings. Click **Save**.
 Calibration, Room EQ and REW treat the outputs as separate speakers.
 
-If the board uses **Bi-amp**, first connect speakers with their own
-crossover, then switch to **Mono** on its EQ page.
-For USB and NAS multichannel files the player sends only the channel for
-the left output. See [parts and wiring](hardware.md#two-speakers-on-one-board).
+If the board uses **Bi-amp**, first switch the amplifier off and connect
+speakers with their own crossover. Then switch to **One speaker** on its EQ
+page: it removes the woofer's and tweeter's filters. Measure the speakers
+again afterwards. See [parts and wiring](hardware.md#two-speakers-on-one-board).
 
 <br clear="right">
 
@@ -128,7 +129,7 @@ the left output. See [parts and wiring](hardware.md#two-speakers-on-one-board).
 | Source | Front L / R | Centre | Subwoofer | Surround / Top | Mono mix |
 |---|---|---|---|---|---|
 | **5.1.2** (Apple TV, eight-channel AAC) | own channel | own channel | LFE channel | Surround L/R and Top L/R, according to the [Apple TV render](technical.md#channels) | all except LFE |
-| **7.1 file** (USB or NAS, separate boards) | own channel | own channel | LFE channel | Rear pair on Surround, side pair on Top | all except LFE |
+| **7.1 file** (USB or NAS) | own channel | own channel | LFE channel | Rear pair on Surround, side pair on Top | all except LFE |
 | **5.1** (films, series) | own channel | own channel | LFE channel | Surround L/R, Top silent | all except LFE |
 | **Stereo** (music, YouTube) | left / right | silent | mix of L and R | silent | mix of L and R |
 

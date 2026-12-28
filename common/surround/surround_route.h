@@ -16,6 +16,29 @@
 #define SURROUND_ROLE_MIX (-1)
 #define SURROUND_ROLE_LFE 3
 #define SURROUND_ROLES 9 /* -1..7 */
+#define SURROUND_ROLE_NONE (-2) /* no second speaker */
+
+/* Two speakers on one board, one per amplifier output: the front pair, both
+ * surrounds, or a surround and the top of its side, the lower role first. */
+#define SURROUND_PAIRS 4
+static const int8_t surround_pair_roles[SURROUND_PAIRS][2] = {{0, 1}, {4, 5}, {4, 6}, {5, 7}};
+
+/* The pair of two roles, in either order; -1 when a board cannot play them. */
+static inline int surround_pair_index(int a, int b) {
+  const int lo = a < b ? a : b, hi = a < b ? b : a;
+  for (int i = 0; i < SURROUND_PAIRS; ++i)
+    if (surround_pair_roles[i][0] == lo && surround_pair_roles[i][1] == hi) return i;
+  return -1;
+}
+
+/* The player's lane for a board, 4 bits in the RTP header (strm_relay.c):
+ * 1..9 one channel for a role, 10..13 the two channels of a pair. 0 is every
+ * board's. */
+#define SURROUND_LANE_PAIR 10
+static inline uint8_t surround_lane(int role, int second) {
+  const int pair = surround_pair_index(role, second);
+  return (uint8_t)(pair >= 0 ? SURROUND_LANE_PAIR + pair : role + 2);
+}
 
 typedef enum {
   SURROUND_SIG_NONE = 0,    /* nothing: the speaker gets no lane */
