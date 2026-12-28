@@ -12,8 +12,9 @@
 
 # ESP32 AirPlay 2 Surround Streamer
 
-Build a wireless speaker system with **three ESP32 boards** for stereo.
-Add speakers for **5.1** films or **5.1.2** with two height channels for
+Build a wireless speaker system from small ESP32 boards. Stereo takes
+**two or three**: one Streamer, plus one board for both speakers or one for
+each. Add speakers for **5.1** films or **5.1.2** with two height channels for
 Dolby Atmos content from Apple TV. You can also play music directly from
 a USB drive, a NAS or web radio.
 
@@ -31,7 +32,8 @@ a USB drive, a NAS or web radio.
    to the other. You can change roles without reflashing.
 3. **Each speaker board decodes its own channel** and feeds a local
    amplifier. The boards use the same Wi-Fi access point as a shared
-   clock to stay in sync.
+   clock to stay in sync. With a two-channel amplifier a board can also play
+   [two speakers](#two-speakers-on-one-board), such as the whole front pair.
 
 The Streamer has no speaker output. You don't need an AV receiver or
 audio cables from the Streamer to the speakers. Each speaker still needs
@@ -39,27 +41,51 @@ power and a connection to its amplifier.
 
 ## Speaker layouts
 
-Start with one Streamer and one ESP32-S3 per speaker position.
-**The totals include the Streamer.**
+Use one ESP32-S3 per speaker, or let a board with a two-channel amplifier
+drive two of them. **The totals include the Streamer.**
 
-| Layout | Speakers in the room | Total boards |
-|---|---|---|
-| Stereo (2.0) | Front Left and Front Right | 1 + 2 = **3** |
-| 2.1 | Stereo plus a subwoofer | 1 + 3 = **4** |
-| 5.1 | 2.1 plus Centre and Surround Left/Right | 1 + 6 = **7** |
-| 5.1.2 | 5.1 plus Top Left/Right above the listener | 1 + 8 = **9** |
-
-**Fewer boards.** With a two-channel amplifier, one board can drive the
-front pair, both surrounds, or a surround and the Top speaker on the same
-side ([two speakers on one board](docs/hardware.md#two-speakers-on-one-board)).
-Stereo then takes **2 boards**, 2.1 takes **3**, 5.1 takes **5** and 5.1.2
-takes **6**.
+| Layout | Speakers in the room | One board per speaker | With shared boards |
+|---|---|---:|---:|
+| Stereo (2.0) | Front Left and Front Right | **3** | **2** |
+| 2.1 | Stereo plus a subwoofer | **4** | **3** |
+| 5.1 | 2.1 plus Centre and Surround Left/Right | **7** | **5** |
+| 5.1.2 | 5.1 plus Top Left/Right above the listener | **9** | **6** |
 
 **5.1.2 or 7.1?** Apple TV renders compatible Dolby Atmos content before
 sending it. AirPlay calls the eight-channel AAC format **7.1**. The system
 plays it as **5.1.2**, with two height speakers. A **7.1 file** from USB
 or NAS uses Surround for the rear pair and Top for the side pair.
 [Channel mapping](docs/technical.md#channels) · [Speaker placement](docs/setup.md#speaker-positions)
+
+### Two speakers on one board
+
+<a href="images/front-pair-tile.png"><img src="images/front-pair-tile.png" width="330" align="right" alt="Tile of a board that plays Front Left and Front Right from AirPlay: Outputs shows Two speakers, and each output has its own level and delay"></a>
+
+One ESP32-S3 with a two-channel amplifier plays two speakers, each with its
+own channel. These pairs can share a board:
+
+- **Front Left + Front Right**, a whole stereo pair
+- **Surround Left + Surround Right**
+- **Surround Left + Top Left**
+- **Surround Right + Top Right**
+
+Choose the pair under **Role** on the board's tile and press **Save**. Each
+speaker keeps its own level, delay, EQ and calibration. If left and right are
+the wrong way round, press **Swap outputs** and **Save**. There is no need to
+move the wires.
+
+The front pair plays from every source: AirPlay, radio, USB, NAS and computer
+audio. The other pairs play with 5.1 and 5.1.2 sound. In the picture one
+board plays the front pair, with Front Right on the amplifier's left output.
+
+> [!WARNING]
+> Both speakers need **their own crossover** inside, as ordinary passive
+> speakers have. In a pair every output carries the full range, and that
+> burns a tweeter connected directly to the amplifier.
+
+[Parts and wiring](docs/hardware.md#two-speakers-on-one-board) · [Setup](docs/setup.md#two-speakers-on-one-board)
+
+<br clear="right">
 
 ## What it does
 
@@ -68,8 +94,13 @@ or NAS uses Surround for the rear pair and Top for the side pair.
 - **Control** — a [live room map](#web-interface), playback and volume,
   and [Apple Home](docs/setup.md#apple-home-homekit)
   with artwork and controls for the whole system.
+- **Flexible outputs** — a board drives one speaker, [two speakers](#two-speakers-on-one-board),
+  or the woofer and tweeter of one speaker through an active crossover
+  (bi-amp).
 - **Sound** — individual levels, delays, bass settings, loudness, two
-  24-band equalisers per board and [bi-amp, calibration and Room EQ](#tuning-the-sound).
+  24-band equalisers per board and [calibration and Room EQ](#tuning-the-sound).
+- **Tweeter protection** — a new board stays silent until you say what is
+  connected. A bi-amp speaker keeps its crossover even if its EQ settings are lost.
 - **Maintenance** — [update the Streamer and all speaker boards over Wi-Fi](docs/install.md#6-updates),
   check signal strength, inspect live logs and run a network speed test.
 
@@ -79,6 +110,10 @@ or NAS uses Surround for the rear pair and Top for the side pair.
 amplifier modules, two small full-range speakers, power supplies, jumper
 wires and a USB data cable. Use one board as the Streamer and build the
 same speaker circuit twice.
+
+**For stereo from one speaker board**, get two ESP32-S3 boards and a
+two-channel amplifier: a TAS5805M, or a PCM5102A DAC with any stereo
+amplifier. Connect two ordinary speakers with their own crossover.
 
 | Part | How to choose |
 |---|---|
@@ -98,6 +133,7 @@ digital-to-analogue converter (DAC) to the **speaker board**.
 | Small speaker | ESP32-S3 → [MAX98357A](docs/hardware.md#option-a--i2s-amplifier-max98357a) → speaker |
 | Existing amplifier or powered speaker | ESP32-S3 → [PCM5102A DAC](docs/hardware.md#option-b--dac--any-amplifier) → line input |
 | Digital amplifier with software controls | ESP32-S3 → [TAS5805M](docs/tas5805m-amplifier.md#wiring) → speaker(s) |
+| Two speakers on one board | ESP32-S3 → PCM5102A and a stereo amplifier, or a TAS5805M → [one speaker per output](docs/hardware.md#two-speakers-on-one-board) |
 
 Use the printed signal names on your modules. The physical pin order varies.
 
@@ -214,12 +250,17 @@ Exit with `Ctrl+]`, disconnect the board and repeat only
 2. **Open the Streamer** from your home network at `http://<streamer-ip>/`.
    Find the IP address in the router or serial log. The speaker boards
    appear automatically. Give each a descriptive name under **Page**.
-3. **Assign the front pair.** Choose **Front Left** on one tile and
-   **Front Right** on the other. Press **Save** on each tile.
-4. **Try a stereo song first.** Select the Streamer in AirPlay on your
+3. **Say what is connected.** A new speaker board is silent until you do.
+   Follow **Open its EQ page** on its tile, choose **Speakers with their own
+   crossover** or **A woofer and a tweeter**, then press **Save and play**.
+   A wrong choice can burn a tweeter, so check the wires first.
+4. **Assign the front pair.** With two boards choose **Front Left** on one
+   tile and **Front Right** on the other. With one board choose **Front Left +
+   Front Right**. Press **Save** on each tile.
+5. **Try a stereo song first.** Select the Streamer in AirPlay on your
    phone or computer. Start at low volume. You should hear both speakers
    and see **Stereo** with **FL** and **FR** lit on the room map.
-5. **Try a film in surround.** Assign the remaining speaker roles. On
+6. **Try a film in surround.** Assign the remaining speaker roles. On
    Apple TV, select only the Streamer in **Control Center → AirPlay**.
    Play a film with surround audio and check **Now playing** to see
    which format Apple TV is sending.
@@ -245,8 +286,12 @@ positions because each surround shares a board with the Top speaker on its side.
 - **Now playing** shows the incoming format and playback controls. Select
   a position on the **Room** map to jump to its board.
 - **Speaker tiles** show the role, level, delay, Wi-Fi signal and sync.
-  Use **Bass** on the subwoofer, **EQ** for filters or **Page** for the
-  board's own settings.
+  **Outputs** says whether the board drives one speaker, two speakers or a
+  bi-amp speaker. Use **Bass** on the subwoofer, **EQ** for filters or
+  **Page** for the board's own settings.
+- **Every page of a speaker** shows at the top which speaker it is, its
+  address and what is on its left and right outputs. The browser tab starts
+  with the role too, so several open speakers are easy to tell apart.
 - **Settings** opens the Streamer's Wi-Fi, name and AirPlay format options.
   The **Firmware** panel on the main page updates both types of board.
 
@@ -269,6 +314,14 @@ For a full tune-up, adjust the EQ before measuring levels and delays.
    measures distance and suggests levels and delays. Review them before
    applying. Finish by [aligning the subwoofer](docs/calibration.md#subwoofer-and-front-speakers)
    with the front pair for stereo.
+
+Two speakers on one board are measured, corrected and calibrated separately,
+as if each had its own board.
+
+<a href="images/front-pair-eq.png"><img src="images/front-pair-eq.png" alt="EQ page of a board with two speakers. The heading names both speakers and their outputs. Front Right on output L (A) has its own level, curve, 24 bands and mute button, and the card for Front Left on R (B) starts below" width="100%"></a>
+
+*The EQ page of a board that plays the front pair. Each speaker has its own
+level, 24 filters and mute button. Here both are still flat.*
 
 ## Other audio sources
 
@@ -296,12 +349,16 @@ FLAC on an S3 or use a P4 Streamer.
 ## Limitations and troubleshooting
 
 This project is under active development. A Streamer and seven speakers
-have played films from Apple TV and stereo from an iPhone. The design
+have played films from Apple TV and stereo from an iPhone. A front pair on
+one board has played stereo for hours over AirPlay, and from USB. The design
 supports up to eight speaker positions. Features, defaults and wiring may change.
 
 | If you notice… | Check this first |
 |---|---|
+| A new speaker board is silent | It waits until you [say what is connected](#first-playback) on its EQ page. |
 | A board is missing or silent | Check the access point, assigned role and Wi-Fi signal. If it joined mid-film, skip or seek once. |
+| Left and right are swapped | With two speakers on one board press **Swap outputs** on its tile, then **Save**. With two boards exchange their roles. |
+| The speakers stay silent after a Streamer update | Update the speakers too, in the **Firmware** panel. After some updates they connect again only with the matching version. |
 | Only the fronts and subwoofer play | This is normal for stereo. An Atmos badge alone doesn't guarantee a surround stream. |
 | The Top speakers are silent | A 5.1 stream has no Top channels. Check **Now playing** and **Settings → AirPlay Formats**. |
 | The subwoofer is quiet in a film | In surround it plays the dedicated effects channel (LFE). The [stereo crossover](docs/setup.md#subwoofer-and-bass) works differently. |

@@ -167,6 +167,8 @@ differ from the illustration.
   at full level.
 - At full volume the amplifier draws up to ~1 A from 5 V: use a good USB
   supply and short power wires.
+- A new board is silent until you choose **Speakers with their own
+  crossover** on its EQ page ([First start](setup.md#first-start)).
 
 <br clear="right">
 
@@ -193,11 +195,11 @@ are silent until you choose on its EQ page what is connected.
 
 | Amplifier | Connection | Setup on the speaker's EQ page |
 |---|---|---|
-| **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | nothing; a subwoofer's low-pass is its **Crossover** on the Streamer's speakers page |
-| **Two channels, one full-range speaker** | L OUT → amp, use one channel | nothing |
-| **Two channels, two speakers** | L OUT → CH1 → first speaker, R OUT → CH2 → second speaker | One speaker, then [assign a pair on the Streamer](#two-speakers-on-one-board) |
-| **Two channels, active 2-way (woofer + tweeter)** | L OUT → CH1 → **woofer**, R OUT → CH2 → **tweeter** | **Bi-amp** mode, with its crossover |
-| **Powered speaker / active subwoofer** | L/R OUT → its line input | nothing |
+| **One channel** (mono amp, a single side of a stereo amp, a subwoofer plate amp) | L OUT → amp input | **Speakers with their own crossover**; a subwoofer's low-pass is its **Crossover** on the Streamer's speakers page |
+| **Two channels, one full-range speaker** | L OUT → amp, use one channel | **Speakers with their own crossover** |
+| **Two channels, two speakers** | L OUT → CH1 → first speaker, R OUT → CH2 → second speaker | **Speakers with their own crossover**, then [assign a pair on the Streamer](#two-speakers-on-one-board) |
+| **Two channels, active 2-way (woofer + tweeter)** | L OUT → CH1 → **woofer**, R OUT → CH2 → **tweeter** | **A woofer and a tweeter** (Bi-amp), with its crossover |
+| **Powered speaker / active subwoofer** | L/R OUT → its line input | **Speakers with their own crossover** |
 
 **Active 2-way speaker** (bi-amp):
 

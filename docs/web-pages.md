@@ -168,6 +168,10 @@ with the role too.
 
 ## Speaker: Audio EQ page (`/eq`)
 
+<a href="../images/front-pair-eq.png"><img src="../images/front-pair-eq.png" alt="EQ page of a board with two speakers: the heading with both roles and their outputs, and a separate card with level, curve, 24 bands and mute for Front Right on L (A), then for Front Left on R (B)" width="620"></a>
+
+*A board that plays the front pair. Each speaker has its own card.*
+
 | Card | What it does |
 |---|---|
 | **Surround speaker (5.1 / 5.1.2)** | role of this speaker (the same setting as on the Streamer's page; a change here shows there too) |

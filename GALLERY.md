@@ -1,6 +1,6 @@
 # Gallery
 
-[← README](README.md) · [Speaker hardware](#building-a-speaker) · [Room EQ](#room-calibration-and-room-eq) · [Apple Home](#apple-home)
+[← README](README.md) · [Two speakers from one board](#two-speakers-from-one-board) · [Speaker hardware](#building-a-speaker) · [Room EQ](#room-calibration-and-room-eq) · [Apple Home](#apple-home)
 
 ## The system
 
@@ -15,6 +15,24 @@ The map uses **TL** and **TR** for Top Left and Top Right. Apple TV can
 send an eight-channel **5.1.2** render over AirPlay. The file player
 also supports **7.1** files from USB and NAS.
 [How the channels map](docs/technical.md#channels)
+
+## Two speakers from one board
+
+One ESP32-S3 with a two-channel amplifier plays the whole front pair.
+[How to set it up](docs/setup.md#two-speakers-on-one-board)
+
+<table>
+  <tr>
+    <td align="center" width="35%">
+      <a href="images/front-pair-tile.png"><img src="images/front-pair-tile.png" alt="Tile of a board that plays Front Left and Front Right from AirPlay, each output with its own level and delay" width="100%"></a>
+      <br><sub><b>One tile for the board:</b> what it plays, its live sync, and level and delay for each output</sub>
+    </td>
+    <td align="center" width="65%">
+      <a href="images/front-pair-eq.png"><img src="images/front-pair-eq.png" alt="EQ page of the same board: the heading with both roles and their outputs, and a card with level, curve and 24 bands for each speaker" width="100%"></a>
+      <br><sub><b>The EQ page of the same board:</b> the heading stays at the top, and each speaker has its own level, 24 filters and mute button</sub>
+    </td>
+  </tr>
+</table>
 
 ## Concept illustrations
 
