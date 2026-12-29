@@ -19,6 +19,9 @@
 #if CONFIG_STREAMER_AIRPLAY_ARTWORK
 #include "strm_airplay_artwork.h"
 #endif
+#if CONFIG_STREAMER_AIRPLAY_TITLE
+#include "strm_airplay_title.h"
+#endif
 #include "strm_calib.h"
 #include "strm_mic.h"
 #include "strm_fw.h"
@@ -446,13 +449,20 @@ static esp_err_t remote_get_handler(httpd_req_t *req) {
   cJSON *root = cJSON_CreateObject();
   if (!root) return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
   remote_to_json(root, &status);
-#if CONFIG_STREAMER_AIRPLAY_ARTWORK
-  const uint32_t cover = strm_airplay_artwork_id();
-  if (cover) {
-    char url[48];
-    snprintf(url, sizeof(url), "/api/audio/airplay-cover?id=%" PRIu32, cover);
-    cJSON_AddStringToObject(root, "cover", url);
+#if CONFIG_STREAMER_AIRPLAY_TITLE
+  strm_airplay_title_t text;
+  if (strm_airplay_title_get(&text)) {
+    cJSON_AddStringToObject(root, "title", text.title);
+    if (text.artist[0]) cJSON_AddStringToObject(root, "artist", text.artist);
+    if (text.album[0]) cJSON_AddStringToObject(root, "album", text.album);
   }
+#endif
+#if CONFIG_STREAMER_AIRPLAY_ARTWORK
+  /* "" = none now; without the field this Streamer shows no covers. */
+  const uint32_t cover = strm_airplay_artwork_id();
+  char url[48] = "";
+  if (cover) snprintf(url, sizeof(url), "/api/audio/airplay-cover?id=%" PRIu32, cover);
+  cJSON_AddStringToObject(root, "cover", url);
 #endif
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   web_send_json(req, root);

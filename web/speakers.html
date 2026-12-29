@@ -159,6 +159,13 @@ select:disabled,input:disabled{opacity:.45}
 .np-idle{display:flex;flex-direction:column}
 .np-idle .np-fmt{font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.15;margin-bottom:10px}
 .np-idle p{color:var(--muted);font-size:17px;line-height:1.6}
+.np-row{display:flex;align-items:center;gap:24px}
+.np-txt{flex:1;min-width:0}
+.np-idle .np-fmt.song{font-size:30px;line-height:1.12;margin-bottom:8px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.np-idle .np-fmt.song.long{font-size:23px;line-height:1.2}
+.np-idle .np-fmt.song+p{font-size:16px;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.np-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.np-chips:empty{display:none}
 .np-src{display:flex;justify-content:center;align-items:flex-start;gap:8px;margin:20px 24px 18px}
 .np-src:not(:has(> button:not([hidden]))){display:none}
 .np-source{position:relative;display:flex;flex:0 1 74px;aspect-ratio:1;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:4px 0;border:1px solid rgba(255,255,255,.19);border-radius:13px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer}
@@ -179,8 +186,10 @@ select:disabled,input:disabled{opacity:.45}
  .np-source[data-state=error]::after{top:3px;right:6px;left:auto;width:4px;height:4px}
 }
 @media(max-width:560px){.np-src{gap:6px;margin:14px 12px 16px}.np-source{font-size:clamp(11px,3.3vw,12px)}.np>.panel{padding:18px 18px 0}}
-.np-idle .p-kick{font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent-2,#c4b2ff);margin-bottom:8px}
-.np-air-cover{width:min(100%,220px);max-height:220px;object-fit:contain;object-position:left center;border-radius:14px;margin-bottom:14px}
+.np-idle .p-kick{font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent-2,#c4b2ff);margin-bottom:8px}
+.np-air-art{position:relative;flex:none;width:230px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:18px;background:var(--panel2);box-shadow:0 20px 44px rgba(0,0,0,.55);overflow:hidden;color:var(--accent-2,#c4b2ff);font-size:26px;font-weight:700}
+.np-air-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--panel2)}
+@media(max-width:560px){.np-row{flex-wrap:wrap;gap:18px}.np-air-art{width:100%}.np-txt{flex-basis:100%}.np-idle .np-fmt.song{font-size:24px}.np-idle .np-fmt.song.long{font-size:20px}}
 .np-air{margin-top:auto;padding-top:22px}
 .a-ctl{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .a-btns{display:flex;align-items:center;gap:20px}
@@ -219,6 +228,7 @@ select:disabled,input:disabled{opacity:.45}
 @media(max-width:560px){.np .r-row{flex-wrap:wrap}.np .r-logo{width:96px;height:96px;font-size:24px}.np .r-name{font-size:24px}}
 .roomp{border-radius:24px;display:flex;flex-direction:column}
 .roomp .room{max-width:none;aspect-ratio:1/1;margin:0}
+@media(min-width:901px){.roomp .room{aspect-ratio:8/7;margin:auto 0}} /* beside Now playing */
 .room .floor{inset:2%;border-radius:28px}
 .room .ring{position:absolute;left:50%;top:56%;width:56%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid var(--line);background:rgba(0,0,0,.18)}
 .room .seat{top:58%;width:auto;height:auto;border:none;background:none}
@@ -292,7 +302,7 @@ select:disabled,input:disabled{opacity:.45}
  <div class='now'><div class='stat'><label>Now playing</label><span id='now-fmt'>&mdash;</span></div><div class='stat'><label>Speakers</label><span id='now-count'>&mdash;</span></div><div class='pal' role='group' aria-label='Colours'><button type='button' data-p='violet'>Violet</button><button type='button' data-p='warm'>Warm</button></div><script>(function(){var r=document.documentElement,b=document.querySelectorAll('.pal button');function set(p){if(p!=='violet')r.dataset.palette='warm';else delete r.dataset.palette;b.forEach(function(x){var on=x.dataset.p===(p==='violet'?'violet':'warm');x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})}var p=null;try{p=localStorage.getItem('palette')}catch(e){}set(p);b.forEach(function(x){x.onclick=function(){try{localStorage.setItem('palette',x.dataset.p)}catch(e){}set(x.dataset.p)}})})()</script></div>
 </div>
 <div class='top'>
-<div class='np' id='np'><div class='panel np-idle'><div class='np-h'><h2>Now playing</h2><span id='np-src-name'></span></div><div class='p-kick' id='np-kick' style='display:none'>AirPlay</div><img class='np-air-cover' id='np-air-cover' alt='AirPlay artwork' hidden><div class='np-fmt' id='np-fmt'>Nothing plays</div><p id='np-text'>Choose an audio source below, or select the Streamer from an Apple device.</p><div class='np-air' id='np-air' style='display:none'><div class='a-ctl'><button type='button' class='a-ib' data-c='volume_down' title='Volume down' aria-label='Volume down'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 9h4l5-4v14l-5-4H3z'/><rect x='15' y='11' width='7' height='2' rx='1'/></svg></button><div class='a-btns'><button type='button' class='a-ib' data-c='previous' title='Previous' aria-label='Previous'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4' y='5' width='2.6' height='14' rx='1'/><path d='M19 5.5v13L8.5 12z'/></svg></button><button type='button' class='a-ib main' data-c='toggle' title='Play or pause' aria-label='Play or pause'></button><button type='button' class='a-ib' data-c='next' title='Next' aria-label='Next'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='17.4' y='5' width='2.6' height='14' rx='1'/><path d='M5 5.5v13L15.5 12z'/></svg></button></div><button type='button' class='a-ib' data-c='volume_up' title='Volume up' aria-label='Volume up'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M2 9h4l5-4v14l-5-4H2z'/><path d='M14 11h3V8h2v3h3v2h-3v3h-2v-3h-3z'/></svg></button></div><div class='a-msg' id='np-air-msg'></div></div></div>
+<div class='np' id='np'><div class='panel np-idle'><div class='np-h'><h2>Now playing</h2><span id='np-src-name'></span></div><div class='np-row'><div class='np-air-art' id='np-air-art' style='display:none'>AirPlay<img class='np-air-cover' id='np-air-cover' alt='AirPlay artwork' hidden></div><div class='np-txt'><div class='p-kick' id='np-kick' style='display:none'>AirPlay</div><div class='np-fmt' id='np-fmt'>Nothing plays</div><p id='np-text'>Choose an audio source below, or select the Streamer from an Apple device.</p><div class='np-chips' id='np-chips'></div></div></div><div class='np-air' id='np-air' style='display:none'><div class='a-ctl'><button type='button' class='a-ib' data-c='volume_down' title='Volume down' aria-label='Volume down'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 9h4l5-4v14l-5-4H3z'/><rect x='15' y='11' width='7' height='2' rx='1'/></svg></button><div class='a-btns'><button type='button' class='a-ib' data-c='previous' title='Previous' aria-label='Previous'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4' y='5' width='2.6' height='14' rx='1'/><path d='M19 5.5v13L8.5 12z'/></svg></button><button type='button' class='a-ib main' data-c='toggle' title='Play or pause' aria-label='Play or pause'></button><button type='button' class='a-ib' data-c='next' title='Next' aria-label='Next'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='17.4' y='5' width='2.6' height='14' rx='1'/><path d='M5 5.5v13L15.5 12z'/></svg></button></div><button type='button' class='a-ib' data-c='volume_up' title='Volume up' aria-label='Volume up'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M2 9h4l5-4v14l-5-4H2z'/><path d='M14 11h3V8h2v3h3v2h-3v3h-2v-3h-3z'/></svg></button></div><div class='a-msg' id='np-air-msg'></div></div></div>
  <div class='np-src' id='np-src' role='group' aria-label='Audio sources'>
   <button type='button' class='np-source' id='np-radio' title='Browse web radio stations' hidden>
    <svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='2'/><path d='M8.46 15.54a5 5 0 0 1 0-7.08m7.08 0a5 5 0 0 1 0 7.08m-9.9 2.82a9 9 0 0 1 0-12.72m12.72 0a9 9 0 0 1 0 12.72'/></svg>
@@ -640,24 +650,55 @@ function updateRoom(list){
 }
 /* The Now playing card while neither the radio nor the USB player plays:
  * AirPlay (what the speakers play, and the sender's remote) or nothing. */
-let npP=null,npT='—',airOn=false,airCover='',usbCard=null;
+let npP=null,npT='—',npLast={c:[],at:0},airOn=false,airCover='',airArt=false,airSong=null,usbCard=null;
 /* player.js: the USB sound card, when the computer plays to the speakers. */
 window.addEventListener('strm-usbcard',ev=>{usbCard=ev.detail;drawNp();});
 const airCoverImg=document.getElementById('np-air-cover');
-airCoverImg.addEventListener('load',()=>{airCoverImg.hidden=!airCoverImg.getAttribute('src');});
-airCoverImg.addEventListener('error',()=>{airCoverImg.hidden=true;});
+/* The picture has its own square, as the USB player's: nothing moves without
+ * one. It stays until the next one is loaded: with a new song the sender sends
+ * several, and at every seek the same ones again. */
+let airWant='',airHave='',airGone=0,airBlob='';
+function airCoverDrop(){
+ airGone=0;airHave='';airCoverImg.hidden=true;airCoverImg.removeAttribute('src');if(airBlob)URL.revokeObjectURL(airBlob);airBlob='';
+}
+function airCoverSet(url,air){
+ if(url===airWant){if(url)return;}
+ else if(url){
+  airWant=url;clearTimeout(airGone);airGone=0;if(url===airHave)return;
+  fetch(url).then(r=>{if(!r.ok)throw 0;return r.blob();}).then(async b=>{
+   const u=URL.createObjectURL(b),im=new Image();im.src=u;
+   let ok=true;try{await im.decode();}catch(e){ok=false;}
+   if(airWant!==url||!ok){URL.revokeObjectURL(u);if(airWant===url)airCoverDrop();return;} /* a broken one: none, and not asked for again */
+   airCoverImg.src=u;airCoverImg.hidden=false;if(airBlob)URL.revokeObjectURL(airBlob);airBlob=u;airHave=url;
+  }).catch(()=>{if(airWant===url)airWant='';}); /* asked for again at the next poll */
+  return;
+ }
+ /* None now: at once without a sender, else it may only be on its way. */
+ if(!air){clearTimeout(airGone);airCoverDrop();}
+ else if(!airGone&&airBlob)airGone=setTimeout(airCoverDrop,3000);
+ airWant='';
+}
 const NP_PLAY="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M7 5v14l12-7z'/></svg>",NP_PAUSE="<svg viewBox='0 0 24 24' aria-hidden='true'><rect x='6' y='5' width='4' height='14' rx='1.2'/><rect x='14' y='5' width='4' height='14' rx='1.2'/></svg>";
+function npChips(p){
+ const c=[[[p.codec,p.sample_rate?rate(p.sample_rate):''].filter(Boolean).join(' '),'c-fmt'],layout(p.channels,p.codec)];
+ if(!p.playing)c.push(['Paused','c-warn']);
+ return c.filter(x=>x[0]);
+}
+function npChipsSet(list){
+ const b=document.getElementById('np-chips'),k=JSON.stringify(list);if(b.dataset.k===k)return;
+ b.dataset.k=k;b.textContent='';
+ list.forEach(([t,c])=>{const e=document.createElement('span');e.className='chip '+c;e.textContent=t;b.appendChild(e);});
+}
 function drawNp(){
  const nf=document.getElementById('np-fmt');if(!nf)return;
  const air=airOn||!!npP||!!airCover,nt=document.getElementById('np-text');
- if((airCoverImg.getAttribute('src')||'')!==airCover){
-  airCoverImg.hidden=true;
-  if(airCover)airCoverImg.src=airCover;
-  else airCoverImg.removeAttribute('src');
- }
+ nf.classList.remove('song','long');nt.style.display='';
+ airCoverSet(airCover,air);
+ document.getElementById('np-air-art').style.display=air&&airArt?'':'none';
  if(usbCard&&usbCard.speakers&&!npP&&!airOn){
   document.getElementById('np-kick').style.display='';document.getElementById('np-kick').textContent='USB Audio';
   document.getElementById('np-src-name').textContent='USB sound card';
+  document.getElementById('np-air-art').style.display='none';npChipsSet([]);
   document.getElementById('np-air').style.display='none';
   nf.textContent='44.1 kHz · '+(usbCard.out_bits||16)+' bit';
   nt.textContent='A computer plays to the speakers through the Streamer\'s USB port, '+(usbCard.lead_ms||0)+' ms ahead.';
@@ -669,13 +710,24 @@ function drawNp(){
  document.getElementById('np-air').style.display=airOn?'':'none';
  nf.textContent=npP?npT:air?'Connected':'Nothing plays';
  nt.textContent=npP?'An Apple device plays to the speakers. The buttons below go to it.':air?'An Apple device is connected and paused.':'Choose an audio source below, or select the Streamer from an Apple device.';
+ /* What the sender says it plays, set like the USB player's card: the song,
+  * who, and the format as chips. */
+ let chips=[];
+ if(air&&airSong){
+  nf.classList.add('song');nf.classList.toggle('long',airSong.title.length>44);nf.textContent=airSong.title;
+  nt.textContent=[airSong.artist,airSong.album].filter(Boolean).join(' · ');nt.style.display=nt.textContent?'':'none';
+  /* a seek stops the speakers for a moment */
+  if(npP)npLast={c:npChips(npP),at:Date.now()};
+  chips=npP||Date.now()-npLast.at<3500?npLast.c:[['Paused','c-warn']];
+ }
+ npChipsSet(chips);
  const pp=document.querySelector('#np-air .a-ib.main'),on=!!(npP&&npP.playing);
  if(pp&&pp.dataset.on!==String(on)){pp.dataset.on=String(on);pp.innerHTML=on?NP_PAUSE:NP_PLAY;}
 }
 async function airPoll(){
  try{
   const r=await fetch('/api/audio/remote',{cache:'no-store'});
-  if(r.ok){const d=await r.json();airOn=!!d.connected;airCover=d.cover||'';}
+  if(r.ok){const d=await r.json();airOn=!!d.connected;airCover=d.cover||'';airArt=d.cover!==undefined;airSong=d.title?d:null;}
  }catch(e){}
  drawNp();setTimeout(airPoll,airOn?2500:5000);
 }

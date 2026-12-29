@@ -3,11 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "esp_rom_crc.h"
 #include "freertos/FreeRTOS.h"
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static strm_airplay_artwork_t *s_current;
-static uint32_t s_id;
 
 void strm_airplay_artwork_release(strm_airplay_artwork_t *artwork) {
   if (!artwork) return;
@@ -23,10 +23,6 @@ void strm_airplay_artwork_release(strm_airplay_artwork_t *artwork) {
 static void replace(strm_airplay_artwork_t *artwork) {
   taskENTER_CRITICAL(&s_lock);
   strm_airplay_artwork_t *previous = s_current;
-  if (artwork) {
-    if (++s_id == 0) ++s_id;
-    artwork->id = s_id;
-  }
   s_current = artwork;
   taskEXIT_CRITICAL(&s_lock);
   strm_airplay_artwork_release(previous);
@@ -58,6 +54,10 @@ bool strm_airplay_artwork_receive(uint8_t *storage, const uint8_t *data, size_t 
     return false;
   }
   *artwork = (strm_airplay_artwork_t){.data = data, .size = size, .mime = mime, .storage = storage, .refs = 1};
+  /* The id is the picture itself: a sender sends its pictures again at every
+   * seek, and the page then keeps the one it shows. */
+  artwork->id = esp_rom_crc32_le(0, data, (uint32_t)size);
+  if (artwork->id == 0) artwork->id = 1;
   replace(artwork);
   return true;
 }

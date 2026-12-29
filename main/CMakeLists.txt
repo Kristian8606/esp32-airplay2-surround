@@ -21,6 +21,9 @@ set(STREAMER_SRCS
     "strm_roomeq_store.c"
     "strm_local_volume.c"
 )
+if(CONFIG_STREAMER_AIRPLAY_TITLE)
+    list(APPEND STREAMER_SRCS "strm_airplay_title.c")
+endif()
 if(CONFIG_STREAMER_AIRPLAY_ARTWORK)
     list(APPEND STREAMER_SRCS "strm_airplay_artwork.c")
 endif()
@@ -98,8 +101,9 @@ airplay_link_ap2_core()
 # Local playback uses the same volume curve as the RTSP core.
 idf_component_get_property(ap2_core_dir ap2_core COMPONENT_DIR)
 target_include_directories(${COMPONENT_LIB} PRIVATE "${ap2_core_dir}/src/rtsp")
-if(CONFIG_STREAMER_AIRPLAY_ARTWORK)
-    # The RTSP core hands the cover to strm_airplay_artwork.c (strm_airplay_artwork.h).
+if(CONFIG_STREAMER_AIRPLAY_TITLE OR CONFIG_STREAMER_AIRPLAY_ARTWORK)
+    # The RTSP core hands the track text to strm_airplay_title.c and the cover
+    # to strm_airplay_artwork.c.
     idf_component_get_property(ap2_core_lib ap2_core COMPONENT_LIB)
     target_include_directories(${ap2_core_lib} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()

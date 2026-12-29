@@ -371,6 +371,7 @@ are listed in
 | NAS | `main/strm_nas.c`, `web/player.js` | DLNA discovery, browsing and track selection for the file player |
 | USB sound card | `main/strm_uac.c`, `main/strm_uac_src.c` | computer audio to the speakers through the realtime relay |
 | Speaker EQ | `speaker/main/audio/audio_eq.c`, `web/eq.html` | 24 biquads per output, independent EQ for a pair or bi-amp with a Linkwitz-Riley crossover, delay and polarity per output |
+| AirPlay title, artist, album | `main/strm_airplay_title.c`, and in `components/ap2_core` under `CONFIG_STREAMER_AIRPLAY_TITLE` | reads the text the sender sends (DMAP, or the Now Playing plist) for the Now playing card; the log shows only its length |
 | AirPlay artwork (ESP32-P4) | `main/strm_airplay_artwork.c`, and in `components/ap2_core` under `CONFIG_STREAMER_AIRPLAY_ARTWORK` | keeps the picture the sender sends and serves it to the Now playing card |
 | Local volume | `main/strm_local_volume.c` | one saved volume for the web radio and the USB player; the hardware buttons change it while one of them plays |
 | USB covers (ESP32-P4) | `main/strm_cover_thumbnail.c`, `main/strm_cover_cache.c` | thumbnails with the P4's JPEG and PPA hardware, kept on the stick |

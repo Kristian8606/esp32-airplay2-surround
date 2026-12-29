@@ -36,10 +36,10 @@ The Streamer's home page; `/speakers` opens it too.
 connected and two of them each drive two speakers.*
 
 At the top, **Now playing** shows what the speakers play and where it comes
-from. An AirPlay stream shows its format (and on an ESP32-P4 Streamer its
-artwork), with play/pause, skip and volume buttons that go to the Apple
-device. **Radio**, **USB Drive** and **NAS** open their respective music
-sources. **USB Audio** switches the USB port to sound card mode after a
+from. An AirPlay stream shows the title, artist and album its app sends, its
+format and, on an ESP32-P4 Streamer, its artwork, with play/pause, skip and
+volume buttons that go to the Apple device. **Radio**, **USB Drive** and
+**NAS** open their respective music sources. **USB Audio** switches the USB port to sound card mode after a
 confirmation and a restart. To switch it back, open **USB Drive** and
 choose **Use USB for music**. A green outline marks the current source.
 

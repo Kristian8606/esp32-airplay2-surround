@@ -194,14 +194,19 @@ rtsp_read_result_t rtsp_reader_feed(rtsp_reader_t *reader, const uint8_t *data,
       return RTSP_READ_MESSAGE;
     }
     const char *type = rtsp_msg_header(m, "Content-Type");
-#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
+#if (defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK) || \
+    (defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE)
     const char *uri = m->start[1];
-    const bool image = type && strncasecmp(type, "image/", 6) == 0 &&
-                       strcmp(m->start[0], "SET_PARAMETER") == 0;
     static const char plist_type[] = "application/x-apple-binary-plist";
     const bool command = type && strncasecmp(type, plist_type, sizeof(plist_type) - 1) == 0 &&
                          strcmp(m->start[0], "POST") == 0 &&
                          strncmp(uri, "/command", 8) == 0 && (uri[8] == '\0' || uri[8] == '?');
+#else
+    const bool command = false;
+#endif
+#if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
+    const bool image = type && strncasecmp(type, "image/", 6) == 0 &&
+                       strcmp(m->start[0], "SET_PARAMETER") == 0;
     /* A binary plist can hold the entire picture plus track metadata. */
     const size_t limit = command ? RTSP_ARTWORK_MAX + 32768U :
                          image ? RTSP_ARTWORK_MAX : reader->body_max;
@@ -213,14 +218,16 @@ rtsp_read_result_t rtsp_reader_feed(rtsp_reader_t *reader, const uint8_t *data,
       /* Consume every byte to preserve framing, without retaining the image.
        * This also works across encrypted 1024-byte control frames. */
       reader->phase = PHASE_DISCARD;
-    } else if (m->body_len > reader->body_max || artwork) {
+    } else if (m->body_len > (command ? RTSP_COMMAND_TEXT_MAX : reader->body_max) || artwork) {
 #endif
       m->body_state = RTSP_BODY_TOO_LARGE;
       reader->phase = PHASE_DISCARD;
     } else {
       m->body = rtsp_port_malloc(m->body_len);
       if (m->body == NULL) {
-        m->body_state = RTSP_BODY_NO_MEMORY;
+        /* No room for a picture around the text: as one over the limit. */
+        m->body_state = command && m->body_len > reader->body_max ? RTSP_BODY_TOO_LARGE
+                                                                  : RTSP_BODY_NO_MEMORY;
         reader->phase = PHASE_DISCARD;
       } else {
         reader->phase = PHASE_BODY;

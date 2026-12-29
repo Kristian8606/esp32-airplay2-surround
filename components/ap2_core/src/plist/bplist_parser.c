@@ -5,6 +5,9 @@
 #if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
 #include "strm_airplay_artwork.h"
 #endif
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+#include "strm_airplay_title.h"
+#endif
 
 /* Layout of a binary plist: "bplist00", the objects, a table with the offset
  * of each object, and a 32-byte trailer. Containers refer to objects by their
@@ -400,6 +403,78 @@ bool strm_airplay_artwork_plist(const uint8_t *plist, size_t len,
       value.kind == BP_KIND_DATA) {
     *data = value.body;
     *size = (size_t)value.count;
+  }
+  return true;
+}
+#endif
+
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+
+/* A string as UTF-8, cut at a whole character. False when it is none. */
+static bool copy_text(const bp_obj_t *value, char *out, size_t cap) {
+  if (value->kind == BP_KIND_ASCII) {
+    strm_airplay_title_copy(out, cap, value->body, (size_t)value->count);
+    return true;
+  }
+  if (value->kind != BP_KIND_UTF16) return false;
+  size_t n = 0;
+  for (uint64_t i = 0; i < value->count; i++) {
+    uint32_t c = (uint32_t)read_be(value->body + 2 * (size_t)i, 2);
+    if (c >= 0xD800 && c < 0xDC00 && i + 1 < value->count) {
+      const uint32_t low = (uint32_t)read_be(value->body + 2 * (size_t)(i + 1), 2);
+      if (low >= 0xDC00 && low < 0xE000) {
+        c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
+        i++;
+      }
+    }
+    if (c >= 0xD800 && c < 0xE000) c = 0xFFFD; /* half a pair */
+    if (c < 0x20 || c == 0x7F) c = ' ';
+    const size_t need = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+    if (n + need >= cap) break;
+    if (need == 1) {
+      out[n] = (char)c;
+    } else {
+      static const uint8_t lead[] = {0, 0, 0xC0, 0xE0, 0xF0};
+      for (size_t k = need - 1; k > 0; k--) {
+        out[n + k] = (char)(0x80 | (c & 0x3F));
+        c >>= 6;
+      }
+      out[n] = (char)(lead[need] | c);
+    }
+    n += need;
+  }
+  out[n] = '\0';
+  return true;
+}
+
+bool strm_airplay_title_plist(const uint8_t *plist, size_t len, strm_airplay_title_t *out,
+                              unsigned *found, bool *replace) {
+  bp_doc_t doc;
+  bp_obj_t root, update, info, value;
+  memset(out, 0, sizeof(*out));
+  *found = 0;
+  if (!open_root(&doc, &root, plist, len) ||
+      !bp_dict_find(&doc, &root, "type", &value) ||
+      !key_equals(&value, "updateMRNowPlayingInfo", sizeof("updateMRNowPlayingInfo") - 1) ||
+      !bp_dict_find(&doc, &root, "params", &update) || update.kind != BP_KIND_DICT ||
+      !bp_dict_find(&doc, &update, "type", &value) ||
+      !key_equals(&value, "npi-text", sizeof("npi-text") - 1) ||
+      !bp_dict_find(&doc, &update, "params", &info) || info.kind != BP_KIND_DICT) {
+    return false;
+  }
+  *replace = bp_dict_find(&doc, &update, "mergePolicy", &value) &&
+             key_equals(&value, "replace", sizeof("replace") - 1);
+  if (bp_dict_find(&doc, &info, "kMRMediaRemoteNowPlayingInfoTitle", &value) &&
+      copy_text(&value, out->title, sizeof(out->title))) {
+    *found |= STRM_TITLE_TITLE;
+  }
+  if (bp_dict_find(&doc, &info, "kMRMediaRemoteNowPlayingInfoArtist", &value) &&
+      copy_text(&value, out->artist, sizeof(out->artist))) {
+    *found |= STRM_TITLE_ARTIST;
+  }
+  if (bp_dict_find(&doc, &info, "kMRMediaRemoteNowPlayingInfoAlbum", &value) &&
+      copy_text(&value, out->album, sizeof(out->album))) {
+    *found |= STRM_TITLE_ALBUM;
   }
   return true;
 }

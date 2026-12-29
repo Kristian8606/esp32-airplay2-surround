@@ -19,6 +19,9 @@
 #if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
 #include "strm_airplay_artwork.h"
 #endif
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+#include "strm_airplay_title.h"
+#endif
 #include "rtsp_core_internal.h"
 #include "rtsp_events.h"
 #include "rtsp_frame.h"
@@ -36,6 +39,7 @@
 #define CT_BPLIST "application/x-apple-binary-plist"
 #define CT_OCTET "application/octet-stream"
 #define CT_TEXT_PARAMETERS "text/parameters"
+#define CT_DMAP "application/x-dmap-tagged"
 
 /* spec "Reply codes" */
 #define CODE_BAD_REQUEST 400   /* missing or wrong data */
@@ -289,6 +293,9 @@ static void session_end(void) {
   s.holder = NULL;
 #if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
   strm_airplay_artwork_clear();
+#endif
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+  strm_airplay_title_clear();
 #endif
   apple_clock_release();
   rtsp_remote_detach();
@@ -977,6 +984,11 @@ static void do_set_parameter(rtsp_conn_t *c, rtsp_msg_t *m,
   double volume = 0.0;
 
   if (!rtsp_content_type_is(type, CT_TEXT_PARAMETERS)) {
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+    if (holds(c) && !c->remote_only && rtsp_content_type_is(type, CT_DMAP)) {
+      strm_airplay_title_dmap(m->body, m->body_len);
+    }
+#endif
 #if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
     /* Only the active sender can replace the cover. Transfer the reader's
      * PSRAM buffer so receiving artwork does not require a second copy. */
@@ -1060,6 +1072,16 @@ static void do_feedback(rtsp_conn_t *c, reply_t *r) {
 }
 
 static void do_command(rtsp_conn_t *c, rtsp_msg_t *m) {
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+  if (holds(c) && !c->remote_only) {
+    strm_airplay_title_t text;
+    unsigned found;
+    bool whole;
+    if (strm_airplay_title_plist(m->body, m->body_len, &text, &found, &whole)) {
+      strm_airplay_title_set(&text, found, whole);
+    }
+  }
+#endif
 #if defined(CONFIG_STREAMER_AIRPLAY_ARTWORK) && CONFIG_STREAMER_AIRPLAY_ARTWORK
   if (holds(c) && !c->remote_only) {
     const uint8_t *data;
@@ -1220,6 +1242,10 @@ static void handle(rtsp_conn_t *c, rtsp_msg_t *m, reply_t *r) {
     return;
   }
   if (m->body_state == RTSP_BODY_TOO_LARGE) {
+#if defined(CONFIG_STREAMER_AIRPLAY_TITLE) && CONFIG_STREAMER_AIRPLAY_TITLE
+    /* Perhaps the next song's text: rather none than the one before. */
+    if (holds(c) && !c->remote_only && path_is(uri, "/command")) strm_airplay_title_clear();
+#endif
     refuse(r, CODE_TOO_LARGE, "body over the limit");
     return;
   }

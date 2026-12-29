@@ -103,7 +103,9 @@ The server uses:
 - Requests on one connection are answered in order. The largest body seen
   is 7639 bytes (`/command`); no artwork (`image/*`) was seen. Bodies up to
   64 KiB are accepted; a larger one is read and dropped and answered `413
-  Request Entity Too Large`, and the connection stays (decided).
+  Request Entity Too Large`, and the connection stays (decided). A Streamer
+  takes a `/command` plist up to 512 KiB (2 MiB with artwork): the track text
+  often comes together with the picture (70 to 200 KB seen).
 
 ### Reply codes
 
@@ -359,7 +361,7 @@ changes.
   `/info` and the volume set when a session starts.
 - `text/parameters` with `progress: <start>/<current>/<end>`: accepted.
 - `application/x-dmap-tagged` (track metadata), `image/*` (artwork):
-  accepted, not used.
+  accepted; the Streamer shows them on its page, the reply is the same.
 
 ### `GET_PARAMETER`
 
