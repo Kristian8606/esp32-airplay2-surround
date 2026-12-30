@@ -133,7 +133,10 @@ h+="</div><svg class='eq-graph' id='sv-"+id+"' viewBox='0 0 600 200' role='img' 
 w.b.forEach((b,i)=>{h+=bandHtml(id,b,i);});return h+"</div></div><div class='row band-row' id='br-"+id+"'></div></div>";}
 function bandRow(id){const el=document.getElementById('br-'+id);if(!el)return;const i=S.sel[id];if(i==null){el.innerHTML="<span>Tap a band to choose its type. Frequencies: 120 or 1.2k.</span><span style='flex:1'></span><button type='button' class='pill warn' data-flat='"+id+"'>Reset all bands</button>";return;}const b=S.ways[id].b[i];el.innerHTML="<span>Band "+(i+1)+"</span>"+TYPES.map(t=>"<button type='button' class='pill"+(b.t===t?' on':'')+"' data-t='"+t+"' data-w='"+id+"' title='"+TIP[t]+"'>"+(t==='NOTCH'?'Notch':t)+"</button>").join('')+"<span style='flex:1'></span><button type='button' class='pill' data-reset='"+id+"'>Reset band</button>";}
 function cm(id){const el=document.getElementById('cm-'+id);if(el)el.textContent=S.ways[id].dly>0?'(about '+Math.round(S.ways[id].dly*34.3)+' cm)':'';}
-function paintMute(){document.querySelectorAll('[data-mute]').forEach(b=>{const s=b.dataset.mute;b.textContent=(muted[s]?'Unmute ':'Mute ')+(s==='left'?'L':'R');b.classList.toggle('warn',muted[s]);b.setAttribute('aria-pressed',String(muted[s]));});}
+/* What a mute button silences: the card's speaker or driver. Only a card with
+ * both outputs names the output; L and R alone read as the room's sides. */
+function muteName(s){const id=ids().find(i=>sidesOf(i).includes(s));return !id||sidesOf(id).length>1?'Amp out '+(s==='left'?'L':'R'):NAME[id];}
+function paintMute(){document.querySelectorAll('[data-mute]').forEach(b=>{const s=b.dataset.mute,n=muteName(s),v=muted[s]?'Unmute':'Mute';b.textContent=v+(n.startsWith('Amp out ')?n.slice(3):'');b.setAttribute('aria-label',v+' '+n);b.classList.toggle('warn',muted[s]);b.setAttribute('aria-pressed',String(muted[s]));});}
 function showMuteState(d){muted.left=!!d.left_muted;muted.right=!!d.right_muted;paintMute();}
 const HEAD=document.getElementById('head-text').textContent;
 function renderTop(){document.getElementById('head-text').textContent=S.pair?'Each amplifier output drives a speaker of its own, full range.':HEAD;document.getElementById('mode').parentElement.style.display=S.pair?'none':'';document.querySelectorAll('#mode button').forEach(b=>{b.classList.toggle('on',b.dataset.m===S.mode);if(b.dataset.m==='biamp')b.style.display=(S.sub||S.pair)&&S.mode!=='biamp'?'none':'';});
@@ -182,7 +185,7 @@ S.applied={mode:S.mode,twOut:S.twOut};S.dirty=false;document.getElementById('eq-
 msg(mismatch?'The two outputs had different filters. The left output\'s are shown; Apply &amp; Save gives both outputs these.':'',mismatch?'info':'');}
 catch(e){msg('Failed to load EQ settings.','err');}}
 let muteBusy=false;
-async function toggleMute(side){if(muteBusy)return;muteBusy=true;try{const r=await fetch('/api/audio/mute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:side,muted:!muted[side]})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!d.success)throw new Error('Request failed');showMuteState(d);msg((side==='left'?'Left':'Right')+' output '+(muted[side]?'muted.':'unmuted.'),'ok');}catch(e){msg('Mute failed: '+esc(e.message),'err');}finally{muteBusy=false;}}
+async function toggleMute(side){if(muteBusy)return;muteBusy=true;try{const r=await fetch('/api/audio/mute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:side,muted:!muted[side]})});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!d.success)throw new Error('Request failed');showMuteState(d);msg(esc(muteName(side))+' '+(muted[side]?'muted.':'unmuted.'),'ok');}catch(e){msg('Mute failed: '+esc(e.message),'err');}finally{muteBusy=false;}}
 document.addEventListener('click',e=>{const t=e.target,ds=t.dataset||{};
 const m=t.closest('#mode button');if(m){if(m.dataset.m!==S.mode){S.mode=m.dataset.m;S.dirty=true;
 /* The first Bi-amp starts both ways from the whole speaker's EQ as it is
