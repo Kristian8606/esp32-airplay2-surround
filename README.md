@@ -57,15 +57,23 @@ With a two-channel amplifier one board can also play
 
 ## Speaker layouts
 
-Use one ESP32-S3 per speaker, or let a board with a two-channel amplifier
-drive two of them. **The totals include the Streamer.**
+Each box is **one ESP32 board**. The Streamer is always one of them.
 
-| Layout | Speakers in the room | One board per speaker | With shared boards |
+| Layout | What each board is for | Boards | Boards with<br>bi‑amp |
 |---|---|---:|---:|
-| Stereo (2.0) | Front Left and Front Right | **3** | **2** |
-| 2.1 | Stereo plus a subwoofer | **4** | **3** |
-| 5.1 | 2.1 plus Centre and Surround Left/Right | **7** | **5** |
-| 5.1.2 | 5.1 plus Top Left/Right above the listener | **9** | **6** |
+| Stereo | `Streamer` + `Front Left and Right` | **2** | **3** |
+| 2.1 | `Streamer` + `Front Left and Right` + `Subwoofer` | **3** | **4** |
+| 5.1 | `Streamer` + `Front Left and Right` + `Centre` + `Subwoofer` + `Surround Left and Right` | **5** | **7** |
+| 5.1.2 | `Streamer` + `Front Left and Right` + `Centre` + `Subwoofer` + `Surround and Top Left` + `Surround and Top Right` | **6** | **9** |
+
+- **Two speakers on one board** need a two-channel amplifier, one output for
+  each speaker. [More](#two-speakers-on-one-board)
+- **Bi-amp** means that one board drives a single speaker: the woofer on one
+  output and the tweeter on the other. Every speaker then has its own board,
+  so you need more of them. If only the front pair is bi-amp, add just one
+  board to the first number.
+- **A one-channel amplifier** such as the MAX98357A also plays one speaker per
+  board. Count the boards as with bi-amp.
 
 **5.1.2 or 7.1?** Apple TV renders compatible Dolby Atmos content before
 sending it. AirPlay calls the eight-channel AAC format **7.1**. The system
