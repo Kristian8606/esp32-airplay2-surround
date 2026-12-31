@@ -1,8 +1,9 @@
+<h1 align="center">ESP32 AirPlay 2 Surround</h1>
+
 <p align="center">
-  <b>Enjoying this project?</b> It is built and tested in my free time. A small
-  donation helps buy test hardware and keeps the development going. Thank you! ❤️
-  <br><br>
-  <a href="https://www.paypal.com/donate/?business=VGY3ZM78NAL78&no_recurring=0&currency_code=EUR"><img src="https://img.shields.io/badge/Donate-PayPal-ff5e5b?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal"></a>
+  <b>Wireless surround sound that you build yourself.</b><br>
+  One small Streamer plays your music and films on up to eight speakers over Wi-Fi.<br>
+  No AV receiver, and no speaker cables across the room.
 </p>
 
 <p align="center">
@@ -10,34 +11,49 @@
   <br><sub><i>An illustration. A display and an enclosure for the Streamer are planned.</i></sub>
 </p>
 
-# ESP32 AirPlay 2 Surround Streamer
+<p align="center">
+  <a href="#how-it-works">How it works</a> · <a href="#speaker-layouts">Layouts</a> · <a href="#what-it-does">Features</a> · <a href="#what-you-need">Parts</a> · <a href="#wiring">Wiring</a> · <a href="#quick-start">Quick start</a> · <a href="#first-playback">First playback</a> · <a href="#guides">Guides</a>
+</p>
 
-Build a wireless speaker system from small ESP32 boards. Stereo takes
-**two or three**: one Streamer, plus one board for both speakers or one for
-each. Add speakers for **5.1** films or **5.1.2** with two height channels for
-Dolby Atmos content from Apple TV. You can also play music directly from
-a USB drive, a NAS or web radio.
+## What is this?
 
-[How it works](#how-it-works) · [Layouts](#speaker-layouts) · [Features](#what-it-does) · [Parts](#what-you-need) · [Wiring](#wiring) · [Quick start](#quick-start) · [First playback](#first-playback) · [Guides](#guides)
+Open firmware for small **ESP32** boards that turns ordinary speakers into
+one wireless system. Each speaker gets a board and an amplifier. One more
+board, the **Streamer**, connects them. Your iPhone or Apple TV sees the
+whole system as a single AirPlay speaker.
+
+- **What it plays:** AirPlay 2 from iPhone, iPad, Mac and Apple TV, web radio,
+  music from a USB drive or a NAS, and sound from a computer.
+- **Speaker layouts:** stereo, 2.1, 5.1, or 5.1.2 with two height speakers for
+  Dolby Atmos films from Apple TV.
+- **To start:** two or three ESP32 boards for stereo. Add more speakers later.
+- **Control:** from AirPlay, Apple Home or any browser. Setup, EQ, room
+  calibration and updates are on web pages too, with no app to install.
+
+<p align="center">
+  <a href="https://www.paypal.com/donate/?business=VGY3ZM78NAL78&no_recurring=0&currency_code=EUR"><img src="https://img.shields.io/badge/Donate-PayPal-ff5e5b?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal"></a>
+  <br><sub>Built and tested in my free time. A small donation helps buy test hardware. Thank you! ❤️</sub>
+</p>
 
 ## How it works
 
-![Stereo example. An Apple device sends AirPlay 2 to one Streamer. Wi-Fi carries audio and timing to a separate ESP32-S3 and amplifier for each front speaker.](images/airplay-stereo.svg)
+![A living room with a full 5.1.2 system. Apple TV sends sound over AirPlay 2 to the Streamer. The Streamer sends it over Wi-Fi to eight speakers: Front Left, Front Right, Centre, Subwoofer, Surround Left, Surround Right and two Top speakers in the ceiling. An ESP32 board and an amplifier drive each speaker.](images/airplay-surround.svg)
 
-1. **Select the Streamer in AirPlay.** Your Apple TV, iPhone, iPad or Mac
-   sees one receiver. The Streamer forwards the same AirPlay stream and
-   timing information to all speaker boards over Wi-Fi.
-2. **Choose each speaker's role in a browser.** The boards find the Streamer
-   automatically. Assign **Front Left** to one board and **Front Right**
-   to the other. You can change roles without reflashing.
-3. **Each speaker board decodes its own channel** and feeds a local
-   amplifier. The boards use the same Wi-Fi access point as a shared
-   clock to stay in sync. With a two-channel amplifier a board can also play
-   [two speakers](#two-speakers-on-one-board), such as the whole front pair.
+1. **Play.** Choose the Streamer in AirPlay on your Apple TV, iPhone, iPad
+   or Mac. You can also start web radio, a USB drive or a NAS from the
+   Streamer's web page, without an Apple device.
+2. **The Streamer sends the sound to every speaker board** over Wi-Fi,
+   together with the exact time to play it. It has no speaker output of
+   its own.
+3. **Each speaker board plays its own channel** through its amplifier. The
+   boards find the Streamer by themselves, and you choose once in a browser
+   which one is **Front Left**, **Centre** and so on. They use the same Wi-Fi
+   access point as a shared clock to stay in sync.
 
-The Streamer has no speaker output. You don't need an AV receiver or
-audio cables from the Streamer to the speakers. Each speaker still needs
-power and a connection to its amplifier.
+The picture shows the full 5.1.2 system. You can begin with stereo and add
+the rest later. Each speaker needs power and a connection to its amplifier.
+With a two-channel amplifier one board can also play
+[two speakers](#two-speakers-on-one-board), such as the whole front pair.
 
 ## Speaker layouts
 
@@ -110,6 +126,8 @@ board plays the front pair, with Front Right on the amplifier's left output.
 amplifier modules, two small full-range speakers, power supplies, jumper
 wires and a USB data cable. Use one board as the Streamer and build the
 same speaker circuit twice.
+
+![Stereo example. An Apple device sends AirPlay 2 to one Streamer. Wi-Fi carries audio and timing to a separate ESP32-S3 and amplifier for each front speaker.](images/airplay-stereo.svg)
 
 **For stereo from one speaker board**, get two ESP32-S3 boards and a
 two-channel amplifier: a TAS5805M, or a PCM5102A DAC with any stereo
@@ -282,6 +300,11 @@ speakers. With the default they would be lost. Stereo still works.
 
 *Example data in the current web interface. Six speaker boards cover eight
 positions because each surround shares a board with the Top speaker on its side.*
+
+<a href="images/now-playing-airplay.png"><img src="images/now-playing-airplay.png" alt="Now playing with a song from AirPlay: the cover, title, artist, album, format and playback controls. Front Left and Front Right are lit on the room map" width="100%"></a>
+
+*A song from AirPlay on a stereo system, with its cover, title, artist and
+album. The cover needs an ESP32-P4 Streamer.*
 
 - **Now playing** shows the incoming format and playback controls. Select
   a position on the **Room** map to jump to its board.

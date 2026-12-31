@@ -16,6 +16,11 @@ send an eight-channel **5.1.2** render over AirPlay. The file player
 also supports **7.1** files from USB and NAS.
 [How the channels map](docs/technical.md#channels)
 
+<a href="images/now-playing-airplay.png"><img src="images/now-playing-airplay.png" alt="Now playing with a song from AirPlay: the cover, title, artist, album, format and playback controls" width="100%"></a>
+
+*A song from AirPlay on a stereo system.* The page shows its title, artist
+and album, and with an ESP32-P4 Streamer its cover too.
+
 ## Two speakers from one board
 
 One ESP32-S3 with a two-channel amplifier plays the whole front pair.
