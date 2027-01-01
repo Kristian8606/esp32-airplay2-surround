@@ -2,16 +2,6 @@
 
 [← Back to the README](../README.md)
 
-<table>
-  <tr>
-    <td width="50%"><a href="../images/speakers-page.png"><img src="../images/speakers-page.png" alt="Now playing: cover, title, artist and album, format chips, seek, controls, volume and the channel each speaker gets" width="100%"></a></td>
-    <td width="50%"><a href="../images/player-library.png"><img src="../images/player-library.png" alt="Library: the USB stick's folders and files" width="100%"></a></td>
-  </tr>
-</table>
-
-*Earlier player views. The [current home page](web-pages.md) has separate
-USB Drive and NAS buttons. Both sources use the same file player.*
-
 **Plug in a USB stick, open USB Drive and press play.** The Streamer
 decodes the file and sends each board only its own channel, or both to a
 board with [two speakers](hardware.md#two-speakers-on-one-board), using
@@ -19,6 +9,12 @@ ALAC. For 44.1 or 48 kHz lossless files, the selected channel can reach the
 speaker **bit for bit** before EQ and volume. Resampling and computed mixes
 change samples.
 A stereo album plays on the front pair and, if present, the subwoofer.
+
+<a href="../images/usb-library.png"><img src="../images/usb-library.png" alt="The library of a USB drive over the player: folders on the left, the songs of the open folder on the right with Play all and Add to playlist, and the song that is playing highlighted" width="100%"></a>
+
+*The library of a USB drive: folders on the left, songs on the right. The
+[home page](web-pages.md) has separate USB Drive and NAS buttons, and both
+sources use the same file player.*
 
 **What you get**
 

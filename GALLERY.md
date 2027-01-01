@@ -78,43 +78,20 @@ to position your speakers.
   </tr>
 </table>
 
-## The Streamer's speakers page
+## Music without an Apple device
 
-The earlier screenshots below show album art, playback and diagnostics.
-Some use the old name **Gateway** and **RL/RR** labels. For today's
-controls and layout, see the [current interface](#the-system).
+The Streamer plays web radio and music from a USB drive or a NAS by itself.
+[USB and NAS player](docs/usb-player.md) · [Web radio](docs/web-pages.md#web-radio)
 
 <table>
   <tr>
-    <td align="center" colspan="2">
-      <a href="images/speakers-page-airplay.png"><img src="images/speakers-page-airplay.png" alt="Speakers page while AirPlay plays: Now playing with the album artwork, format, controls, and the room map with the front pair playing" width="100%"></a>
-      <br><sub><b>AirPlay plays:</b> the sender's artwork (ESP32-P4 Streamer), the format, play/pause, skip and volume that go to the Apple device, and the room map with the speakers that play</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" colspan="2">
-      <a href="images/speakers-page.png"><img src="images/speakers-page.png" alt="Speakers page in the Warm theme: an album from the USB stick playing with its cover, and the room map" width="100%"></a>
-      <br><sub><b>Music from the USB stick:</b> cover, title and album, bit for bit to the front pair</sub>
-    </td>
-  </tr>
-  <tr>
     <td align="center" width="50%">
-      <a href="images/speakers-page-tiles.png"><img src="images/speakers-page-tiles.png" alt="One tile per speaker: role, level, delay and live sync" width="100%"></a>
-      <br><sub><b>One tile per speaker:</b> role, level, delay and live sync</sub>
+      <a href="images/usb-library.png"><img src="images/usb-library.png" alt="The library of a USB drive over the player: folders on the left, the songs of the open folder on the right with Play all and Add to playlist, and the song that is playing highlighted" width="100%"></a>
+      <br><sub><b>USB drive:</b> folders on the left, songs on the right</sub>
     </td>
     <td align="center" width="50%">
-      <a href="images/player-library.png"><img src="images/player-library.png" alt="USB player Library: folders and FLAC files, Play folder and + to the queue" width="100%"></a>
-      <br><sub><b>The USB player's Library:</b> the stick's folders and files, <b>Play folder</b>, <b>+</b> to the queue</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <a href="images/player-bar.png"><img src="images/player-bar.png" alt="Violet theme: the player with a FLAC album, its format chips and the stream each speaker gets" width="100%"></a>
-      <br><sub><b>Violet theme:</b> the player with its format chips (<i>FLAC 44.1/16 · bit for bit</i>) and the ALAC stream each speaker gets</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="images/speakers-page-room.png"><img src="images/speakers-page-room.png" alt="Violet theme: room map and speaker tiles with sync, I2S correction, buffer and TSF quality" width="100%"></a>
-      <br><sub><b>Live status of every speaker:</b> what it plays, sync, I2S correction, buffer fill and clock quality</sub>
+      <a href="images/web-radio.png"><img src="images/web-radio.png" alt="Now playing with a web radio station: its logo and name, the song, the format, volume, Stations and Stop. The Radio button has a green outline" width="100%"></a>
+      <br><sub><b>Web radio:</b> the station, the song and the format</sub>
     </td>
   </tr>
 </table>

@@ -37,6 +37,10 @@ whole system as a single AirPlay speaker.
 
 ## How it works
 
+Your Apple device sends the sound to the Streamer, and the Streamer passes it
+over Wi-Fi to every speaker. However many speakers you connect, you see just
+one in AirPlay.
+
 ![A living room with a full 5.1.2 system. Apple TV sends sound over AirPlay 2 to the Streamer. The Streamer sends it over Wi-Fi to eight speakers: Front Left, Front Right, Centre, Subwoofer, Surround Left, Surround Right and two Top speakers in the ceiling. An ESP32 board and an amplifier drive each speaker.](images/airplay-surround.svg)
 
 1. **Play.** Choose the Streamer in AirPlay on your Apple TV, iPhone, iPad
@@ -54,6 +58,8 @@ The picture shows the full 5.1.2 system. You can begin with stereo and add
 the rest later. Each speaker needs power and a connection to its amplifier.
 With a two-channel amplifier one board can also play
 [two speakers](#two-speakers-on-one-board), such as the whole front pair.
+
+[Signal path and timing](docs/technical.md) · [Where to place the speakers](docs/setup.md#speaker-positions)
 
 ## Speaker layouts
 
@@ -83,10 +89,12 @@ or NAS uses Surround for the rear pair and Top for the side pair.
 
 ### Two speakers on one board
 
+One ESP32-S3 with a two-channel amplifier plays two speakers, each with its
+own channel.
+
 <a href="images/front-pair-tile.png"><img src="images/front-pair-tile.png" width="330" align="right" alt="Tile of a board that plays Front Left and Front Right from AirPlay: Outputs shows Two speakers, and each output has its own level and delay"></a>
 
-One ESP32-S3 with a two-channel amplifier plays two speakers, each with its
-own channel. These pairs can share a board:
+These pairs can share a board:
 
 - **Front Left + Front Right**, a whole stereo pair
 - **Surround Left + Surround Right**
@@ -102,14 +110,14 @@ The front pair plays from every source: AirPlay, radio, USB, NAS and computer
 audio. The other pairs play with 5.1 and 5.1.2 sound. In the picture one
 board plays the front pair, with Front Right on the amplifier's left output.
 
+[Parts and wiring](docs/hardware.md#two-speakers-on-one-board) · [Setup](docs/setup.md#two-speakers-on-one-board)
+
+<br clear="right">
+
 > [!WARNING]
 > Both speakers need **their own crossover** inside, as ordinary passive
 > speakers have. In a pair every output carries the full range, and that
 > burns a tweeter connected directly to the amplifier.
-
-[Parts and wiring](docs/hardware.md#two-speakers-on-one-board) · [Setup](docs/setup.md#two-speakers-on-one-board)
-
-<br clear="right">
 
 ## What it does
 
@@ -130,12 +138,15 @@ board plays the front pair, with Front Right on the amplifier's left output.
 
 ## What you need
 
+Every system has one Streamer and at least one speaker board with an
+amplifier. The picture shows a first stereo build with three boards.
+
+![Stereo example. An Apple device sends AirPlay 2 to one Streamer. Wi-Fi carries audio and timing to a separate ESP32-S3 and amplifier for each front speaker.](images/airplay-stereo.svg)
+
 **For a first stereo build**, get three ESP32-S3 boards, two MAX98357A
 amplifier modules, two small full-range speakers, power supplies, jumper
 wires and a USB data cable. Use one board as the Streamer and build the
 same speaker circuit twice.
-
-![Stereo example. An Apple device sends AirPlay 2 to one Streamer. Wi-Fi carries audio and timing to a separate ESP32-S3 and amplifier for each front speaker.](images/airplay-stereo.svg)
 
 **For stereo from one speaker board**, get two ESP32-S3 boards and a
 two-channel amplifier: a TAS5805M, or a PCM5102A DAC with any stereo
@@ -152,7 +163,16 @@ amplifier. Connect two ordinary speakers with their own crossover.
 ## Wiring
 
 The Streamer only needs USB power for AirPlay. Connect the amplifier or
-digital-to-analogue converter (DAC) to the **speaker board**.
+digital-to-analogue converter (DAC) to the **speaker board**. The pictures
+show two simple connections.
+
+**MAX98357A with a single speaker**
+
+![MAX98357A example. GPIO 5 to BCLK, 6 to LRC, 4 to DIN, 5V to VIN and GND to GND.](images/wiring-max98357a.png)
+
+**PCM5102A with an external amplifier**
+
+![PCM5102A connections from an ESP32-S3 speaker board to an analogue amplifier.](images/pcm5102a-connections.svg)
 
 | Use case | Signal path and wiring guide |
 |---|---|
@@ -163,23 +183,18 @@ digital-to-analogue converter (DAC) to the **speaker board**.
 
 Use the printed signal names on your modules. The physical pin order varies.
 
-**MAX98357A with a single speaker**
-
-![MAX98357A example. GPIO 5 to BCLK, 6 to LRC, 4 to DIN, 5V to VIN and GND to GND.](images/wiring-max98357a.png)
-
-**PCM5102A with an external amplifier**
-
-![PCM5102A connections from an ESP32-S3 speaker board to an analogue amplifier.](images/pcm5102a-connections.svg)
-
-For a woofer and tweeter on separate amplifier outputs,
-[configure the bi-amp crossover](docs/hardware.md#option-b--dac--any-amplifier)
-before playing audio.
-
 An optional [INMP441 measurement microphone](docs/hardware.md#calibration-microphone)
 connects to the **Streamer**. Both listed P4 boards use their own microphone
 by default. [Optional speaker hardware](docs/hardware.md#optional-extras-speakers)
 includes amplifier standby control, an RGB level indicator and a wired
 output latency test.
+
+[All wiring, pins and options](docs/hardware.md) · [TAS5805M amplifier](docs/tas5805m-amplifier.md)
+
+> [!WARNING]
+> **A woofer and a tweeter on separate amplifier outputs (bi-amp).**
+> [Set the crossover](docs/hardware.md#option-b--dac--any-amplifier) before you
+> play any audio. Without it the full range reaches the tweeter and can burn it.
 
 ## Quick start
 
@@ -304,6 +319,10 @@ speakers. With the default they would be lost. Stereo still works.
 
 ## Web interface
 
+The Streamer has its own web page. There you see what is playing, control the
+music, set up each speaker and install updates. Open `http://<streamer-ip>/`
+in any browser on your home network.
+
 ![Streamer home page with playback controls, four source buttons and all eight positions of a 5.1.2 room lit.](images/streamer-overview.png)
 
 *Example data in the current web interface. Six speaker boards cover eight
@@ -330,6 +349,14 @@ album. The cover needs an ESP32-P4 Streamer.*
 
 ## Tuning the sound
 
+Every speaker has its own level, delay and equaliser, and the system can
+measure your room with a microphone.
+
+<a href="images/front-pair-eq.png"><img src="images/front-pair-eq.png" alt="EQ page of a board with two speakers. The heading names both speakers and their outputs. Front Right on output L (A) has its own level, curve, 24 bands and mute button, and the card for Front Left on R (B) starts below" width="100%"></a>
+
+*The EQ page of a board that plays the front pair. Each speaker has its own
+level, 24 filters and mute button. Here both are still flat.*
+
 For a full tune-up, adjust the EQ before measuring levels and delays.
 
 1. **Set up each speaker.** Adjust the preamp, loudness and
@@ -349,15 +376,25 @@ For a full tune-up, adjust the EQ before measuring levels and delays.
 Two speakers on one board are measured, corrected and calibrated separately,
 as if each had its own board.
 
-<a href="images/front-pair-eq.png"><img src="images/front-pair-eq.png" alt="EQ page of a board with two speakers. The heading names both speakers and their outputs. Front Right on output L (A) has its own level, curve, 24 bands and mute button, and the card for Front Left on R (B) starts below" width="100%"></a>
-
-*The EQ page of a board that plays the front pair. Each speaker has its own
-level, 24 filters and mute button. Here both are still flat.*
+[Calibration, Room EQ and REW](docs/calibration.md) · [EQ page](docs/web-pages.md#speaker-audio-eq-page-eq)
 
 ## Other audio sources
 
 The Streamer can play music without an Apple device. The source buttons
 are under **Now playing**.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="images/usb-library.png"><img src="images/usb-library.png" alt="The library of a USB drive over the player: folders on the left, the songs of the open folder on the right with Play all and Add to playlist, and the song that is playing highlighted" width="100%"></a>
+      <br><sub><b>USB drive:</b> folders on the left, songs on the right</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="images/web-radio.png"><img src="images/web-radio.png" alt="Now playing with a web radio station: its logo and name, the song, the format, volume, Stations and Stop. The Radio button has a green outline" width="100%"></a>
+      <br><sub><b>Web radio:</b> the station, the song and the format</sub>
+    </td>
+  </tr>
+</table>
 
 | Button | What you can do |
 |---|---|
@@ -366,16 +403,18 @@ are under **Now playing**.
 | **NAS** | Find a DLNA/UPnP server on your local network and browse, queue or play its music. [NAS setup](docs/usb-player.md#music-from-a-nas) |
 | **USB Audio** | Use the Streamer as a computer sound card. Switching between drive and sound card restarts the Streamer. Stereo only, 44.1 kHz / 16-bit, about one second of delay. [USB audio](docs/usb-audio-design.md) |
 
+The file player and USB sound card are experimental. USB and NAS support
+5.1 and 7.1 in WAV, FLAC and ALAC. High-resolution files up to 192 kHz
+are downsampled to 44.1 or 48 kHz. For large multichannel files, prefer
+FLAC on an S3 or use a P4 Streamer.
+
+[USB and NAS player](docs/usb-player.md) · [Web radio](docs/web-pages.md#web-radio) · [USB audio](docs/usb-audio-design.md)
+
 > [!WARNING]
 > **Power for USB Audio.** Power the Streamer from the computer's USB cable
 > only. If it has its own supply (a charger or the 5V pin), connect the
 > computer through a USB power blocker. The Waveshare ESP32-P4-NANO always
 > needs the blocker. [More](docs/web-pages.md#powering-the-usb-sound-card)
-
-The file player and USB sound card are experimental. USB and NAS support
-5.1 and 7.1 in WAV, FLAC and ALAC. High-resolution files up to 192 kHz
-are downsampled to 44.1 or 48 kHz. For large multichannel files, prefer
-FLAC on an S3 or use a P4 Streamer.
 
 ## Limitations and troubleshooting
 

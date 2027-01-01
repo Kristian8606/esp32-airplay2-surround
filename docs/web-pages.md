@@ -121,6 +121,9 @@ other to choose), **Search** and **URL** for any stream address. The station
 lists come from [Radio Browser](https://www.radio-browser.info), straight
 from your browser; the Streamer keeps only the favourites and the volume
 (one volume for the radio and the USB player, kept over a restart).
+
+<a href="../images/web-radio.png"><img src="../images/web-radio.png" alt="Now playing with a web radio station: its logo and name, the song, the format, volume, Stations and Stop. The Radio button has a green outline" width="100%"></a>
+
 While the radio plays, the Now playing card shows the station, the song
 title, the format (`MP3 128 → ALAC 44.1/16`), the volume, **Stop** and your
 favourite stations in a row, one tap to switch.
