@@ -54,6 +54,12 @@ static const char *TAG = "strm_calib";
 /* Heard clearly: the recording matches the chirp this well, and the chirps
  * agree on the travel time within this much. */
 #define CAL_MIN_MATCH       0.35f
+/* A full-range speaker this far above the noise is heard clearly at a poorer
+ * match too, when its chirps agree: a bi-amp centre's crossover bends its
+ * chirp to 0.32 - 0.39 of a match at 22 dB, louder or not. A speaker without
+ * its cable matches 0.12. */
+#define CAL_MIN_MATCH_CLEAR 0.22f
+#define CAL_CLEAR_SNR_DB    15.0f
 #define CAL_MAX_SPREAD_WIDE_MS 0.5f
 #define CAL_MAX_SPREAD_LOW_MS  3.0f
 /* The direct sound: the first correlation within -12 dB of the strongest
@@ -66,24 +72,52 @@ static const char *TAG = "strm_calib";
  * reflection more than 12 dB louder, or an inverted one as loud as the
  * direct sound, still wins. */
 #define CAL_FIRST_ARRIVAL_RATIO 0.25f
-/* Level: the RMS from the chirp's arrival over its length and this much of
- * the room after it, as a receiver's noise test measures what the ear
- * hears. The matched filter's peak, used before, also follows the speaker's
- * phase and the room's reflections: the same centre speaker measured -10.5
- * and -4.5 dB in two runs. Wide chirps are high-passed first (room rumble). */
+/* A chirp's own level, only to tell a speaker that is silent from one not
+ * heard clearly (the speakers' Level comes from measure_level): the RMS from
+ * the chirp's arrival over its length and this much of the room after it.
+ * Wide chirps are high-passed first (room rumble). */
 #define CAL_LEVEL_TAIL_WIDE_S 0.010
 #define CAL_LEVEL_TAIL_LOW_S  0.050
 #define CAL_LEVEL_HP_HZ       200.0
-/* A level spread over the chirps beyond this is not trusted. */
+/* A full-range speaker's level (measure_level): exponential sweeps, as much
+ * energy per octave, compared from CAL_LVL_LO_HZ to CAL_LVL_HI_HZ, where the
+ * ear compares speakers best. Below it the room's modes and a small speaker's
+ * missing bass would count, above it where the speaker and the microphone
+ * point: half of the wide chirp's energy is over 4 kHz. Asked for 700 -
+ * 1400 Hz, cal_sweep_custom() plays 350 - 2800 Hz: the band with room for
+ * its edges, no more. */
+#define CAL_LVL_LO_HZ       500.0
+#define CAL_LVL_HI_HZ       2000.0
+/* The band's edges, this wide: with sharp ones a peak of the room just at
+ * 500 Hz moved a level by 0.8 dB. */
+#define CAL_LVL_EDGE_OCT    0.5
+#define CAL_LVL_SWEEP_LO_HZ 700U
+#define CAL_LVL_SWEEP_HI_HZ 1400U
+#define CAL_LVL_SWEEP_MS    1000U
+#define CAL_LVL_SWEEPS      2
+/* What counts: the direct sound and this much of the room after it, as the
+ * ear joins them. On two real speakers at a seat 50, 100 and 400 ms gave the
+ * same difference within 0.1 dB. */
+#define CAL_LVL_ROOM_S      0.100
+#define CAL_LVL_EARLY_S     0.003
+/* The noise is read from the same recording, this long after the direct
+ * sound, when the room has died down, over CAL_LVL_NOISE_S. */
+#define CAL_LVL_NOISE_AT_S  0.500
+#define CAL_LVL_NOISE_S     0.100
+/* Nothing of it is above 2.4 kHz: read at 1/4 of the microphone rate, and
+ * the correlation at every 2nd lag. */
+#define CAL_LVL_DECIMATE    4U
+#define CAL_LVL_RATE_HZ     (STRM_MIC_RATE_HZ / CAL_LVL_DECIMATE)
+#define CAL_LVL_LAG_STEP    2U
+/* A level spread over the sweeps beyond this is not trusted. */
 #define CAL_MAX_LEVEL_SPREAD_DB 2.0f
-/* The quiet room's noise power, in the level's own band, is taken out of
- * each chirp's; the level is used only this far above it. What is left is
- * the noise changing between the quiet room and the chirp: off by half
- * (3 dB), it moves the level by 0.2 dB here, 0.5 dB at 6 dB. Simulated
- * (40 rooms of 5 speakers, noise -62 dBFS): every trim within its 0.5 dB
- * rounding. Without the noise taken out and asking 20 dB, no speaker of
- * those rooms got a level, nor did FL and FR on the boards (17 and 19.6 dB
- * above the noise). */
+/* How far above the noise the sweeps should be, from the chirps: this much
+ * more than they, at the level for all speakers (29 - 36 dB measured where
+ * 30 - 33 dB were expected). Much less: a noise came in between. */
+#define CAL_LVL_OVER_CHIRPS_DB 9.0f
+#define CAL_LVL_DISTURBED_DB   10.0f
+/* The noise is taken out of the level, and the level is used only this far
+ * above it: a noise off by half (3 dB) then moves it by 0.4 dB at most. */
 #define CAL_MIN_LEVEL_SNR_DB 10.0f
 /* A recording peak at or above this is clipped (the INMP441's full scale is
  * 120 dB SPL): the level reads low, and louder only clips more. */
@@ -458,12 +492,12 @@ typedef enum {
                  * placed in the recording: louder changes nothing */
   RUN_CLIPPED,  /* the recording clipped: louder only clips more */
   RUN_UNCLEAR,  /* the travel time is not clear: louder may help */
-  RUN_NO_LEVEL, /* the travel time is clear, the level not yet */
   RUN_OK,
 } cal_run_t;
 
-/* One run of chirps from one speaker at one level, measured into *o, its
- * note saying what is missing. Every run is logged with its verdict. */
+/* One run of chirps from one speaker at one level: its travel time into *o
+ * (and whether it is heard at all), its note saying what is missing. Every
+ * run is logged with its verdict. */
 static cal_run_t measure_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
                               int8_t level_db, const cal_noise_t *noise) {
   const bool low = kind == CAL_CHIRP_LOW;
@@ -586,10 +620,9 @@ static cal_run_t measure_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
   o->inverted = !low && inverted * 2 > used;
   const float peak_dbfs = to_db(peak);
   const bool clipped = peak_dbfs >= CAL_CLIP_DBFS;
-  o->measured = !clipped && agree && o->match >= CAL_MIN_MATCH &&
-                o->tof_ms > -1.0f;
-  o->level_ok = o->measured && !low && o->snr_db >= CAL_MIN_LEVEL_SNR_DB &&
-                o->level_spread_db <= CAL_MAX_LEVEL_SPREAD_DB;
+  const float min_match = !low && o->snr_db >= CAL_CLEAR_SNR_DB ? CAL_MIN_MATCH_CLEAR
+                                                                : CAL_MIN_MATCH;
+  o->measured = !clipped && agree && o->match >= min_match && o->tof_ms > -1.0f;
   cal_run_t run;
   if (clipped) {
     run = RUN_CLIPPED;
@@ -599,18 +632,9 @@ static cal_run_t measure_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
     run = RUN_UNCLEAR;
     snprintf(o->note, sizeof(o->note), "Not heard clearly (match %.2f, spread %.2f ms)",
              (double)o->match, (double)o->spread_ms);
-  } else if (low || o->level_ok) {
+  } else {
     run = RUN_OK;
     o->note[0] = '\0';
-  } else if (o->snr_db < CAL_MIN_LEVEL_SNR_DB) {
-    run = RUN_NO_LEVEL;
-    snprintf(o->note, sizeof(o->note),
-             "Too quiet for a level: %.1f dB above the noise, %.0f needed",
-             (double)o->snr_db, (double)CAL_MIN_LEVEL_SNR_DB);
-  } else {
-    run = RUN_NO_LEVEL;
-    snprintf(o->note, sizeof(o->note), "Level not repeatable (%.1f dB over the chirps)",
-             (double)o->level_spread_db);
   }
   AP_LOGI(TAG,
           "%s at %d dBFS: %d/%d chirps agree, travel %.2f ms (%.2f m) spread %.2f ms, "
@@ -623,6 +647,206 @@ static cal_run_t measure_once(strm_cal_speaker_t *o, cal_chirp_kind_t kind,
           run == RUN_OK ? "measured" : o->note);
   return run;
 }
+
+/* How the speaker plays opts: the sweep's definition and the time the
+ * whole run takes (all its sweeps), as the speaker computes them. */
+static bool sweep_plan(const strm_cal_sweep_opts_t *opts, int sweeps, cal_sweep_def_t *def,
+                       uint32_t *play_ms) {
+  if (!cal_sweep_custom(opts->sweep_ms, opts->lo_hz, opts->hi_hz, def)) return false;
+  *play_ms = (uint32_t)ceil(((double)sweeps * def->period_s + 1.0) * 1000.0);
+  return true;
+}
+
+#if defined(SURROUND_PROTO_ROOMEQ)
+/* The level a speaker's sweeps for its Level play at (RMS, tenths of a dB):
+ * the level for all speakers, as Test's noise, and never above the speaker's
+ * own for Room EQ. Read from NVS before the calibration task starts. */
+static struct {
+  uint8_t mac[6];
+  int16_t db10;
+} s_lvl_play[SURROUND_MAX_SPEAKERS];
+static size_t s_lvl_plays;
+
+static int16_t level_sweep_db10(const uint8_t mac[6]) {
+  int16_t v = STRM_CAL_TEST_NOISE_DB10(s_run_test_db10);
+  for (size_t i = 0; i < s_lvl_plays; ++i) {
+    if (memcmp(s_lvl_play[i].mac, mac, 6) == 0 && s_lvl_play[i].db10 < v) v = s_lvl_play[i].db10;
+  }
+  return v;
+}
+
+/* The part of a sweep a level is read from: CAL_LVL_LO_HZ to CAL_LVL_HI_HZ
+ * with soft edges, its amplitude rising with the square root of the
+ * frequency. Correlated with it, a recorded sweep becomes the speaker's
+ * response in that band, every octave counting the same. *at: where the part
+ * starts in the sweep; both in samples at CAL_LVL_RATE_HZ. */
+static float *level_reference(const cal_sweep_def_t *def, uint32_t *len, uint32_t *at) {
+  const double octaves = log2(def->f1_hz / def->f0_hz), rate = (double)CAL_LVL_RATE_HZ;
+  const double from = log2(CAL_LVL_LO_HZ / def->f0_hz), to = log2(CAL_LVL_HI_HZ / def->f0_hz);
+  const double s_per_oct = def->length_s / octaves;
+  *at = (uint32_t)((from - CAL_LVL_EDGE_OCT / 2.0) * s_per_oct * rate);
+  *len = (uint32_t)((to - from + CAL_LVL_EDGE_OCT) * s_per_oct * rate);
+  float *r = heap_caps_malloc(*len * sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!r) return NULL;
+  cal_sweep_fill_def(def, *at, CAL_LVL_RATE_HZ, 1.0f, r, *len, 1U);
+  for (uint32_t i = 0; i < *len; ++i) {
+    const float oct = (float)((double)(*at + i) / rate / s_per_oct);
+    float in = (oct - (float)from) / (float)CAL_LVL_EDGE_OCT + 0.5f;
+    float out = ((float)to - oct) / (float)CAL_LVL_EDGE_OCT + 0.5f;
+    in = in < 0.0f ? 0.0f : in > 1.0f ? 1.0f : in;
+    out = out < 0.0f ? 0.0f : out > 1.0f ? 1.0f : out;
+    r[i] *= sinf((float)M_PI_2 * in) * sinf((float)M_PI_2 * out) * exp2f(oct * 0.5f);
+  }
+  return r;
+}
+
+/* The mean square of the correlation of x with ref over n lags from `from`
+ * on, every CAL_LVL_LAG_STEP samples. The caller keeps it inside x. */
+static double level_energy(const float *x, uint32_t from, uint32_t n, const float *ref,
+                           uint32_t len) {
+  double sq = 0.0;
+  for (uint32_t l = 0; l < n; ++l) {
+    const double c = correlate(x + from + l * CAL_LVL_LAG_STEP, ref, len);
+    sq += c * c;
+  }
+  return sq / (double)n;
+}
+
+/* One run of CAL_LVL_SWEEPS sweeps through the speaker's EQ
+ * (level_sweep_db10), after its chirps gave its travel time. Only the level
+ * fields and the note of *o change; level_ok says the level can be used.
+ * level_db is relative to the level played, on a scale of its own: the same
+ * for every speaker. chirp_snr_db: how far the chirps were above the noise.
+ * True when a noise spoiled it, so that another run can help. */
+static bool level_once(strm_cal_speaker_t *o, float chirp_snr_db) {
+  const strm_cal_sweep_opts_t opts = {.sweep_ms = CAL_LVL_SWEEP_MS,
+                                      .lo_hz = CAL_LVL_SWEEP_LO_HZ,
+                                      .hi_hz = CAL_LVL_SWEEP_HI_HZ,
+                                      .level_db10 = level_sweep_db10(o->mac),
+                                      .repeats = CAL_LVL_SWEEPS};
+  const double played_db = opts.level_db10 / 10.0;
+  const int16_t all_db10 = STRM_CAL_TEST_NOISE_DB10(s_run_test_db10);
+  o->note[0] = '\0';
+  o->level_ok = false;
+  o->level_db = o->level_spread_db = o->snr_db = 0.0f;
+  cal_sweep_def_t def;
+  uint32_t play_ms = 0;
+  if (!sweep_plan(&opts, CAL_LVL_SWEEPS, &def, &play_ms)) {
+    snprintf(o->note, sizeof(o->note), "Level: that sweep is not possible");
+    return false;
+  }
+  const uint32_t rec_s = (play_ms + 1999U) / 1000U;
+  const esp_err_t mic_err = strm_mic_start(rec_s, rec_s);
+  if (mic_err != ESP_OK) {
+    mic_note(o->note, sizeof(o->note), mic_err);
+    AP_LOGI(TAG, "%s, level: %s", o->name, o->note);
+    return false;
+  }
+  vTaskDelay(pdMS_TO_TICKS(50));
+  const bool played = request_play(o, CAL_SWEEP_WIDE, 0, CAL_LVL_SWEEPS, 0U, &opts, play_ms);
+  vTaskDelay(pdMS_TO_TICKS(100));
+  strm_mic_stop();
+  if (!played) {
+    AP_LOGI(TAG, "%s, level: %s", o->name, o->note);
+    return false;
+  }
+
+  uint32_t n = 0, len = 0, at = 0;
+  const int16_t *x = strm_mic_samples(&n);
+  float *ref = level_reference(&def, &len, &at);
+  const double rate = (double)CAL_LVL_RATE_HZ;
+  const uint32_t early = (uint32_t)(CAL_LVL_EARLY_S * rate);
+  const uint32_t room_n = (uint32_t)((CAL_LVL_EARLY_S + CAL_LVL_ROOM_S) * rate) / CAL_LVL_LAG_STEP;
+  const uint32_t noise_at = early + (uint32_t)(CAL_LVL_NOISE_AT_S * rate);
+  const uint32_t noise_n = (uint32_t)(CAL_LVL_NOISE_S * rate) / CAL_LVL_LAG_STEP;
+  /* One sweep's piece of the recording: from `early` before the band's
+   * direct sound to the end of the noise. */
+  const uint32_t win = noise_at + noise_n * CAL_LVL_LAG_STEP + len;
+  float *seg = heap_caps_malloc(win * sizeof(float), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  double lev[CAL_LVL_SWEEPS], noise = 0.0;
+  float peak = 0.0f;
+  int hits = 0;
+  for (int k = 0; x && ref && seg && k < s_result.n && k < CAL_LVL_SWEEPS; ++k) {
+    int64_t emit_local = 0;
+    double idx = 0.0;
+    if (!strm_speakers_tsf_to_local(s_result.emit_tsf_ns[k], &emit_local) ||
+        !strm_mic_sample_at(emit_local, &idx))
+      continue;
+    /* The direct sound of the band's start, `early` before it. */
+    idx += (double)o->tof_ms * STRM_MIC_RATE_HZ / 1000.0 +
+           ((double)at - (double)early) * CAL_LVL_DECIMATE;
+    if (idx < 0.0 || idx + (double)win * CAL_LVL_DECIMATE > (double)n) continue;
+    const int16_t *p = x + (uint32_t)idx;
+    for (uint32_t i = 0; i < win; ++i) {
+      int32_t acc = 0;
+      for (uint32_t d = 0; d < CAL_LVL_DECIMATE; ++d) {
+        const int32_t v = *p++;
+        acc += v;
+        if (fabsf((float)v * MIC_K) > peak) peak = fabsf((float)v * MIC_K);
+      }
+      seg[i] = (float)acc * (MIC_K / CAL_LVL_DECIMATE);
+    }
+    const double quiet = level_energy(seg, noise_at, noise_n, ref, len);
+    lev[hits] = level_energy(seg, 0U, room_n, ref, len) - quiet;
+    noise += quiet;
+    hits++;
+  }
+  heap_caps_free(seg);
+  heap_caps_free(ref);
+  if (hits < CAL_LVL_SWEEPS) {
+    snprintf(o->note, sizeof(o->note), "Level: only %d of %d sweeps placed in the recording",
+             hits, CAL_LVL_SWEEPS);
+    AP_LOGI(TAG, "%s, level: %s", o->name, o->note);
+    return false;
+  }
+  double sum = 0.0, lo = lev[0], hi = lev[0];
+  for (int i = 0; i < hits; ++i) {
+    sum += lev[i];
+    if (lev[i] < lo) lo = lev[i];
+    if (lev[i] > hi) hi = lev[i];
+  }
+  const double tiny = 1e-15;
+  const float peak_dbfs = to_db(peak);
+  const bool heard = lo > tiny && sum > tiny;
+  o->snr_db = heard ? (float)(10.0 * log10(sum / (noise + tiny))) : 0.0f;
+  o->level_spread_db = heard ? (float)(10.0 * log10(hi / lo)) : 0.0f;
+  o->level_db = heard ? (float)(10.0 * log10(sum / hits) - 20.0 * log10(len) - played_db) : 0.0f;
+  const float expected = chirp_snr_db + CAL_LVL_OVER_CHIRPS_DB -
+                         (float)(all_db10 - opts.level_db10) / 10.0f;
+  bool disturbed = false;
+  if (peak_dbfs >= CAL_CLIP_DBFS) {
+    snprintf(o->note, sizeof(o->note), "Level clipped: lower the level");
+  } else if (!heard || o->snr_db < CAL_MIN_LEVEL_SNR_DB) {
+    disturbed = expected - o->snr_db > CAL_LVL_DISTURBED_DB;
+    /* Its own level, when that is what keeps it quiet: the one for all
+     * speakers would not help. */
+    snprintf(o->note, sizeof(o->note),
+             opts.level_db10 < all_db10
+                 ? "Too quiet (%.0f dB over the noise): raise its Measurement level"
+                 : "Too quiet for a level (%.0f dB over the noise): raise the level",
+             (double)o->snr_db);
+  } else if (o->level_spread_db > CAL_MAX_LEVEL_SPREAD_DB) {
+    disturbed = true;
+  } else {
+    o->level_ok = true;
+  }
+  if (disturbed)
+    snprintf(o->note, sizeof(o->note), "Disturbed by a noise: Calibrate again in a quiet room");
+  AP_LOGI(TAG, "%s, level %.0f-%.0f Hz: %d sweeps at %.1f dBFS RMS, %.1f dB, spread %.1f dB, "
+               "%.1f dB above noise, peak %.1f dBFS: %s",
+          o->name, CAL_LVL_LO_HZ, CAL_LVL_HI_HZ, hits, played_db, (double)o->level_db,
+          (double)o->level_spread_db, (double)o->snr_db, (double)peak_dbfs,
+          o->level_ok ? "measured" : o->note);
+  return disturbed;
+}
+
+/* A full-range speaker's level at the seat; once more when a noise (a door, a
+ * voice) spoiled it. */
+static void measure_level(strm_cal_speaker_t *o) {
+  const float chirp_snr_db = o->snr_db;
+  if (level_once(o, chirp_snr_db)) (void)level_once(o, chirp_snr_db);
+}
+#endif
 
 /* A subwoofer aligned in Room EQ keeps its timing to the fronts: the mean of
  * the fronts' new delays plus its offset (off_us, read by the caller before
@@ -800,18 +1024,23 @@ static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *no
       ESP_LOGI(TAG, "%s: test chirps at %d dBFS peak (Test level %.1f)", o.name, level,
                s_run_test_db10 / 10.0);
       const cal_run_t run = measure_once(&o, kind, level, noise);
+#if defined(SURROUND_PROTO_ROOMEQ)
+      if (o.measured && !o.low) measure_level(&o);
+#else
+      /* No sweeps in this protocol: the chirps' level. */
+      o.level_ok = o.measured && !o.low && o.snr_db >= CAL_MIN_LEVEL_SNR_DB &&
+                   o.level_spread_db <= CAL_MAX_LEVEL_SPREAD_DB;
+#endif
       if (run == RUN_UNCLEAR && o.match < CAL_MIN_MATCH && o.snr_db < CAL_SILENT_SNR_DB) {
         o.silent = true;
         snprintf(o.note, sizeof(o.note),
                  "No sound at %d dBFS: check its cable, or raise the level", level);
         AP_LOGI(TAG, "%s: no sound, left unchanged", o.name);
       } else if (run == RUN_UNCLEAR) {
-        snprintf(o.note, sizeof(o.note), "Too quiet at %d dBFS: raise the level", level);
+        /* Well above the noise, louder would not help: its note stays. */
+        if (o.low || o.snr_db < CAL_CLEAR_SNR_DB)
+          snprintf(o.note, sizeof(o.note), "Too quiet at %d dBFS: raise the level", level);
         AP_LOGI(TAG, "%s: not clear at the level set", o.name);
-      } else if (run == RUN_NO_LEVEL && o.snr_db < CAL_MIN_LEVEL_SNR_DB) {
-        snprintf(o.note, sizeof(o.note),
-                 "Too quiet for a level (%.0f dB over the noise): raise the level",
-                 (double)o.snr_db);
       }
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -865,15 +1094,6 @@ static void run_speakers(bool mic_ok, const char *mic_why, const cal_noise_t *no
 #define CAL_SWEEP_PRE_S      0.1    /* served before the first sweep */
 
 typedef enum { SWEEP_OK, SWEEP_QUIET, SWEEP_CLIPPED, SWEEP_FAILED } sweep_run_t;
-
-/* How the speaker plays opts: the sweep's definition and the time the
- * whole run takes (all its sweeps), as the speaker computes them. */
-static bool sweep_plan(const strm_cal_sweep_opts_t *opts, int sweeps, cal_sweep_def_t *def,
-                       uint32_t *play_ms) {
-  if (!cal_sweep_custom(opts->sweep_ms, opts->lo_hz, opts->hi_hz, def)) return false;
-  *play_ms = (uint32_t)ceil(((double)sweeps * def->period_s + 1.0) * 1000.0);
-  return true;
-}
 
 /* The sweeps of one run into *sw at the level asked, as REW: no level steps.
  * The recording stays in strm_mic. */
@@ -1488,6 +1708,18 @@ static esp_err_t start_mode(cal_mode_t mode) {
 }
 
 esp_err_t strm_calib_start(bool mic_test_only) {
+#if defined(SURROUND_PROTO_ROOMEQ)
+  if (!mic_test_only && !strm_calib_running()) {
+    strm_speaker_info_t *list = malloc(sizeof(strm_speaker_info_t) * SURROUND_MAX_SPEAKERS);
+    if (!list) return ESP_ERR_NO_MEM;
+    s_lvl_plays = strm_speakers_list_each(list);
+    for (size_t i = 0; i < s_lvl_plays; ++i) {
+      memcpy(s_lvl_play[i].mac, list[i].mac, sizeof(s_lvl_play[i].mac));
+      s_lvl_play[i].db10 = strm_calib_cap_get(list[i].mac);
+    }
+    free(list);
+  }
+#endif
   return start_mode(mic_test_only ? CAL_MODE_TEST : CAL_MODE_FULL);
 }
 

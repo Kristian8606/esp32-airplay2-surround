@@ -69,7 +69,7 @@ themselves.
 Streamer ([wiring](hardware.md#calibration-microphone)), or the onboard
 microphone of a FireBeetle 2 ESP32-P4 (PDM) or Waveshare ESP32-P4-NANO
 (ES8311), measures every speaker from your seat and suggests its
-**delay** and **level**, in about 2 s per speaker:
+**delay** and **level**, in about 8 s per speaker:
 
 1. Put the Streamer with its microphone at your listening seat, at ear
    height (a power bank will do). Keep the room quiet.
@@ -79,6 +79,7 @@ microphone of a FireBeetle 2 ESP32-P4 (PDM) or Waveshare ESP32-P4-NANO
    measurement (the speakers can only chirp between streams); afterwards
    pick the Streamer again as its audio output. Each speaker in turn plays
    four short chirps (300 Hz–8 kHz, 20 ms; the subwoofer 30–150 Hz, 200 ms)
+   for its distance, then, except the subwoofer, two 1 s sweeps for its level,
    through its own EQ, so a 2-way speaker's crossover protects the tweeter,
    at the **level for all speakers** ([below](#test-level)): the run never
    makes them louder by itself. A speaker the microphone does not hear
@@ -124,8 +125,9 @@ again. An EQ saved on the speaker's own page is not seen.
 **Level, all speakers** (the Test level), the scale at the top of Levels and
 delays: the level of Test's pink noise, in dBFS RMS like each card's
 Measurement level, so the same number sounds as loud in both places.
-Calibrate's chirps peak where the noise's peaks do, 12 dB above its RMS
-(the Streamer keeps that peak, the Test level). For every speaker; kept on
+Calibrate's sweeps play at the same RMS, and never above a speaker's own
+Measurement level; its short chirps peak where the noise's peaks do, 12 dB
+above its RMS (the Streamer keeps that peak, the Test level). For every speaker; kept on
 the Streamer when the scale is let go. **−30 dBFS RMS** by default (−18
 peak), −52 to −18. A speaker whose Measurement level was never set starts
 at it. Lower is quieter and kinder to small or
@@ -140,10 +142,13 @@ on the Streamer, for example `test chirps at -24 dBFS peak (Test level
 | In the table | Meaning |
 |---|---|
 | **± cm** after a distance | how much the four chirps disagree; a few cm is normal |
-| **± dB** after a level | the same for the level |
-| *Level not repeatable (… dB over the chirps)* | the levels differ by more than 2 dB over the four chirps, usually from room noise; measure again in quiet |
-| *Too quiet for a level (… dB over the noise): raise the level* | the chirp is under 10 dB above the room noise; its delay is applied, its level stays. Raise the level, turn its amplifier up or measure in quiet |
+| **± dB** after a level | how much the two sweeps disagree |
+| *Disturbed by a noise: Calibrate again in a quiet room* | a noise covered the sweeps, twice (they are repeated once by themselves): the delay is applied, the level stays |
+| *Too quiet for a level (… dB over the noise): raise the level* | the sweeps are under 10 dB above the room noise; its delay is applied, its level stays. Raise the level, turn its amplifier up or measure in quiet |
+| *Too quiet (… dB over the noise): raise its Measurement level* | the same, but the speaker's own Measurement level, on its card, is what keeps it quiet |
+| *Level clipped: lower the level* | its sweeps reached the microphone's full scale: the delay is applied, the level stays |
 | *Too quiet at … dBFS: raise the level* | the chirps did not stand out of the noise at the level set, or fewer than three of the four agree on the travel time within 0.5 ms |
+| *Not heard clearly (match …, spread … ms)* | the speaker is well above the noise, so louder would not help, but its chirps do not agree or do not look like the one played: something stands close to the microphone or in the way, or a noise came in between; measure again |
 | *Clipped at … dBFS: move the microphone away from it* | the recording reached full scale, which makes the level read low; the run is not used: lower the level or move the microphone |
 | *No sound at … dBFS: check its cable, or raise the level* | the chirp's shape is not found and it is under 6 dB above the room noise: left unchanged |
 | *No other level to compare with: level unchanged* | it is the only full-range speaker with a level |
@@ -175,14 +180,17 @@ How it measures:
 - **One disturbed chirp is left out.** A chirp whose travel time is far
   from the others' (a door, a cough) does not count; three of the four
   must agree within 0.5 ms.
-- **Level as the ear hears it:** the RMS of the chirp and the next 10 ms of
-  the room (full-range speakers above 200 Hz), the median of the chirps,
-  with the quiet room's noise in the same band taken out. It is used only
-  10 dB or more above that noise.
+- **Level in the middle band:** two exponential sweeps (1 s each), compared
+  from 500 Hz to 2 kHz, every octave counting the same, with the first
+  100 ms of the room. Lower, the room's modes and a small speaker's missing
+  bass would count; higher, where the speaker and the microphone point. Bass
+  and treble are the EQ's work, so set each speaker's EQ first. The noise is
+  read from the same recording, when the room has died down, and taken out.
 - **Tested in a simulated room** (the real `strm_calib.c` on a computer, with
   noise, reflections, a 2-way crossover, a loose cable, a door slam and a
-  clipping microphone): distances within 1 mm, trims within their 0.5 dB
-  rounding, a reflection up to 12 dB louder than the direct sound ignored.
+  clipping microphone): distances within 1 mm, a reflection up to 12 dB
+  louder than the direct sound ignored. The level, on the measured responses
+  of two real speakers in a room, is within 0.1 dB.
 - **Every speaker's run is in the log** (`strm_calib`): level played, chirps
   found, travel time, level, dB above the noise, recording peak, match.
 

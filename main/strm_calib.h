@@ -5,7 +5,8 @@
 /* Streamer: room calibration with the microphone (strm_mic.c) at the listening
  * seat. Each speaker in turn plays test chirps (CAL_PLAY) and says when they
  * left it on the access point's TSF; the Streamer finds them in its recording
- * and gets each speaker's travel time and level at the seat. From those it
+ * and gets each speaker's travel time; two sweeps give its level at the seat
+ * (not the subwoofer's). From those it
  * suggests every speaker's delay (the farthest gets 0) and level trim (the
  * quietest gets 0 dB). Nothing changes on the speakers until
  * strm_calib_apply(), which sends what was measured; the rest stays. */
@@ -34,10 +35,11 @@ typedef struct {
                        * swapped, or a 2-way speaker's tweeter wired so) */
   float tof_ms;       /* travel time to the microphone */
   float distance_m;
-  float level_db;     /* level at the seat relative to the level played:
-                       * RMS of the chirp and its first reflections */
-  float level_spread_db; /* level spread over the chirps */
-  float snr_db;       /* chirp above the room noise, in the level's band */
+  float level_db;     /* level at the seat relative to the level played,
+                       * 500 Hz - 2 kHz with the room's first 100 ms
+                       * (measure_level); the subwoofer's: its chirp */
+  float level_spread_db; /* level spread over the sweeps (or chirps) */
+  float snr_db;       /* above the room noise, in the level's band */
   bool level_ok;      /* the level can be trusted (full-range speakers) */
   bool silent;        /* nothing above the noise even at the loudest level
                        * (a loose cable) */
